@@ -60,7 +60,12 @@ test("native SDK scoped API receipts are durable, match current locks and retain
   }
   for (const numerical of [tnqs, rcmps, ppvm, mwpf, tropidist, stgrape, erasure, metal]) {
     for (const source of numerical.validationSources) {
-      assert.equal(hash(await fs.readFile(contained(source.path))), source.sha256, source.path);
+      // Preserve the reader and fixtures used by the archived Metal job across later revisions.
+      const file = numerical === metal
+        ? `${metal.receipt.durableEvidenceDirectory}-sources/${path.basename(source.path)}`
+        : source.path;
+      if (numerical === metal) assert.ok(tracked.has(file), `Unversioned validation source: ${file}`);
+      assert.equal(hash(await fs.readFile(contained(file))), source.sha256, file);
     }
     for (const [name, digest] of Object.entries(numerical.numericalEvidence)) {
       assert.equal(path.basename(name), name);
