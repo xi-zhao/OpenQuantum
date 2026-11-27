@@ -438,7 +438,7 @@ OpenQuantum aims for every investigation to leave both verifiable answers and st
 
 | Stage | Focus | Current Status |
 | --- | --- | --- |
-| **Delivered Baseline** | Shared plugin & dual-host delivery | 195 Skills, 91 MCP connections, 123 pinned SDKs; unified Desktop & Codex `v0.8.11`; 11 replayable L3 features with full-sandbox reference confinement |
+| **Delivered Baseline** | Shared plugin & dual-host delivery | The Desktop and Codex `v0.8.11` release includes 189 Skills and 117 SDK/source environments. The current source tree contains 195 built-in Skills, 123 SDK/source environments, 91 MCP connections and 11 replayable L3 features on DSH with full-sandbox reference confinement. |
 | **Active Development** | Ecosystem depth, HPC/QPU workflows & teaching | Expanding L2/L3 verification coverage, local CPU/GPU/HPC/QPU orchestration, laboratory instrument interfaces, and [Quantum Learning](../integrations/OPENMAIC.md) courses |
 | **Long-Term Vision (RSI)** | Verified recursive self-improvement | Exploring `real task → candidate improvement → independent checks & new-task comparisons → authorized update`; **the full RSI loop is not implemented** · [Vision & boundaries](../roadmap/VISION.md) |
 

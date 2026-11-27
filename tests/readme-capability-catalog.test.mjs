@@ -76,6 +76,17 @@ const countPatterns = {
 };
 const languages = JSON.parse(await readFile(new URL("../runtime/openquantum/web-locales/languages.json", import.meta.url), "utf8"));
 const { version } = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+const { libraries } = JSON.parse(await readFile(new URL("../.agents/sdk-libraries.json", import.meta.url), "utf8"));
+test("the translated banner and its nine text alternatives show the source environment count", async () => {
+  const banner = await readFile(new URL("../docs/images/readme/banner-en.svg", import.meta.url), "utf8");
+  assert.match(banner, new RegExp(`\\b${libraries.length} pinned environments\\s*</text>`));
+  for (const { id } of languages.filter(language => language.id !== "zh")) {
+    const markdown = await readFile(new URL(`../docs/readme/README.${id}.md`, import.meta.url), "utf8");
+    const alt = markdown.match(/<img\b[^>]*src="\.\.\/images\/readme\/banner-en\.svg"[^>]*alt="([^"]+)"/)?.[1];
+    assert.match(alt ?? "", new RegExp(`(?<!\\d)${libraries.length}(?!\\d)`), id);
+  }
+});
+
 for (const { id } of languages) {
   test(`${id} README counts and Codex installation links match the current distribution`, async () => {
     const filename = id === "zh" ? "README.md" : `docs/readme/README.${id}.md`;

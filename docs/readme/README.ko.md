@@ -254,7 +254,7 @@ flowchart TB
 
 ## 로드맵 · <a id="extend-the-platform"></a><a id="documentation-and-support"></a>참여 및 인용
 
-- **제공된 기준선**: 내장 Skill 195개, MCP 91개, 고정 SDK 123개, Desktop & Codex `v0.8.11`, DSH 재현 가능 L3 과학적 승인 11개.
+- **제공된 기준선**　Desktop과 Codex의 `v0.8.11` 릴리스에는 Skill 189개와 SDK/소스 환경 117개가 포함됩니다. 현재 소스 트리에는 내장 Skill 195개, SDK/소스 환경 123개, MCP 연결 91개가 있으며 DSH에서 재현 가능한 L3 과학적 승인 11개를 지원합니다.
 - **장기 비전(RSI)**: 독립 검증과 권한 경계에 기반한 재귀적 자기 개선을 탐색 중이며, **전체 RSI 루프는 아직 구현되지 않았습니다**([장기 계획](../roadmap/VISION.md)).
 - **기여하기**: [기여 가이드](../../CONTRIBUTING.md) · [Issues](https://github.com/xi-zhao/OpenQuantum/issues) · [행동 강령](../../CODE_OF_CONDUCT.md) · [보안 정책](../../SECURITY.md) (오프라인 전체 점검: `npm run check`).
 
