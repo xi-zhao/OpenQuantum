@@ -161,6 +161,8 @@ jobs:
           path: |
             ${{ inputs.artifact_extra_paths }}
             ${{ runner.temp }}/${{ inputs.sdk_id }}-evidence
+            !${{ runner.temp }}/${{ inputs.sdk_id }}-evidence/**/mpl/**
+            !${{ runner.temp }}/${{ inputs.sdk_id }}-evidence/**/fontlist-*.json
           include-hidden-files: true
           if-no-files-found: ${{ inputs.artifact_if_no_files }}
       - name: Save execution evidence (custom paths)

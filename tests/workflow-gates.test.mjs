@@ -17,6 +17,25 @@ import {
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
+test("the Metal artifact keeps the GDS evidence and excludes Matplotlib caches", async () => {
+  const caller = parse(await readFile(path.join(root, SDK_CHECKS_WORKFLOW), "utf8")).jobs.metal;
+  const workflow = parse(await readFile(path.join(root, caller.uses), "utf8"));
+  const steps = workflow.jobs["native-sdk"].steps;
+  assert.equal(caller.with.upload_evidence_dir ?? workflow.on.workflow_call.inputs.upload_evidence_dir.default, true);
+  const upload = steps.find(step => step.uses?.startsWith("actions/upload-artifact@") && step.if.includes("&& inputs.upload_evidence_dir"));
+  const base = "${{ runner.temp }}/${{ inputs.sdk_id }}-evidence";
+  const paths = upload.with.path.trim().split("\n");
+  assert.ok(paths.includes(base));
+  const excludes = paths.filter(line => line.startsWith(`!${base}/`)).map(line => line.slice(base.length + 2));
+  const excluded = file => excludes.some(pattern => path.posix.matchesGlob(file, pattern));
+  for (const file of ["quantum-metal-layout-run/mpl/fontlist-v3.11.0.json", "mpl/style.cache", "other-config/fontlist-v390.json"]) {
+    assert.ok(excluded(file), file);
+  }
+  for (const file of ["geometry-inputs.json", "geometry-readback.json", "quantum-metal-layout-run/layout/positive.gds"]) {
+    assert.equal(excluded(file), false, file);
+  }
+});
+
 async function runNumericalLogStep({ workflowPath, extraEnv, fixtureExecutable }) {
   const workflow = parse(await readFile(path.join(root, workflowPath), "utf8"));
   const job = workflow.jobs["native-sdk"];
