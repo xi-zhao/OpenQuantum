@@ -31,4 +31,14 @@ export default [
       ],
     },
   },
+  {
+    files: ["**/*.mjs"],
+    rules: {
+      "no-restricted-syntax": ["error", {
+        selector: "BinaryExpression[operator=/^[!=]==?$/] > CallExpression[callee.object.name='path'][callee.property.name='resolve']"
+          + " > MemberExpression[object.object.name='process'][object.property.name='argv'][property.value=1]",
+        message: "path.resolve(process.argv[1]) preserves symlinks. Use isMainModule(import.meta.url) for CLI entry checks.",
+      }],
+    },
+  },
 ];
