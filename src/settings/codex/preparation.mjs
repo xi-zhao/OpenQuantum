@@ -49,24 +49,58 @@ export async function recordSkill(settings, id, state, extra = {}) {
   });
 }
 const available = settings => settings.backend.sourceCapabilities.filter(item => item.status === "available" && (item.skill || item.tools?.length));
-const brief = (item, enabled) => ({ skillId: item.id, kind: item.skill ? "skill" : "tool", title: item.title, description: (item.summary ?? item.description ?? "").slice(0, 240), policy: enabled ? "auto" : "blocked", tools: item.tools ?? [], sdkIds: item.sdkIds ?? [] });
+const brief = (item, invocationMode) => ({ skillId: item.id, kind: item.skill ? "skill" : "tool", title: item.title, description: (item.summary ?? item.description ?? "").slice(0, 240), policy: invocationMode, invocationMode, tools: item.tools ?? [], sdkIds: item.sdkIds ?? [] });
+const normalize = text => text.normalize("NFKC").trim().toLowerCase();
+
+function searchTerms(query) {
+  const terms = new Set();
+  for (const part of query.match(/[a-z0-9_-]+|\p{Script=Han}+/gu) ?? []) {
+    if (!/\p{Script=Han}/u.test(part) || part === query && [...part].length === 1) {
+      terms.add(part);
+      continue;
+    }
+    const chars = [...part];
+    for (let i = 1; i < chars.length; i++) terms.add(chars[i - 1] + chars[i]);
+  }
+  return [...terms];
+}
+
+function relevance(item, query, terms) {
+  if (!query) return 0;
+  if (item.id === query) return Number.MAX_SAFE_INTEGER;
+  const title = normalize(item.title ?? "");
+  const label = `${title} ${item.id} ${item.id.replaceAll("-", " ")}`;
+  const text = normalize([item.summary, item.description, ...item.tools].join(" "));
+  // A whole algorithm name or a task phrase in the title is a stronger signal
+  // than a passing mention in a description. Count each Han bigram only once.
+  let score = title === query ? 100 : 0;
+  if (title.includes(query)) score += 8;
+  if (label.includes(query)) score += 16;
+  if (text.includes(query)) score += 8;
+  for (const term of terms) {
+    if (label.includes(term) || text.includes(term)) score++;
+    if (/\p{Script=Han}/u.test(term) && title.includes(term)) score += 4;
+  }
+  return score;
+}
 
 export async function discoverSkills(settings, input = {}) {
   validate(input, [...Object.keys(preparationProperties), "query"]);
   if (input.skillId) return inspectPreparation(settings, input);
   if (["toolName", "sdkId", "dependencyGroups", "serviceId", "credentialField", "operationName", "operationArguments"].some(key => input[key])) throw new Error("请先指定 Skill");
   const { config, codex } = await settings.read();
-  const enabled = new Map(settings.skills(codex).map(item => [item.id, item.enabled]));
-  const query = (input.query ?? "").normalize("NFKC").toLowerCase();
-  const terms = query.match(/[a-z0-9_-]+|[\p{Script=Han}]/gu) ?? [];
-  const matches = available(settings).map(item => {
-    const text = `${item.id} ${item.title} ${item.summary} ${item.description} ${item.tools.join(" ")}`.normalize("NFKC").toLowerCase();
-    const score = (query && text.includes(query) ? 20 : 0) + terms.reduce((sum, term) => sum + (text.includes(term) ? 1 : 0), 0);
-    return { item, score };
-  }).filter(({ item, score }) => (!terms.length || score > 0) && (item.skill ? enabled.get(item.id) : item.tools.some(name => settings.builtinAllowed(config, codex, name))))
-    .sort((a, b) => b.score - a.score || a.item.id.localeCompare(b.item.id));
+  const modes = new Map(settings.skills(codex).map(item => [item.id, item.invocationMode]));
+  const query = normalize(input.query ?? "");
+  const terms = searchTerms(query);
+  const matches = available(settings).filter(item => {
+    if (!item.skill) return item.tools.some(name => settings.builtinAllowed(config, codex, name));
+    const mode = modes.get(item.id);
+    return mode === "auto" || (mode === "manual" && query === item.id);
+  }).map(item => ({ item, score: relevance(item, query, terms) }))
+    .filter(({ score }) => !query || score > 0)
+    .sort((a, b) => b.score - a.score || a.item.id.localeCompare(b.item.id, "en"));
   return { selection: "Agent chooses a relevant Skill; users can explicitly forbid it. Discovery has no setup side effects.",
-    matches: matches.slice(0, 8).map(({ item }) => brief(item, true)), totalMatches: matches.length,
+    matches: matches.slice(0, 8).map(({ item }) => brief(item, modes.get(item.id) ?? "auto")), totalMatches: matches.length,
     next: `Inspect one selection for its exact Tool contract; read its Skill when present. Call ${PREPARE_TOOL} only when execution is needed. Refine the query if needed.` };
 }
 
@@ -75,9 +109,9 @@ export async function inspectPreparation(settings, input) {
   const capability = available(settings).find(item => item.id === input.skillId);
   if (!capability) throw new Error("当前插件未提供此 Skill");
   const { config, codex } = await settings.read();
-  const enabled = !capability.skill || settings.skills(codex).find(item => item.id === capability.id)?.enabled;
-  const result = { ...brief(capability, enabled), state: "ready", selection: { skillId: capability.id } };
-  if (!enabled) return { ...result, state: "blocked", message: "用户已禁止此 Skill；不能自行恢复或改用原生代码绕过。" };
+  const mode = capability.skill ? settings.skills(codex).find(item => item.id === capability.id)?.invocationMode ?? "blocked" : "auto";
+  const result = { ...brief(capability, mode), state: "ready", selection: { skillId: capability.id } };
+  if (mode === "blocked") return { ...result, state: "blocked", message: "此 Skill 已禁用；不能自行恢复或改用原生代码绕过。" };
   if (input.toolName && input.sdkId) throw new Error("一次只选择一个 Tool 或 SDK");
   if (input.toolName && !capability.tools.includes(input.toolName)) throw new Error("此 Tool 不属于所选 Skill");
   if (input.sdkId && !capability.sdkIds?.includes(input.sdkId)) throw new Error("此 SDK 不属于所选 Skill");

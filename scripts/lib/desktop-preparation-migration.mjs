@@ -6,6 +6,7 @@ import { profiles } from "../../runtime/openquantum/agent-presets/openquantum/op
 import { desktopPreset, desktopYamlOptions, nativeProviderNames, migrateDesktopPresetSchema } from "./desktop-profile-config.mjs";
 import { projectEnvironment } from "./desktop-environment.mjs";
 import { readManagedHomeState } from "./managed-home-files.mjs";
+import { legacyDesktopSkillDisabled } from "../../src/settings/desktop/policy.mjs";
 
 const rows = raw => {
   const doc = parseDocument(raw, desktopYamlOptions);
@@ -84,9 +85,7 @@ export async function planDesktopPreparation(root, home, { legacyHomeFiles = {},
     for (const entry of await fs.readdir(path.join(root, ".agents/skills"), { withFileTypes: true }).catch(error => { if (error.code === "ENOENT") return []; throw error; })) {
       if (!entry.isDirectory()) continue;
       const source = await readOptional(path.join(root, ".agents/skills", entry.name, "SKILL.md"));
-      // Only BOTH flags meant a user prohibition in the old settings page.
-      const front = source?.match(/^---\r?\n([\s\S]*?)\r?\n---/);
-      if (front && /disable-model-invocation:\s*true/.test(front[1]) && /user-invocable:\s*false/.test(front[1])) policy.disabledSkills.push(entry.name);
+      if (legacyDesktopSkillDisabled(source)) policy.disabledSkills.push(entry.name);
     }
     config.disabledProviders = [...new Set(config.disabledProviders)]; config.disabledTools = [...new Set(config.disabledTools)];
     policy.disabledSkills = [...new Set(policy.disabledSkills)];

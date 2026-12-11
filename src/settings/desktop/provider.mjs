@@ -84,7 +84,7 @@ export async function apply(ctx) {
   const candidates = async () => {
     const { codex } = await settings.read();
     return settings.skills(codex).map(item => ({ name: item.id, description: item.description, source: "bundled", provider: "openquantum-task-skills",
-      invocation: { modelInvocable: item.enabled, userInvocable: item.enabled }, rank: 600, locator: item.id,
+      invocation: { modelInvocable: item.modelInvocable, userInvocable: item.userInvocable }, rank: 600, locator: item.id,
       resourceBase: { kind: "directory", path: path.join(application.root, ".agents/skills", item.id) } }));
   };
   ctx.skills.registerProvider(control => {
@@ -92,10 +92,11 @@ export async function apply(ctx) {
     return { name: "openquantum-task-skills", list: candidates, async get(candidate, { signal } = {}) {
       signal?.throwIfAborted();
       const current = (await candidates()).find(value => value.name === candidate.name);
-      if (!current?.invocation.modelInvocable) return undefined;
+      if (!current?.invocation.modelInvocable && !current?.invocation.userInvocable) return undefined;
       const capability = settings.backend.sourceCapabilities.find(value => value.id === candidate.name);
       const body = capability.skill.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "");
-      return { ...current, content: `# Desktop 执行约定\n\nAgent 按任务选择 Skill，不要求用户逐项开启。先用 find_openquantum_skills 查询 skillId=${capability.id}；真正执行时用 prepare_openquantum_skill 只准备所选 Tool 或 SDK。明确禁用不可绕过；缺凭据请引导到 OpenQuantum 设置，绝不在聊天索要密钥。准备调用会等待安装和检查结束；无需轮询状态或查询 job_list，也不要并行执行。只在准备返回 ready 后在当前聊天执行。\n\n当前 Tool 名称：${capability.tools.join(", ") || "使用宿主通用 Tool"}。SDK 自定义程序：准备时指定 sdkId，准备返回 ready 时已包含 sdk.run，使用其解释器和环境经宿主代码 Tool 执行。不要使用其他宿主的安装器、凭据窗口或旧 mcp__ 前缀名称。下面领域参考的物理条件保持有效；安装、命名与生命周期以本节和实际返回为准。执行完成不代表科学验收通过。\n\n${body}` };
+      const selection = current.invocation.modelInvocable ? "Agent 按任务选择 Skill，不要求用户逐项开启。" : "仅在用户点名此 Skill 时读取。";
+      return { ...current, content: `# Desktop 执行约定\n\n${selection}先用 find_openquantum_skills 查询 skillId=${capability.id}；真正执行时用 prepare_openquantum_skill 只准备所选 Tool 或 SDK。明确禁用不可绕过；缺凭据请引导到 OpenQuantum 设置，绝不在聊天索要密钥。准备调用会等待安装和检查结束；无需轮询状态或查询 job_list，也不要并行执行。只在准备返回 ready 后在当前聊天执行。\n\n当前 Tool 名称：${capability.tools.join(", ") || "使用宿主通用 Tool"}。SDK 自定义程序：准备时指定 sdkId，准备返回 ready 时已包含 sdk.run，使用其解释器和环境经宿主代码 Tool 执行。不要使用其他宿主的安装器、凭据窗口或旧 mcp__ 前缀名称。下面领域参考的物理条件保持有效；安装、命名与生命周期以本节和实际返回为准。执行完成不代表科学验收通过。\n\n${body}` };
     } };
   });
   settings.listeners.add(refresh);

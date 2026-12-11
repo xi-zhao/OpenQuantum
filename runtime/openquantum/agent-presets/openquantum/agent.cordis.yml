@@ -115,8 +115,8 @@
       maxAttempts: 10
 
 # Pinned toqito density-matrix facts plus an independent JavaScript Validator.
-# The MCP process starts cheaply and uv materializes the Python environment only
-# on first use. It exposes no cloud credentials, remote service or hardware job.
+# Prepare the pinned environment with setup-paper-tools.mjs quantum-information-audit.
+# A missing or stale lock marker causes the Tool call to return a setup error.
 - id: mcp-quantum-information-audit
   name: ./scientific-mcp-client.mjs
   config:
@@ -135,9 +135,9 @@
       maxDelayMs: 30000
       maxAttempts: 10
 
-# Pinned MQT QCEC unitary-circuit equivalence checking. The MCP process starts
-# cheaply and uv materializes the native wheel only on first use. Inputs are
-# bounded OpenQASM 2 strings; no arbitrary paths, cloud or hardware are exposed.
+# Pinned MQT QCEC unitary-circuit equivalence checking on bounded OpenQASM 2 strings.
+# Prepare the native wheel with setup-paper-tools.mjs quantum-circuit-verification.
+# A missing or stale lock marker causes the Tool call to return a setup error.
 - id: mcp-quantum-circuit-verification
   name: ./scientific-mcp-client.mjs
   config:
@@ -179,8 +179,8 @@
       maxAttempts: 10
 
 # FatQat runs bounded circuit/profile and Hamiltonian experiments in an isolated
-# Python process. Startup only registers Tools; first use materializes the locked
-# environment. The server owns no Session, model route or cloud/QPU operation.
+# Python process. Prepare the environment with setup-paper-tools.mjs fatqat-workbench.
+# Tool calls report a setup error if the lock marker is missing or stale.
 - id: mcp-fatqat-local
   name: ./scientific-mcp-client.mjs
   config:

@@ -3,6 +3,7 @@ import os from "node:os";
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { codexSkillPolicy } from "./skill-policy.mjs";
+import { skillInvocation } from "../../lib/skill-invocation.mjs";
 export { skillEnabled } from "./skill-policy.mjs";
 import { atomicWrite, digest, readOptional, withLock } from "./storage.mjs";
 import { CAPABILITY_CATEGORIES, capabilityCategory, providerCategory } from "../capability-categories.mjs";
@@ -67,7 +68,9 @@ export class Settings {
   }
   skills(codex) {
     return this.backend.sourceCapabilities.filter(item => item.status === "available" && item.skill).map(item => {
-      return { id: item.id, title: item.title, description: item.summary ?? item.description, category: capabilityCategory(item.id), tools: item.tools, enabled: this.skillPolicy.enabled(codex, item.id) };
+      const enabled = this.skillPolicy.enabled(codex, item.id);
+      return { id: item.id, title: item.title, description: item.summary ?? item.description, category: capabilityCategory(item.id), tools: item.tools,
+        enabled, userDisabled: !enabled, ...skillInvocation(enabled && item.modelInvocable !== false, enabled && item.userInvocable !== false) };
     });
   }
   async operationOverrides(config) {
@@ -139,6 +142,7 @@ export class Settings {
         const available = skills.find(skill => skill.id === item.name);
         const capability = capabilities.find(capability => capability.id === item.name);
         return { ...item, id: item.name, title: capability?.title ?? item.displayName, description: capability?.summary ?? item.description, supported: Boolean(available), enabled: available?.enabled ?? false,
+          userDisabled: available?.userDisabled ?? false, ...skillInvocation(available?.modelInvocable ?? false, available?.userInvocable ?? false),
           environmentId: capability?.sdkIds?.length === 1 ? capability.sdkIds[0] : null,
           relations: available?.relations ?? skillRelations(capability ?? {}, this.backend, services),
           tools: available?.tools ?? [], availabilityNote: available ? null : capability?.reason ?? "此 Skill 使用 Desktop 工作流，当前 Codex 插件未提供。" };

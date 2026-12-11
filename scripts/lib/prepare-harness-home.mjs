@@ -12,6 +12,7 @@ import { migrateDesktopCredentials } from "./desktop-credential-migration.mjs";
 import { assertCompatibleHarnessHome } from "./harness-home-compatibility.mjs";
 import { migrateDesktopPreparation, planDesktopPreparation } from "./desktop-preparation-migration.mjs";
 import { desktopPreset, migrateDesktopPresetSchema } from "./desktop-profile-config.mjs";
+import { webMcpExclusions, webMcpPreset } from "./web-mcp-profile.mjs";
 import { writeManagedHomeFiles, readManagedHomeState } from "./managed-home-files.mjs";
 import { desktopEnvironmentDefaults, persistDesktopCredentials } from "./desktop-environment.mjs";
 import { assertNoLinks, sha256 } from "./desktop-distribution.mjs";
@@ -60,9 +61,10 @@ export async function preflightDesktopHome({ harnessHome, projectRoot, sourceRoo
 
 /** The upstream runtime owns its Profile; OpenQuantum contributes dependencies and patches. */
 export async function prepareOpenQuantumHarnessHome({ harnessHome, projectRoot, profileName = "web", legacyHomeFiles = {}, transaction,
-  extensionSourceDigest, rebuildExtensions = false }) {
+  extensionSourceDigest, rebuildExtensions = false, webMcpProfile, webMcpInclude }) {
   if (!/^[A-Za-z0-9_-]+$/.test(profileName)) throw new Error("Invalid Harness profile name");
   const desktop = profileName === "desktop";
+  const excluded = profileName === "web" ? webMcpExclusions(webMcpProfile, webMcpInclude) : null;
   const profile = path.join(harnessHome, "profiles", profileName);
   const extensionRoot = desktop ? path.join(harnessHome, ".openquantum-extensions") : path.join(profile, "node_modules/@openquantum");
   if (desktop) {
@@ -221,9 +223,11 @@ export async function prepareOpenQuantumHarnessHome({ harnessHome, projectRoot, 
       if (entry.isDirectory()) await presetFiles(filename, target);
       else if (entry.isFile()) {
         let content = await readFile(filename);
-        if (desktop && entry.name === "agent.cordis.yml" && relative.endsWith("/openquantum")) {
-          content = Buffer.from(desktopPreset(migrateDesktopPresetSchema(content.toString()), projectRoot, process.execPath, { onDemand: true }));
-        } else if (desktop && entry.name === "agent.cordis.yml") content = Buffer.from(desktopPreset(migrateDesktopPresetSchema(content.toString()), projectRoot, process.execPath, { onDemand: false }));
+        if (entry.name === "agent.cordis.yml") {
+          const mainPreset = relative.endsWith("/openquantum");
+          if (desktop) content = Buffer.from(desktopPreset(migrateDesktopPresetSchema(content.toString()), projectRoot, process.execPath, { onDemand: mainPreset }));
+          else if (mainPreset && excluded?.size) content = Buffer.from(webMcpPreset(content.toString(), excluded));
+        }
         files.set(target, content);
       }
     }

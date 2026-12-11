@@ -44,6 +44,19 @@ npm run dev
 Windows PowerShell 使用 `Copy-Item .env.example .env`，再填写需要的值。启动器会读取这个文件，且 shell
 中显式设置的环境变量优先。真实值不会写入 Git；设置中心已经保存的密钥不会回显。
 
+### Web MCP 启动范围
+
+`OPENQUANTUM_WEB_MCP_PROFILE` 控制 Web 启动时注册哪些 MCP 连接，适用于 `npm run dev`、`npm run harness:dev` 和 `npm run harness:config`。
+默认值 `full` 沿用完整 Agent preset，默认注册 66 个连接、78 个 MCP Tool。设置为 `compact` 时注册 58 个连接、70 个 MCP Tool。两组数字均包含 `qiskit` 与 `qiskit_docs`。
+
+`compact` 按需加载以下 8 个连接：`deepquantum_local`、`tensorcircuit_local`、`mindquantum_local`、`pyquil_local`、`spinqit_local`、`qutrunk_local`、`qcompute_local` 和 `qibo_local`。需要其中某个 SDK 的 MCP Tool 时，把对应连接名加入 `OPENQUANTUM_WEB_MCP_INCLUDE`，多个名称用逗号分隔，然后重启 Web。例如只加回 Qibo：
+
+```bash
+OPENQUANTUM_WEB_MCP_PROFILE=compact OPENQUANTUM_WEB_MCP_INCLUDE=qibo_local npm run dev
+```
+
+省略 `OPENQUANTUM_WEB_MCP_INCLUDE` 即使用精简范围。已有用户编辑的 Home preset 优先保留，启动器会提示所选范围的候选文件位置。科学计算依赖仍通过各 Skill 的准备步骤安装。
+
 ## 方式三：原生桌面工作台
 
 以下是 Desktop 的源码构建路径。Mac Apple Silicon 的独立安装包见[安装说明](DESKTOP_INSTALLERS.md)；从源码启动时执行：

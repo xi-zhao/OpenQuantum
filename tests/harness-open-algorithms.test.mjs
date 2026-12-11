@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -9,6 +9,7 @@ import test from "node:test";
 
 import { harnessHttpCookie, harnessSessionSnapshot, redactHarnessLaunchTokens } from "../scripts/lib/harness-http-auth.mjs";
 import { prepareOpenQuantumHarnessHome } from "../scripts/lib/prepare-harness-home.mjs";
+import { createProtectedState } from "./helpers/protected-state.mjs";
 import coverage from "../examples/quantum-algorithms/coverage.json" with { type: "json" };
 
 const toolName = process.platform === "win32" ? "pwsh" : "bash";
@@ -41,8 +42,11 @@ async function waitFor(probe, description, timeoutMs = 30_000) {
 
 test("Harness discovers all 66 open workflows and executes SDK examples through its existing shell Tool", { skip: process.env.OPENQUANTUM_REAL_ALGORITHMS !== "1", timeout: 120_000 }, async (t) => {
   const root = process.cwd();
-  const sandbox = await mkdtemp(path.join(tmpdir(), "oq-open-algorithms-harness-"));
-  const harnessHome = path.join(sandbox, "dsh");
+  const sandbox = await mkdtemp(path.join(await realpath(tmpdir()), "oq-open-algorithms-harness-"));
+  const privateRoot = await createProtectedState(root);
+  const harnessHome = path.join(privateRoot, "dsh");
+  const workspace = path.join(sandbox, "research");
+  await mkdir(workspace);
   const python = path.join(root, "examples/quantum-algorithms/.venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
   const runner = path.join(root, "examples/quantum-algorithms/run.py");
   const prefix = process.platform === "win32" ? "& " : "";
@@ -53,7 +57,7 @@ test("Harness discovers all 66 open workflows and executes SDK examples through 
     { id: "open-hhl", command: run("hhl") },
     { id: "open-qsvt", command: run("qsvt_qlsa") },
     { id: "open-invalid", command: run("unknown_algorithm") },
-  ].map(call => ({ ...call, name: toolName, input: { command: call.command, workdir: root, timeoutMs: 30000, description: "Read and run the open quantum workflow" } }));
+  ].map(call => ({ ...call, name: toolName, input: { command: call.command, workdir: workspace, timeoutMs: 30000, description: "Read and run the open quantum workflow" } }));
   fixtureCalls.unshift(
     { id: "open-leaf-load", name: "skill", input: { name: "quantum-hhl" } },
     { id: "open-category-reject", name: "skill", input: { name: "quantum-guide-algorithms" } },
@@ -98,6 +102,7 @@ test("Harness discovers all 66 open workflows and executes SDK examples through 
     model.closeAllConnections();
     await new Promise(resolve => model.close(resolve));
     await rm(sandbox, { recursive: true, force: true });
+    await rm(privateRoot, { recursive: true, force: true });
   });
   const modelPort = await listen(model);
   const reserved = createServer();
@@ -129,7 +134,7 @@ test("Harness discovers all 66 open workflows and executes SDK examples through 
         type: "client-request", rpcId: crypto.randomUUID(), method,
         payload,
       }),
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(method === "session.create" ? 30000 : 5000),
     });
     assert.equal(response.status, 200);
     const result = (await response.json()).result;
@@ -138,7 +143,7 @@ test("Harness discovers all 66 open workflows and executes SDK examples through 
   }
   await waitFor(() => rpc("llm.models"), "Harness startup");
   const sessionId = `session-open-algorithms-${crypto.randomUUID()}`;
-  await rpc("session.create", { sessionId, cwd: root, agentPreset: "openquantum" });
+  await rpc("session.create", { sessionId, cwd: workspace, agentPreset: "openquantum" });
   const skills = await rpc("skill.list", { sessionId });
   for (const row of coverage.guides) {
     const skill = skills.skills.find(skill => skill.name === row.skill);

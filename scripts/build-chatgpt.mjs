@@ -21,14 +21,16 @@ export function projectSkill(capability, release) {
   const sdk = capability.sdkIds?.length;
   const sdkInspect = capability.sdkIds?.length === 1 ? `inspect ${capability.sdkIds[0]}${(capability.sdkGroups ?? []).map(group => ` --group ${group}`).join("")}` : "inspect <sdk-id>";
   const description = (capability.summary ?? capability.description).split(" 可经宿主代码工具")[0].slice(0, 180);
-  return `---\n${stringify({ name: capability.id, description }).trim()}\n---\n\n# ${capability.title}\n\n## 当前宿主：ChatGPT / Codex\n\n` +
+  const modelInvocable = capability.modelInvocable !== false, userInvocable = capability.userInvocable !== false;
+  const metadata = { name: capability.id, description, "disable-model-invocation": !modelInvocable, "user-invocable": userInvocable };
+  return `---\n${stringify(metadata).trim()}\n---\n\n# ${capability.title}\n\n## 当前宿主：ChatGPT / Codex\n\n` +
     `本 Skill 来自 OpenQuantum ${release.version}。领域边界、物理单位、算法适用条件和数值解释见 [领域参考](references/domain.md)。实际输入合同见 [工具合同](references/tools.json)。\n\n` +
     (capability.tools.length ? `- 当前科学 Tool：${capability.tools.map((name) => `\`${name}\``).join("、")}。先用 find_openquantum_skills 取得所选 Tool 的完整 inputSchema，再通过宿主列出的 execute_openquantum_tool 传入 skillId、toolName 和 arguments 执行；科学 Tool 名是 toolName 的取值，不必各自出现在宿主工具列表。${sdk ? "此外支持下述原生 SDK 路径，便捷工具的 schema 不是库功能上限。" : ""}\n` : `- 本 Skill 没有便捷科学 Tool，按其工作流${sdk ? "和下述原生 SDK 路径" : ""}处理任务。\n`) +
     `- 当前 Codex 对话负责理解、选择工具和解释；OpenQuantum 侧边入口只管理能力设置。计算在本机插件中运行，连接到远程 MCP 的 Tool 以该连接说明为准。缺少运行依赖时如实报告错误，不擅自改动用户环境。无需额外配置模型 API key 或启动 Harness。\n` +
     `- 领域参考是独立版工作流的版本快照。工具名、运行位置、预算和证据状态以本文件与实际返回为准；其中的 Harness 设置、Host Plugin hook 和内部接口不能在本插件执行。${sdk ? "原生 SDK 的安装与文件路径以本 Skill 的环境定位器返回为准。" : "不要照搬参考中的安装命令。"}参考所提其他 Skill/Tool 仅在当前宿主实际提供时可用。\n` +
     `- 本插件 MCP 便捷工具单次调用最长 180 秒，输出最多 2 MiB，支持 execution 时最多 2 个线程；不接受 timeoutMs=0。${sdk ? "这些是便捷工具预算。较长、自定义或大输出任务使用原生 SDK 与宿主进程/Job 工具，按用户与宿主资源预算执行并保存完整工件。" : "超出预算时报告限制与所需资源。"}不得因此缩小用户的研究问题或静默改变科学输入。\n` +
     `- 保留实际包版本、输入摘要、数值误差和每条检查结果。执行成功不代表科学验收通过。本适配器没有 Harness 证据物化和 central Acceptance Builder 调用链；provenance.complete 保持 not_checked，不声称生成了 Acceptance Report、Score Report 或 Reproduction Report。\n` +
-    `- 默认由 Agent 按任务选择 Skill；用户不必逐项启用。先用 \`find_openquantum_skills\` 的 \`skillId: ${capability.id}\` 检查准备状态。用户明确禁止的 Skill、Tool 或 MCP 不得恢复，也不得改用原生代码绕过。\n` +
+    `- ${modelInvocable ? "默认由 Agent 按任务选择 Skill；用户不必逐项启用。" : "仅在用户点名此 Skill 时读取。"}先用 \`find_openquantum_skills\` 的 \`skillId: ${capability.id}\` 检查准备状态。用户明确禁止的 Skill、Tool 或 MCP 不得恢复，也不得改用原生代码绕过。\n` +
     `- 只有真正需要执行时，才调用 \`prepare_openquantum_skill\`，传入 \`skillId: ${capability.id}\` 和所选 \`toolName\`，或传 \`sdkId\` 编写原生程序。一次只准备一个目标；解释、选型和查询目录不安装依赖。准备会复用已安装环境，缺少时下载固定依赖；沿用用户授权与宿主权限。准备和科学执行是两个独立步骤。\n` +
     `- 准备返回 preparing 时，继续用 find_openquantum_skills 查询同一 selection 的进度；不要重复开启安装，不要只汇报安装状态就结束原任务，也不要要求用户去设置页安装。失败或取消后仅在需要重试时传 retry:true。ready 后，科学 Tool 按返回的 execution 通过 execute_openquantum_tool 继续执行；原生 SDK 按环境定位器返回的解释器运行程序。在本聊天继续原任务，沿用原始科学输入，无需重载。credentials_required 时使用准备结果附带的配置表单，引导用户填写所缺凭据，保存后继续；不要求用户将 Token 发送到聊天，不导出密钥。Tool 调用时才启动对应服务。不能伪造运行结果。\n` +
     (EXTERNAL_MCP.some(entry => entry.skillId === capability.id) ? `\n## 关联 MCP 的操作\n\n${EXTERNAL_MCP.filter(entry => entry.skillId === capability.id).map(entry => `- ${entry.title}：\`${entry.toolName}\``).join("\n")}\n\n先向 find_openquantum_skills 传 skillId、toolName，按操作说明选择 operationName，再查询同一选择得到精确 inputSchema。准备时沿用 operationName，可附 operationArguments 验证参数与本地/云端分支。ready 后调用 Tool，使用 operation、arguments；不要直接调用领域参考中的旧 Tool 名。账户管理通过设置页完成。\n\nQiskit Gym 与 QPanda3 Runtime 首次调用返回 sessionId，后续操作必须沿用。结束时调用 close_session；取消、禁用、凭据变化或 30 分钟没有后续请求会回收本地会话。Gym 会同时停止本地训练，长训练需要查询进度以续期，关闭前保存模型。QPanda 关闭会话仅释放本地绑定和任务句柄，不会取消已提交的云端任务；固定 SDK 尚无远端取消 API。保留云端任务 ID，失效或提交结果未知时不得自动重放提交。\n` : "") +
@@ -100,6 +102,10 @@ export async function buildChatgpt({ root = PROJECT_ROOT, output = path.join(roo
       const directory = path.join(output, "skills", capability.id);
       await fs.mkdir(path.join(directory, "references"), { recursive: true });
       await fs.writeFile(path.join(directory, "SKILL.md"), projectSkill(capability, release));
+      if (capability.modelInvocable === false) {
+        await fs.mkdir(path.join(directory, "agents"), { recursive: true });
+        await fs.writeFile(path.join(directory, "agents/openai.yaml"), stringify({ policy: { allow_implicit_invocation: false } }));
+      }
       await fs.writeFile(path.join(directory, "references/domain.md"), domainReference(capability.skill, capability.id, release.commit));
       await fs.writeFile(path.join(directory, "references/tools.json"), json(backend.tools.filter((tool) => capability.tools.includes(tool.name))));
       if (capability.id === "platform-diagnostics") {
