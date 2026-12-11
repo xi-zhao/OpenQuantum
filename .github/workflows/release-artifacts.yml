@@ -43,7 +43,7 @@ jobs:
           [[ "$CI_RUN_ID" =~ ^[1-9][0-9]*$ ]]
           [[ "$INSTALLER_RUN_ID" =~ ^[1-9][0-9]*$ ]]
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: refs/tags/${{ inputs.tag }}
           persist-credentials: false
@@ -73,7 +73,7 @@ jobs:
           pathlib.Path('release-upload-context.json').write_text(json.dumps({'releaseId': release['databaseId'], 'tag': tag, 'commit': source}))
           PY
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           github-token: ${{ github.token }}
           run-id: ${{ inputs.installer_run_id }}
@@ -136,7 +136,7 @@ jobs:
           pathlib.Path('release-asset-upload.json').write_text(json.dumps({**context, 'ciRunId': os.environ['CI_RUN_ID'], 'installerRunId': os.environ['INSTALLER_RUN_ID'], 'published': False, 'assets': [{k: v for k, v in a.items() if k != 'path'} for a in verified]}, indent=2))
           PY
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: Release-asset-upload-${{ inputs.tag }}
           path: release-asset-upload.json

@@ -76,16 +76,16 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '24'
           cache: npm
       - if: inputs.python_version != ''
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: ${{ inputs.python_version }}
-      - uses: astral-sh/setup-uv@v7
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
           version: ${{ inputs.uv_version }}
           enable-cache: false
@@ -155,7 +155,7 @@ jobs:
         run: bash -euo pipefail -c "$TEST_COMMAND"
       - name: Save execution evidence (with evidence directory)
         if: always() && inputs.artifact_name != '' && inputs.upload_evidence_dir
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ inputs.artifact_name }}-${{ matrix.os }}
           path: |
@@ -167,7 +167,7 @@ jobs:
           if-no-files-found: ${{ inputs.artifact_if_no_files }}
       - name: Save execution evidence (custom paths)
         if: always() && inputs.artifact_name != '' && !inputs.upload_evidence_dir
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ inputs.artifact_name }}-${{ matrix.os }}
           path: ${{ inputs.artifact_extra_paths }}

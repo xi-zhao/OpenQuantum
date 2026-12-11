@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { access, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { access, mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -16,6 +16,19 @@ import {
 } from "../scripts/detect-sdk-ci-targets.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
+
+test("every external workflow and action uses a full commit SHA", async () => {
+  const directory = path.join(root, ".github/workflows");
+  for (const file of (await readdir(directory)).filter(name => /\.ya?ml$/.test(name))) {
+    const workflow = parse(await readFile(path.join(directory, file), "utf8"));
+    for (const [name, job] of Object.entries(workflow.jobs)) {
+      for (const { uses } of [job, ...(job.steps ?? [])]) {
+        if (uses === undefined || uses.startsWith("./")) continue;
+        assert.match(uses, /^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/i, `${file} / ${name}: ${uses}`);
+      }
+    }
+  }
+});
 
 test("the Metal artifact keeps the GDS evidence and excludes Matplotlib caches", async () => {
   const caller = parse(await readFile(path.join(root, SDK_CHECKS_WORKFLOW), "utf8")).jobs.metal;
