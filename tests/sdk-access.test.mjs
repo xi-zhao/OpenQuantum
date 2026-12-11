@@ -4,10 +4,11 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { readSdkLibraries, sdkInventory, describeSdk, sdkCli, nativeSdkRoot, sdkSourceRoot } from "../src/lib/sdk-access.mjs";
 import { projectSkill } from "../scripts/build-chatgpt.mjs";
+import { copyModuleGraph } from "./helpers/module-graph.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 async function fixture(t) {
@@ -22,6 +23,23 @@ async function fixture(t) {
   await fs.writeFile(path.join(project, "uv.lock"), lock);
   return { directory, hash: createHash("sha256").update(lock).digest("hex") };
 }
+
+test("inventory audit identifies unlisted Python, Julia, Lean and native project manifests", async t => {
+  const { directory } = await fixture(t);
+  const script = "scripts/audit-sdk-integration.mjs";
+  await copyModuleGraph(root, directory, [script]);
+  await fs.symlink(path.join(root, "node_modules"), path.join(directory, "node_modules"), process.platform === "win32" ? "junction" : "dir");
+  const project = path.join(directory, ".agents/skills/unlisted");
+  await fs.mkdir(project);
+  for (const name of ["pyproject.toml", "Project.toml", "lakefile.toml", "lakefile.lean", "native-project.json", "CMakeLists.txt"]) {
+    const filename = path.join(project, name);
+    await fs.writeFile(filename, "");
+    const result = spawnSync(process.execPath, [script, "--check"], { cwd: directory, encoding: "utf8" });
+    assert.equal(result.status, 1);
+    assert.ok(result.stderr.includes(`SDK omitted from inventory: .agents/skills/unlisted/${name}`), result.stderr);
+    await fs.unlink(filename);
+  }
+});
 
 test("inventory accounts for every Python project and capability without treating native code as an SDK", async () => {
   const inventory = await sdkInventory(root);

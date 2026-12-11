@@ -7,17 +7,22 @@ OpenQuantum 的重要变更记录在此。格式遵循 [Keep a Changelog](https:
 
 ### Added
 
-- 新增 [MWPF 超图译码](.agents/skills/mwpf-decoding/SKILL.md)、[PPVM 丢失/泄漏模拟](docs/integrations/PPVM.md)、[tropidist 纠错距离界](.agents/skills/tropidist-distance/SKILL.md)与 [ST-GRAPE 多误差源鲁棒脉冲控制](.agents/skills/stgrape-control/SKILL.md)的固定原生 SDK 环境、示例与独立数值检查；源码能力目录现为 193 个内置 Skill、91 个 MCP 连接与 121 个 SDK 环境（均保持 `scientificValidation=not_evaluated`）。
+- 新增锁定 SDK 环境、示例与数值回归，工程收据保留 `scientificValidation=not_evaluated`。[MWPF 超图译码](.agents/skills/mwpf-decoding/SKILL.md)、[PPVM 丢失/泄漏模拟](docs/integrations/PPVM.md)、[tropidist 纠错距离界](.agents/skills/tropidist-distance/SKILL.md)、[ST-GRAPE 多误差源脉冲控制](.agents/skills/stgrape-control/SKILL.md)。
+- 已知擦除恢复加入独立的分支与切割检查，Quantum Metal 版图工作流核验掩膜层、约瑟夫森结实例和负对照。源码能力和环境随目录更新。[PR #92](https://github.com/xi-zhao/OpenQuantum/pull/92)、[PR #95](https://github.com/xi-zhao/OpenQuantum/pull/95)、[能力目录](docs/CAPABILITIES.md)、[SDK 环境清单](docs/integrations/SDK_INVENTORY.md)。
+- qBraid 转换与 Dynamiqs 动力学增加独立 L2 Validator。11 项 DSH L3 的结果目录与回放检查均可从策略查到，`npm run governance:audit` 输出当前工作树的分级与数量。[能力策略](.agents/capability-packages.yml)、[治理快照](docs/architecture/EXTENSION_GOVERNANCE.md)。
 - 升级 [PyZX 0.10.8](docs/releases/2026-11-10-pyzx-production-upgrade.md)、[IBM Runtime RZZ 兼容补丁](docs/releases/2026-11-01-qiskit-runtime.md)、Braket 受控门本地噪声核验与 `ws 8.23.0` 传输依赖。
-- PR #85 新增 `tests/workflow-gates.test.mjs` 守卫数值 CI 退出码传播；本轮治理扩展该测试，收敛 SDK 验证工作流并保留发布时的 tropidist、ST-GRAPE 与 Braket 本地检查。
+- PR #85 守卫数值 CI 退出码。PR #93 合并 SDK 验证工作流、科学参考进程沙箱、L3 证据物化与重读回放。共享库、Tool 和科学模块的依赖图检查覆盖宿主设置与 UI，浏览器和 Node 文件分别校验全局变量。[PR #93](https://github.com/xi-zhao/OpenQuantum/pull/93)、[架构边界测试](tests/plugin-boundaries.test.mjs)。
 
 ### Changed
 
-- 重构主页与 `README.md` 首屏结构，新增项目宣传横幅与演示资料。
+- 十种语言 README 更新了产品入口。Visual Polish 增加明暗图版与渲染检查，官网提供工作流演示和生态目录，共享设置页支持按 Skill 查找关联账户、查看 Tool 就绪状态及窄屏操作。[PR #94](https://github.com/xi-zhao/OpenQuantum/pull/94)、[Visual Polish 合流记录](CURRENT.md)。
+- 综合测试跳过已执行的顶层合同，独立合同命令保留全部策略文件。Desktop 安装测试在独立临时目录复用同一份发布输入模板。
 
 ### Fixed
 
 - 修复设置页 SDK 版本展示与项目实际固定版本不一致的问题，按各环境选定的发行包报告版本。
+- Codex 构建隔离生成文件，Desktop 关闭时等待其管理的资源排空。Desktop 设置目录按宿主说明平台诊断与量子学习通入口。[PR #86](https://github.com/xi-zhao/OpenQuantum/pull/86)。
+- 修复从符号链接调用 benchmark corpus CLI 时跳过入口校验的问题，并由 ESLint 检查同类入口写法。[PR #97](https://github.com/xi-zhao/OpenQuantum/pull/97)。
 
 ## [0.8.11] - 2026-11-09
 

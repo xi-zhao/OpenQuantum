@@ -1,7 +1,19 @@
-# 扩展治理清单（2026-11-26 快照）
+# 扩展治理清单
 
-> 本文件顶部记录 **2026-11-26 成熟度快照**；保留 2026-11-25、2026-11-24 全量快照与治理决定，以及 2026-09-24 首次治理（101 Skill / 37 MCP / 220 Tool，B1/B2/B3）的逐项历史决定，不改写既有记录。
-> 实时数量请运行 `npm run governance:audit`：[`审计脚本`](../../scripts/audit-extension-governance.mjs) 解析源码 YAML/JSON 声明，输出统计并核对内部一致性。新增 Skill 无需修改本页的历史数字；本页不是 CI 的固定数量门禁。
+在目标工作树运行 `npm run governance:audit` 可读取实时数量和声明一致性。以下快照按日期保留核验过的源码状态。[审计脚本](../../scripts/audit-extension-governance.mjs)、[当前交接](../../CURRENT.md)。
+
+## 2026-12-11 联合治理加固快照
+
+本地基线 `a1cde693` 已包含 Wave B 与 D1、D2。实测 203 个 Capability（L0=104、L1=85、L2=3、L3=11）、195 个 Skill、91 个 MCP 连接、123 个 SDK/源码环境。研究者可按能力 ID 查到版本化证据。[能力策略](../../.agents/capability-packages.yml)、[SDK 清单](../integrations/SDK_INVENTORY.md)。
+
+| 波次 | 治理规则和当日范围 |
+| --- | --- |
+| A · 工程边界 | 共享库、Tool 和 Validator 的依赖图须与宿主及 UI 隔离。Desktop 和 Codex 各自描述目录，浏览器和 Node 分别校验全局变量，综合测试中每份策略合同只执行一次。CI 加固按独立合流核验外部 Action 的提交、共享 SDK 的变更触发、运行时证据缺失及公开文件中的个人路径。 |
+| B · 源码合流 | Quantum Metal 与 Visual Polish 合流时，README、官网和设置页分别引用对应的源码目录或已发布安装包，保留版图数值见证和浏览器渲染检查。 |
+| C · 素材归档 | 删除旧媒体前查找引用，用哈希逐项核对外部归档原件。已归档 16 份旧素材与脚本，README 仍使用的球体图源及 SDK 冻结证据继续随仓维护。[归档清单说明](../communications/README.md)、[证据边界](../integrations/evidence/README.md)。 |
+| D · 科学与宿主选择 | qBraid 和 Dynamiqs 分别以独立参考及固定案例升至 L2。L3 另须给出结果目录、回放入口和 central Acceptance Builder 推导的报告。D3 的独立验收范围是 13 个手动 Skill 的跨宿主选择策略、8 个 Web 按需 MCP 试点及中文离线路由。[宿主证据矩阵](../integrations/CODEX_PLUGIN.md#dsh-与-codex-科学验收证据矩阵)。 |
+
+11 个 L3 均已声明 `resultRoot` 和 `replayChecks`。QCEC 的检查会重启 Harness 并重读报告，量子信息审计重读事件指向的结果包和验收报告，基态检查覆盖 Result Commit 格式、来源事件和引用文件。逐项回放范围见[能力策略](../../.agents/capability-packages.yml)。
 
 ## 2026-11-26 科学验收与边界加固快照
 

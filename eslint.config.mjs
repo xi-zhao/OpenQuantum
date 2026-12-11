@@ -1,6 +1,14 @@
 import js from "@eslint/js";
 import globals from "globals";
 
+const browserFiles = [
+  "site/*.{js,mjs}",
+  "runtime/chatgpt/ui/*.mjs",
+  "packages/openquantum-web-*/client*.js",
+  "runtime/openquantum/web-*/client*.js",
+  "src/settings/codex/credential-ui.mjs",
+];
+
 export default [
   {
     ignores: [
@@ -16,10 +24,6 @@ export default [
     languageOptions: {
       ecmaVersion: "latest",
       sourceType: "module",
-      globals: {
-        ...globals.browser,
-        ...globals.node,
-      },
     },
     rules: {
       "no-unused-vars": [
@@ -29,6 +33,22 @@ export default [
           caughtErrors: "none",
         },
       ],
+    },
+  },
+  {
+    files: ["**/*.{js,mjs,cjs}"],
+    ignores: browserFiles,
+    languageOptions: { globals: globals.node },
+  },
+  {
+    files: browserFiles,
+    languageOptions: { globals: globals.browser },
+  },
+  {
+    // These callbacks are serialized by the Node test and evaluated in Chromium.
+    files: ["tests/settings-browser.test.mjs"],
+    languageOptions: {
+      globals: { document: "readonly", getComputedStyle: "readonly", innerWidth: "readonly", NodeFilter: "readonly" },
     },
   },
   {

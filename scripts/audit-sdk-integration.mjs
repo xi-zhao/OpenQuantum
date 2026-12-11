@@ -1,18 +1,21 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { readSdkLibraries, sdkInventory } from "../src/lib/sdk-access.mjs";
+import { sdkInventory } from "../src/lib/sdk-access.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const inventory = await sdkInventory(root);
-const directories = (await fs.readdir(path.join(root, ".agents/skills"), { withFileTypes: true })).filter(entry => entry.isDirectory()).map(entry => entry.name);
-const projects = [];
-for (const id of directories) {
-  try { await fs.access(path.join(root, ".agents/skills", id, "pyproject.toml")); projects.push(id); }
-  catch (error) { if (error.code !== "ENOENT") throw error; }
+const ids = new Set(inventory.libraries.map(entry => entry.id));
+const manifests = new Set([
+  "pyproject.toml", "Project.toml", "lakefile.toml", "lakefile.lean", "native-project.json", "CMakeLists.txt",
+  ...inventory.libraries.filter(entry => entry.nativeProject).map(entry => entry.nativeProject.manifest),
+]);
+const skills = path.join(root, ".agents/skills");
+for (const entry of await fs.readdir(skills, { withFileTypes: true })) {
+  if (!entry.isDirectory() || ids.has(entry.name)) continue;
+  const manifest = (await fs.readdir(path.join(skills, entry.name))).find(name => manifests.has(name));
+  if (manifest) throw new Error(`SDK omitted from inventory: .agents/skills/${entry.name}/${manifest}`);
 }
-const ids = new Set((await readSdkLibraries(root)).map(entry => entry.id));
-for (const id of projects) if (!ids.has(id)) throw new Error(`Python SDK omitted from inventory: ${id}`);
 const md = (value) => String(value).replaceAll("|", "\\|").replaceAll("\n", " ");
 const summary = inventory.libraries.map(entry => {
   const dependencies = Array.isArray(entry.dependencies) ? entry.dependencies.join(", ") : Object.keys(entry.dependencies).join(", ");

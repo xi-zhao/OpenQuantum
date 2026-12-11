@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { globSync } from "node:fs";
+import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -146,4 +148,13 @@ test("default contract checks are derived from package MCP and native Tool polic
     "tests/unitary-next-contracts.test.mjs",
     "tests/unitary-tools-contracts.test.mjs",
   ]);
+});
+
+test("top-level suite and remaining policy contracts cover the full test union exactly once", () => {
+  const topLevel = globSync("tests/*.test.mjs", { cwd: projectRoot }).map(file => file.split(path.sep).join("/"));
+  const all = readDefaultCapabilityContractChecks({ projectRoot });
+  const remaining = readDefaultCapabilityContractChecks({ projectRoot, excludeTopLevel: true });
+  const combined = [...topLevel, ...remaining];
+  assert.deepEqual(new Set(combined), new Set([...topLevel, ...all]));
+  assert.equal(combined.length, new Set(combined).size);
 });

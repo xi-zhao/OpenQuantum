@@ -17,7 +17,8 @@ Codex 插件在外层 Codex 对话中提供量子 Skill 和科学 Tool。OpenQua
 
 `runtime/chatgpt/backend.mjs` 保留现有入口，只负责目录、预算和连接装配；原生 Tool 继续经 stdio 调用。
 目录读取与固定合同投影集中在 `catalog.mjs`，连接构造位于 `provider-connection.mjs`。
-Desktop 单独装配同一个共享 backend，并为原生 Tool 提供进程内 Adapter；两端保留现有预算和返回合同。
+Desktop 单独装配同一个共享 backend，并为原生 Tool 提供进程内 Adapter。Desktop 目录按本宿主说明平台诊断。
+量子学习通从 Desktop 侧栏进入，课堂 Tool 单独注册在 `quantum-learning` Agent Preset，目录的 `unsupported` 仅描述该 Tool 在共享 backend 的注册范围。[量子学习通](OPENMAIC.md)。
 
 构建从能力策略与已审阅的 Tool 合同生成目录、Skill 和完整输入合同，检查重复名称和策略漂移。
 FlagQuantum 构建复用已审阅的固定版本 `upstream-tools.json`，无需为打包安装其 Python 环境；
@@ -28,11 +29,11 @@ FlagQuantum 构建复用已审阅的固定版本 `upstream-tools.json`，无需�
 Desktop 的旧 preset 关闭状态则保守迁移为禁止，详见[Desktop 原生准备](DESKTOP_PREPARATION.md)。
 实际发布状态、源码提交和附件摘要以 Release 的 `release-validation.json` 为准。
 其中没有执行 Tool 的 Skill 明确提供方法解释与选型参考，不把知识目录数量等同于可执行计算数量。
-SDK workbench 和领域 Skill 支持通过宿主代码工具编写原生程序，随包携带 112 个 SDK/源码环境的导航、
-固定依赖、显式 setup 和源码资源；便捷 Tool 的预设案例不再限制原生 API 的使用。
+SDK workbench 和领域 Skill 支持通过宿主代码工具编写原生程序。安装包携带对应版本的环境导航、
+固定依赖、显式 setup 和源码资源。当前源码可用 `npm run sdk:list` 列出环境 ID 与语言。[生成的 SDK 清单](SDK_INVENTORY.md)。
 平台诊断使用本机只读检查；学习通仍属于 Desktop。平台、驱动或许可条件按具体 SDK 检查，不能以目录可见代替环境就绪。
 云端请求与硬件操作仍遵守任务授权、Tool 副作用声明和宿主权限。
-完整范围与逐库工程证据见[原生 SDK 接入](FULL_SDK_ACCESS.md)；SDK 环境并非 112 个不同上游库；本轮新增入口见[生态扩展](SDK_ECOSYSTEM_2026-10-14.md)。
+环境按锁定项目计数，一个项目可以包含多个上游库。[逐库工程证据](FULL_SDK_ACCESS.md)、[生态扩展记录](SDK_ECOSYSTEM_2026-10-14.md)。
 
 `plugin.json` 使用 Agent Plugins 1.0，并保留 `.codex-plugin/plugin.json` 兼容入口。插件身份仍为
 `openquantum@personal`。左侧“…”菜单的全局入口由 `open_openquantum_settings` 提供，名称为
@@ -49,6 +50,16 @@ SDK workbench 和领域 Skill 支持通过宿主代码工具编写原生程序�
 页首的 GitHub Star 链接只打开 `https://github.com/xi-zhao/OpenQuantum`，由用户在 GitHub
 仓库页面自己点击 Star。插件不申请 GitHub 授权、不显示设备授权码、不保存 GitHub Token，也不调用 Star API。
 宿主拒绝或打开失败时，设置页显示仓库地址，方便用户手动访问。
+
+## DSH 与 Codex 科学验收证据矩阵
+
+| 证据阶段 | DSH（Desktop / Web） | Codex 插件 |
+| --- | --- | --- |
+| 科学 Tool 执行 | 接入 Validator 的 Tool 可返回 `observations_available`，物化前 `provenance.complete=not_checked`。 | 同一 Tool 返回执行期独立 observations。此时 `provenance.complete=not_checked`。 |
+| 物化与重读 | 已接通的 L3 由可信 Host Plugin 关联 Session 事件，Materializer 写入 Result Package 和 Artifact，重读后由 Validator 核对证据及来源。 | 当前适配止于 Tool 结果。Harness Session 物化、Result Commit 和会话回放尚未接通。 |
+| 最终科学状态 | central Acceptance Builder 汇总版本化 Acceptance Profile、observations 与 provenance，在 Acceptance Report 给出 `passed`、`conditional` 或 `failed`。可依策略列出的检查复核。 | 科学结果可报告 `observations_available`。此路径不生成 Acceptance Report。 |
+
+逐能力的结果目录、物化及回放测试见[能力策略](../../.agents/capability-packages.yml)，完整验收链见[架构总览](../README.md#两条运行链必须分开)。
 
 ## 设置实际影响什么
 
@@ -115,8 +126,6 @@ Pasqal 可直接填写 Token 或用户名和密码，固定云端工作流从凭
   Codex 生产沙箱禁止页面直接请求 HTTP 回环服务，卡片不再依赖这条连接；旧回环端点仅保留给已有页面兼容。
 - **自定义连接 Token**：使用专用凭据窗口，带限时、一次性且绑定连接实例的访问标识。
   打开失败时显示可复制的短时本机地址；关闭连接后才能移除 Token。远程目录若回显此连接 Token，会拒绝持久化。
-- **科学状态**：调用成功或 Validator observations 不构成最终科学 Acceptance。插件没有 Harness Session
-  证据物化和 central Acceptance Builder 链；不能声称已经生成 Harness Acceptance Report。
 
 自定义连接单次目录查询 15 秒、调用 180 秒、结果 2 MiB；最多同时执行两个操作。
 内置工具使用同样的调用预算，支持 `execution` 时最多两个数值线程。需要独立 Python/SDK 的工具沿用显式

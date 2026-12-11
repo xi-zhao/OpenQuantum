@@ -15,7 +15,7 @@ export async function createDesktopBackend({ root = PROJECT_ROOT, discover = fal
   };
   const connect = (provider, root, values, signal) => provider.kind === "native"
     ? nativeAdapter(provider, root) : connectProvider(provider, root, values, signal, nodeExecutable, { confine: confinedLaunch });
-  const catalog = await loadBackendCatalog({ root, discover, connect, limits });
+  const catalog = await loadBackendCatalog({ root, host: "desktop", discover, connect, limits });
   return createToolBackend({ catalog, limits, connect,
     createExternal: () => createExternalSessionAdapter({ root, connect: connectExternal }) });
 }

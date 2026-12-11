@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { after, before } from "node:test";
+import { constants, cpSync } from "node:fs";
 import { cp, lstat, mkdir, mkdtemp, readFile, readdir, readlink, realpath, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { execFile, fork } from "node:child_process";
 import { once } from "node:events";
@@ -11,10 +12,12 @@ import { sha256 } from "../scripts/lib/desktop-distribution.mjs";
 import { preflightDesktopHome, prepareOpenQuantumHarnessHome } from "../scripts/lib/prepare-harness-home.mjs";
 import { parseDocument } from "yaml";
 import { linkDesktopProfile } from "./fixtures/desktop-profile.mjs";
+import { copyModuleGraph } from "./helpers/module-graph.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const execute = promisify(execFile);
 const preset = ".agent-presets/openquantum/agent.cordis.yml";
+const sourcePreset = "runtime/openquantum/agent-presets/openquantum/agent.cordis.yml";
 
 async function snapshot(directory, relative = "", files = {}) {
   for (const entry of await readdir(path.join(directory, relative), { withFileTypes: true })) {
@@ -27,32 +30,53 @@ async function snapshot(directory, relative = "", files = {}) {
   return files;
 }
 
-// Small source-only payloads use the already installed dependency tree. The
-// Profile fixture supplies local links so this real CLI never invokes pnpm.
+let template;
+let templateFiles;
+before(async () => {
+  template = await mkdtemp(path.join(await realpath(tmpdir()), "oq-release-template-"));
+  // Home copies whole extensions and presets as data. The CLI and the three
+  // clients it builds need their actual imports, not unrelated repository tools.
+  for (const name of ["runtime/openquantum", "packages"]) {
+    await cp(path.join(root, name), path.join(template, name), {
+      recursive: true, filter: file => path.basename(file) !== "node_modules",
+    });
+  }
+  await copyModuleGraph(root, template, [
+    "scripts/prepare-installed-desktop.mjs", "scripts/start-installed-desktop.mjs", "runtime/openquantum/web-learning/client.jsx",
+    "runtime/openquantum/web-capabilities/client.js", "runtime/openquantum/web-locales/client.js",
+  ]);
+  await mkdir(path.join(template, ".agents/skills"), { recursive: true });
+  await cp(path.join(root, ".agents/capability-packages.yml"), path.join(template, ".agents/capability-packages.yml"));
+  await cp(path.join(root, "package.json"), path.join(template, "package.json"));
+  const contents = await snapshot(template);
+  templateFiles = Object.fromEntries(Object.entries(contents).map(([name, { sha256, mode }]) =>
+    [name, { sha256, mode: mode & 0o111 ? 0o755 : 0o644 }]));
+});
+after(async () => { if (template) await rm(template, { recursive: true, force: true }); });
+
+// Clone the immutable inputs, never the installed project, Home or receipts.
+// Each CLI still performs the first install and all recovery steps itself.
 async function fixture(t) {
   const directory = await mkdtemp(path.join(await realpath(tmpdir()), "oq-install-home-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const projectRoot = path.join(directory, "user data/project");
   const home = path.join(projectRoot, ".openquantum/dsh");
   await linkDesktopProfile(home);
-  async function release(version, edit = async () => {}, name = version) {
+  async function release(version, edits = {}, name = version) {
     const payload = path.join(directory, name);
-    await mkdir(payload, { recursive: true });
-    for (const name of ["runtime", "src", "scripts", "packages"]) {
-      await cp(path.join(root, name), path.join(payload, name), {
-        recursive: true, filter: file => path.basename(file) !== "node_modules",
-      });
+    cpSync(template, payload, { recursive: true, mode: constants.COPYFILE_FICLONE });
+    const files = { ...templateFiles };
+    const changes = {
+      "package.json": source => JSON.stringify({ ...JSON.parse(source), version }),
+      [sourcePreset]: source => `${source}\n# release ${version}\n`,
+      ...edits,
+    };
+    for (const [relative, edit] of Object.entries(changes)) {
+      const filename = path.join(payload, relative);
+      const content = edit(await readFile(filename, "utf8"));
+      await writeFile(filename, content);
+      files[relative] = { ...files[relative], sha256: sha256(content) };
     }
-    await mkdir(path.join(payload, ".agents/skills"), { recursive: true });
-    await cp(path.join(root, ".agents/capability-packages.yml"), path.join(payload, ".agents/capability-packages.yml"));
-    const manifest = JSON.parse(await readFile(path.join(root, "package.json")));
-    manifest.version = version;
-    await writeFile(path.join(payload, "package.json"), JSON.stringify(manifest));
-    const source = path.join(payload, "runtime/openquantum/agent-presets/openquantum/agent.cordis.yml");
-    await writeFile(source, `${await readFile(source, "utf8")}\n# release ${version}\n`);
-    await edit(payload);
-    const contents = await snapshot(payload);
-    const files = Object.fromEntries(Object.entries(contents).map(([name, info]) => [name, { sha256: info.sha256, mode: info.mode & 0o111 ? 0o755 : 0o644 }]));
     await writeFile(path.join(payload, "distribution.json"), JSON.stringify({ schemaVersion: 1, version, files }));
     await symlink(path.join(root, "node_modules"), path.join(payload, "node_modules"), process.platform === "win32" ? "junction" : "dir");
     return payload;
@@ -133,9 +157,8 @@ test("installed CLI invalidates extensions for changed source even at the same p
   const f = await fixture(t);
   const first = await f.release("1.0.0");
   await f.install(first);
-  const repacked = await f.release("1.0.0", async payload => {
-    const source = path.join(payload, "runtime/openquantum/web-capabilities/client.js");
-    await writeFile(source, `${await readFile(source, "utf8")}\nglobalThis.oqPreparationFixture = "changed-source";\n`);
+  const repacked = await f.release("1.0.0", {
+    "runtime/openquantum/web-capabilities/client.js": source => `${source}\nglobalThis.oqPreparationFixture = "changed-source";\n`,
   }, "repacked");
   assert.equal(JSON.parse((await f.install(repacked)).stdout).reusedExtensions, false);
   assert.match(await readFile(path.join(f.home, ".openquantum-extensions/harness-web-capabilities/client.js"), "utf8"), /changed-source/);
@@ -146,8 +169,8 @@ test("failed extension rebuild restores programs, extensions and the previous re
   const f = await fixture(t);
   const old = await f.release("1.0.0");
   await f.install(old);
-  const next = await f.release("2.0.0", async payload => {
-    await writeFile(path.join(payload, "runtime/openquantum/web-locales/client.js"), 'import { incomplete build\n');
+  const next = await f.release("2.0.0", {
+    "runtime/openquantum/web-locales/client.js": () => 'import { incomplete build\n',
   });
   const before = await snapshot(f.projectRoot);
   const dependencies = await readlink(path.join(f.projectRoot, "node_modules"));
@@ -238,13 +261,13 @@ test("preflight validates the preserved source preset before replacing any progr
 });
 
 test("immutable launcher recovers a killed upgrade before importing a broken project entry", { skip: process.platform === "win32", timeout: 15000 }, async t => {
-  const directory = await mkdtemp(path.join(await realpath(tmpdir()), "oq-bootstrap-recovery-"));
-  t.after(() => rm(directory, { recursive: true, force: true }));
-  const projectRoot = path.join(directory, "project"), script = path.join(projectRoot, "scripts/run-desktop.mjs");
+  const { projectRoot, release } = await fixture(t);
+  const payload = await release("1.0.0");
+  const script = path.join(projectRoot, "scripts/run-desktop.mjs");
   await mkdir(path.dirname(script), { recursive: true });
   await writeFile(script, 'console.log("recovered installed entry");\n');
-  const worker = path.join(directory, "interrupted.mjs");
-  await writeFile(worker, `import { withDesktopInstall } from ${JSON.stringify(pathToFileURL(path.join(root, "scripts/lib/desktop-install-transaction.mjs")).href)};
+  const worker = path.join(projectRoot, "interrupted.mjs");
+  await writeFile(worker, `import { withDesktopInstall } from ${JSON.stringify(pathToFileURL(path.join(payload, "scripts/lib/desktop-install-transaction.mjs")).href)};
 import { writeFile } from "node:fs/promises";
 await withDesktopInstall(${JSON.stringify(projectRoot)}, async ({ begin }) => {
   const tx = await begin();
@@ -259,7 +282,7 @@ await withDesktopInstall(${JSON.stringify(projectRoot)}, async ({ begin }) => {
   const closed = once(child, "exit");
   child.kill("SIGKILL");
   await closed;
-  const output = await execute(process.execPath, [path.join(root, "scripts/start-installed-desktop.mjs"), projectRoot]);
+  const output = await execute(process.execPath, [path.join(payload, "scripts/start-installed-desktop.mjs"), projectRoot]);
   assert.equal(output.stdout.trim(), "recovered installed entry");
   await assert.rejects(readFile(path.join(projectRoot, ".openquantum/desktop-install-journal.json")), { code: "ENOENT" });
 });

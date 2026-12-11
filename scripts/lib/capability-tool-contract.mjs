@@ -239,5 +239,9 @@ export function readDefaultCapabilityContractChecks(options) {
     }
   }
 
-  return Object.freeze([...checks].sort());
+  if (checks.size === 0) {
+    throw new Error("Capability policy does not declare any default contract checks");
+  }
+  const selected = [...checks].filter(check => !options.excludeTopLevel || !path.posix.matchesGlob(check, "tests/*.test.mjs"));
+  return Object.freeze(selected.sort());
 }
