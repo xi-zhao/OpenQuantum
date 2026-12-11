@@ -87,7 +87,7 @@ def compute(v):
         "Only the documented unitary gate list is accepted; no measurement, reset, noise, dynamic control or arbitrary code.",
         "Only the pinned Qiskit/QASM2/Cirq conversion path is enabled; this does not establish universal format compatibility.",
         "Full-unitary comparisons cover this input up to global phase; skipped references leave equivalence unchecked.",
-        "No provider is instantiated and no cloud job is submitted. Scientific acceptance remains not_evaluated."]
+        "No provider is instantiated and no cloud job is submitted."]
 
 
 execute(compute)

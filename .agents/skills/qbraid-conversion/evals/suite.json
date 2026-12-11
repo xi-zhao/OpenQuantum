@@ -1,0 +1,262 @@
+{
+  "schemaVersion": "1.0",
+  "id": "qbraid-conversion-observations-eval",
+  "version": "1.0.0",
+  "metric": {
+    "id": "expected-observations",
+    "unit": "fraction",
+    "direction": "higher_is_better",
+    "minimum": 0,
+    "maximum": 1
+  },
+  "cases": [
+    {
+      "id": "qiskit-to-cirq",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fail": [],
+        "notChecked": []
+      }
+    },
+    {
+      "id": "cirq-to-qiskit",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fail": [],
+        "notChecked": []
+      }
+    },
+    {
+      "id": "global-phase",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fail": [],
+        "notChecked": []
+      }
+    },
+    {
+      "id": "reversed-cx",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fail": [
+          "unitary.equivalence",
+          "unitary.claims"
+        ],
+        "notChecked": []
+      }
+    },
+    {
+      "id": "dropped-idle-wire",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fail": [
+          "wires.preserved"
+        ],
+        "notChecked": [
+          "unitary.equivalence",
+          "unitary.claims"
+        ]
+      }
+    },
+    {
+      "id": "wrong-rotation",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fail": [
+          "unitary.equivalence",
+          "unitary.claims"
+        ],
+        "notChecked": []
+      }
+    },
+    {
+      "id": "false-equivalence-flag",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fail": [
+          "unitary.claims"
+        ],
+        "notChecked": []
+      }
+    },
+    {
+      "id": "inflated-deviation",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fail": [
+          "unitary.claims"
+        ],
+        "notChecked": []
+      }
+    },
+    {
+      "id": "underreported-deviation",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fail": [
+          "unitary.claims"
+        ],
+        "notChecked": []
+      }
+    },
+    {
+      "id": "intermediate-sdk-maximum",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fail": [],
+        "notChecked": []
+      }
+    },
+    {
+      "id": "reversed-direction",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fail": [
+          "conversion.direction"
+        ],
+        "notChecked": []
+      }
+    },
+    {
+      "id": "wrong-path",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fail": [
+          "conversion.direction"
+        ],
+        "notChecked": []
+      }
+    },
+    {
+      "id": "missing-terminator",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fail": [
+          "qasm.structure"
+        ],
+        "notChecked": [
+          "wires.preserved",
+          "unitary.equivalence",
+          "unitary.claims"
+        ]
+      }
+    },
+    {
+      "id": "missing-export",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fail": [
+          "artifact.schema"
+        ],
+        "notChecked": [
+          "conversion.direction",
+          "reference.policy",
+          "qasm.structure",
+          "wires.preserved",
+          "unitary.equivalence",
+          "unitary.claims"
+        ]
+      }
+    },
+    {
+      "id": "unsupported-gate",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fail": [
+          "qasm.structure"
+        ],
+        "notChecked": [
+          "wires.preserved",
+          "unitary.equivalence",
+          "unitary.claims"
+        ]
+      }
+    },
+    {
+      "id": "measurement",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fail": [
+          "qasm.structure"
+        ],
+        "notChecked": [
+          "wires.preserved",
+          "unitary.equivalence",
+          "unitary.claims"
+        ]
+      }
+    },
+    {
+      "id": "skip",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fail": [],
+        "notChecked": [
+          "unitary.equivalence",
+          "unitary.claims"
+        ]
+      }
+    },
+    {
+      "id": "skip-with-claim",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fail": [
+          "artifact.schema"
+        ],
+        "notChecked": [
+          "conversion.direction",
+          "reference.policy",
+          "qasm.structure",
+          "wires.preserved",
+          "unitary.equivalence",
+          "unitary.claims"
+        ]
+      }
+    },
+    {
+      "id": "seven-qubits",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fail": [],
+        "notChecked": [
+          "unitary.equivalence",
+          "unitary.claims"
+        ]
+      }
+    },
+    {
+      "id": "omitted-auto-reference",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fail": [
+          "reference.policy"
+        ],
+        "notChecked": [
+          "unitary.equivalence",
+          "unitary.claims"
+        ]
+      }
+    }
+  ]
+}

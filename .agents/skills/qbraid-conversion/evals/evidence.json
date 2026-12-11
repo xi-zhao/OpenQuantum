@@ -1,0 +1,156 @@
+{
+  "schemaVersion": "1.0",
+  "suite": "qbraid-conversion-observations-eval@1.0.0",
+  "cases": [
+    {
+      "id": "qiskit-to-cirq",
+      "bundleSha256": "b768e892faf68b71515be125af318f0adc0f0f4c62b6db100ac9f63ae0013cca",
+      "equivalence": "pass",
+      "failedChecks": []
+    },
+    {
+      "id": "cirq-to-qiskit",
+      "bundleSha256": "da5923d51b59ec8adeeb67077bca2787afd6ca1378b31d0feae1334206e8389c",
+      "equivalence": "pass",
+      "failedChecks": []
+    },
+    {
+      "id": "global-phase",
+      "bundleSha256": "cbad9a8d5e600f85222a8f23395b20e78e354a0ec7b0fca0147bdfdb9e6ed0ce",
+      "equivalence": "pass",
+      "failedChecks": []
+    },
+    {
+      "id": "reversed-cx",
+      "bundleSha256": "9cb805f87c2eae654037a06c61b9c0399fdbb6956701b62df81724c11ed0502a",
+      "equivalence": "fail",
+      "failedChecks": [
+        "unitary.equivalence",
+        "unitary.claims"
+      ]
+    },
+    {
+      "id": "dropped-idle-wire",
+      "bundleSha256": "985218680cebb8b19cce2524c04934b1a1e4a297ca1c8b44cd8819795087a001",
+      "equivalence": "not_checked",
+      "failedChecks": [
+        "wires.preserved"
+      ]
+    },
+    {
+      "id": "wrong-rotation",
+      "bundleSha256": "53bd2ba50f8c676919e534f575c197e7e67316126e268b39838e7de6b8b2b8e7",
+      "equivalence": "fail",
+      "failedChecks": [
+        "unitary.equivalence",
+        "unitary.claims"
+      ]
+    },
+    {
+      "id": "false-equivalence-flag",
+      "bundleSha256": "bf4f8395923448aa49ed963e4cec9403d6937a0447414fb9ee28c51a28c2e134",
+      "equivalence": "pass",
+      "failedChecks": [
+        "unitary.claims"
+      ]
+    },
+    {
+      "id": "inflated-deviation",
+      "bundleSha256": "4580a5c3d55e1a529745f0e885f7804f0ee14c99cd580cf606aeb3554efc37fb",
+      "equivalence": "pass",
+      "failedChecks": [
+        "unitary.claims"
+      ]
+    },
+    {
+      "id": "underreported-deviation",
+      "bundleSha256": "fd76dac7d0343eedf5096ca8305c043565c898f61e247aa605a46f11ed4e397c",
+      "equivalence": "pass",
+      "failedChecks": [
+        "unitary.claims"
+      ]
+    },
+    {
+      "id": "intermediate-sdk-maximum",
+      "bundleSha256": "9e5e95a14cdcb4d8137f32c6bf41ab0cd3f109f30683860184d34a8fe1ef2f52",
+      "equivalence": "pass",
+      "failedChecks": []
+    },
+    {
+      "id": "reversed-direction",
+      "bundleSha256": "3a99573ef7f5cd1d64cef8bb75553a07d63f85a11cf3d30c836552b2dea17e81",
+      "equivalence": "pass",
+      "failedChecks": [
+        "conversion.direction"
+      ]
+    },
+    {
+      "id": "wrong-path",
+      "bundleSha256": "1ec8914b01810c8d9da6a62cf7b46be918c2b363494ecbf7ff40d89d589bd011",
+      "equivalence": "pass",
+      "failedChecks": [
+        "conversion.direction"
+      ]
+    },
+    {
+      "id": "missing-terminator",
+      "bundleSha256": "8c3e9cf01958da98bade259e21ccb01eec84e03d4d7983cd1fc33d59bdc5a456",
+      "equivalence": "not_checked",
+      "failedChecks": [
+        "qasm.structure"
+      ]
+    },
+    {
+      "id": "missing-export",
+      "bundleSha256": "139f7bd52730611bb933d3c09cb7e01d78446f17d47593096751392481b9851a",
+      "equivalence": "not_checked",
+      "failedChecks": [
+        "artifact.schema"
+      ]
+    },
+    {
+      "id": "unsupported-gate",
+      "bundleSha256": "157c053020d2f0e87411825999ed642ec681f059eeca557a80059b0bfd20bcc8",
+      "equivalence": "not_checked",
+      "failedChecks": [
+        "qasm.structure"
+      ]
+    },
+    {
+      "id": "measurement",
+      "bundleSha256": "67cfe52c4714f05ce56573a35452b758e2456047b4b6ce14d88ae4d487a954fa",
+      "equivalence": "not_checked",
+      "failedChecks": [
+        "qasm.structure"
+      ]
+    },
+    {
+      "id": "skip",
+      "bundleSha256": "75c9cb0732313917b2de2e6a609ff8b1dcd201fd7ca35a577b3f4a9398e1cb63",
+      "equivalence": "not_checked",
+      "failedChecks": []
+    },
+    {
+      "id": "skip-with-claim",
+      "bundleSha256": "15474804d097bde26c70885f9e55a9e2290fb543295197c320229781a574ad7f",
+      "equivalence": "not_checked",
+      "failedChecks": [
+        "artifact.schema"
+      ]
+    },
+    {
+      "id": "seven-qubits",
+      "bundleSha256": "8008455ee8ce2ee2ac31a2d99ed726e71300ea16fe03d25ca8e2ee497eac5a9b",
+      "equivalence": "not_checked",
+      "failedChecks": []
+    },
+    {
+      "id": "omitted-auto-reference",
+      "bundleSha256": "3c1f8836663aa58d72df735b04a45a39100d7b73e4b2ff41ce54de2c0556a5af",
+      "equivalence": "not_checked",
+      "failedChecks": [
+        "reference.policy"
+      ]
+    }
+  ]
+}

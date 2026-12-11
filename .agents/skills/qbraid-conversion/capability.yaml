@@ -1,0 +1,97 @@
+schemaVersion: "1.1"
+id: qbraid-conversion
+version: 1.0.0
+displayName: qBraid circuit conversion observations
+description: Independent checks of structured Qiskit and Cirq circuit conversions and their OpenQASM 2 exports.
+maturity:
+  status: draft
+  evidence:
+    - id: independent-conversion-eval
+      kind: eval-report
+      path: evals/evidence.json
+      sha256: e4b9632d78f44ac8bc816caac527b0af33aedcbb74a5d3f0864603391c6e0d2b
+skill:
+  name: qbraid-conversion
+  entrypoint: SKILL.md
+scope:
+  supportedClaims:
+    - The reported Qiskit-to-Cirq or Cirq-to-Qiskit path matches the requested direction through OpenQASM 2.
+    - The exported single q register retains the requested width and wire indices, including idle wires.
+    - With an enabled reference, the full q0-LSB request and export operators agree up to global phase within 1e-8 for at most 6 qubits.
+    - The normalized trace overlap and maximum phase-adjusted element error support checking the SDK equivalence flag and its reported error bound.
+  outOfScope:
+    - Equivalence when referenceMode is skip or dense bounds are exceeded (not_checked).
+    - Measurements, resets, noise, classical control, custom gate definitions, general program translation and hardware execution.
+    - Materialized provenance, final scientific Acceptance and independent reproduction.
+  examples:
+    - title: Check asymmetric control and an idle wire
+      prompt: Convert a three-qubit Bell circuit with RZ on the target and idle q2 from Qiskit to Cirq and report the independent unitary observations.
+input:
+  id: conversion-request
+  schema: schemas/request.schema.json
+  mediaTypes: [application/json]
+artifacts:
+  - id: conversion-result
+    schema: schemas/result.schema.json
+    required: true
+    mediaType: application/json
+  - id: conversion-observations
+    schema: schemas/observations.schema.json
+    required: true
+    mediaType: application/json
+validators:
+  - id: qbraid-conversion-observations
+    version: 1.0.0
+    command:
+      executable: node
+      script: validators/validate-result.mjs
+      args: []
+      shell: false
+acceptanceProfiles: []
+reproductionProfiles: []
+modelRequirements:
+  textGeneration: false
+  toolCalling: false
+  structuredOutput: false
+permissions:
+  network:
+    mode: none
+    destinations: []
+  filesystem:
+    read: [prepared-runtime, structured-result]
+    write: [temporary-compute-cache]
+  subprocess:
+    allowed: true
+    commands: [node, python]
+  cloudCompute:
+    allowed: false
+    providers: []
+  limits:
+    wallTimeSeconds: null
+    memoryMiB: null
+    maxArtifacts: 2
+    maxCostUsd: 0
+  data:
+    classification: internal
+    retentionDays: 0
+    externalTransfer: forbidden
+    licenses: [MIT]
+evals:
+  runner:
+    executable: node
+    script: evals/run-evals.mjs
+    args: []
+    shell: false
+  suite:
+    id: qbraid-conversion-observations-eval
+    version: 1.0.0
+    path: evals/suite.json
+    sha256: 1b06962eb326d5c6c28fb7a4eb94a9a1149463561fb2e27f0989dbbc0290dbab
+compatibility:
+  contract: "1.1"
+  harness: 0.1.0-rc.6
+dependencies:
+  - id: qbraid
+    kind: scientific-backend
+    version: 0.12.2
+    digest: 6ff5730c1e3d5970a8eacfb2431805768055b9ac22705518e6bc53140fe20ad0

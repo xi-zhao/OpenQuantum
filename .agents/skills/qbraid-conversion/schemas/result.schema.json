@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openquantum.local/qbraid-conversion/v1/result.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["numQubits", "direction", "conversionPath", "openQasm2", "wireOrder", "independentEquivalent", "maxUnitaryDeviation", "globalPhaseIgnored", "cloudSubmitted", "reference"],
+  "properties": {
+    "numQubits": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+    "direction": { "type": "string", "enum": ["qiskit-to-cirq", "cirq-to-qiskit"] },
+    "conversionPath": { "type": "array", "minItems": 2, "items": { "type": "string" } },
+    "openQasm2": { "type": "string", "minLength": 1 },
+    "wireOrder": { "const": "q[i] preserves input qubit i; comparison uses q0 as least significant bit" },
+    "independentEquivalent": { "anyOf": [{ "type": "boolean" }, { "type": "null" }] },
+    "maxUnitaryDeviation": { "anyOf": [{ "type": "number", "minimum": 0, "maximum": 1.7976931348623157e308 }, { "type": "null" }] },
+    "globalPhaseIgnored": { "const": true },
+    "cloudSubmitted": { "const": false },
+    "reference": {
+      "type": "object", "additionalProperties": false,
+      "required": ["mode", "status", "method", "reason"],
+      "properties": {
+        "mode": { "type": "string", "enum": ["auto", "required", "skip"] },
+        "status": { "type": "string", "enum": ["computed", "not_run"] },
+        "method": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 400 }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "mode": { "const": "required" } } },
+          "then": { "properties": { "status": { "const": "computed" } } }
+        },
+        {
+          "if": { "properties": { "mode": { "const": "skip" } } },
+          "then": { "properties": { "status": { "const": "not_run" } } }
+        }
+      ]
+    }
+  },
+  "if": { "properties": { "reference": { "type": "object", "properties": { "status": { "const": "computed" } } } } },
+  "then": { "properties": { "independentEquivalent": { "type": "boolean" }, "maxUnitaryDeviation": { "type": "number" } } },
+  "else": { "properties": { "independentEquivalent": { "type": "null" }, "maxUnitaryDeviation": { "type": "null" } } }
+}

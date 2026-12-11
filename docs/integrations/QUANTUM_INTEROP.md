@@ -8,7 +8,7 @@
 | [qBraid 0.12.2](https://github.com/qBraid/qBraid/tree/v0.12.2) | `qbraid_local.convert_qbraid_circuit` | 开启 | workspace-write：显式准备依赖后，计算仍可能写缓存 |
 | [QDMI 1.3.3](https://github.com/Munich-Quantum-Software-Stack/QDMI/tree/v1.3.3) | `qdmi_local.inspect_qdmi_devices` | 关闭，准备后手动开启 | read-only：仅运行预先准备的查询环境 |
 
-三项均为 L1 执行能力。返回 `scientificValidation=not_evaluated`，未接入 Scientific Validator 或 central Acceptance Builder。单次数值对照、合同测试及 Session 执行成功分别保留其含义，不推导最终科学验收。
+Clifft 和 QDMI 为 L1，返回 `scientificValidation=not_evaluated`。qBraid 为 L2，返回 `scientificValidation=observations_available` 与独立 Validator 的逐项检查。三项均未定义科学 Acceptance Profile。
 
 ## 准备与启用
 
@@ -88,6 +88,8 @@ Detector 和 observable 位均为引用测量记录的**原始奇偶值**。例�
 固定使用 qBraid 的 `qiskit → qasm2 → cirq` 或 `cirq → qasm2 → qiskit` 图，不自动搜索其他插件路径。输出实际路径、保持输入编号的 OpenQASM 2，以及对照状态。空闲量子位通过显式 identity 保留；导出规范化到 u3/cx，避免 Cirq 的 SWAP 扩展无法被默认 Qiskit parser 读取。此导出是转换结果的公共文本表示，不保留原始门分解。
 
 `referenceMode=auto` 在 8 qubits 内比较完整酉矩阵，`required` 按请求规模尝试，`skip` 不运行矩阵对照。比较以 q0 为最低有效位并忽略整体相位，包含转换目标与重新解析的导出文本；偏差大于 1e-8 时拒绝返回成功。跳过时 `independentEquivalent` 和 `maxUnitaryDeviation` 为 null，不声称等价性已检查。完整矩阵成本随量子位数指数增长。
+
+L2 Validator 从结构化输入和导出的 QASM 分别重建矩阵，核对方向、空闲量子位、归一化迹重叠与相位对齐后的最大元素偏差。独立矩阵检查覆盖 1 到 6 个量子位。跳过参考或超过此范围时，矩阵检查返回 `not_checked`。原有 `maxUnitaryDeviation` 汇总中间 SDK 矩阵和导出矩阵，故应覆盖 Validator 重算的导出偏差。[固定案例与离线复核](../../.agents/skills/qbraid-conversion/evals/README.md)
 
 这不是任意 Qiskit/Cirq 程序导入器，不创建云任务。qBraid 上游名为 OpenQuantumProvider 的接口面向 openquantum.com，与本仓库的本地适配没有连接关系。
 
