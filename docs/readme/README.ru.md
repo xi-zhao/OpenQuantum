@@ -45,9 +45,23 @@
 
 <p align="center">
   <a href="https://xi-zhao.github.io/OpenQuantum/">
-    <img src="../images/readme/banner-en.svg" width="100%" alt="OpenQuantum — Вместе создаём надёжный ИИ для квантовых исследований. Поддержка Qiskit, PennyLane, QuTiP, Stim, PyMatching, Lean 4 и 123 зафиксированного окружения." />
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="../images/readme/hero-en-dark.webp" />
+      <img src="../images/readme/hero-en-light.webp" width="100%" alt="OpenQuantum — Вместе создаём надёжный ИИ для квантовых исследований. В исходном коде доступны 195 навыков, 91 подключение MCP и 123 зафиксированных окружения." />
+    </picture>
   </a>
 </p>
+
+<p align="center">
+  <a href="https://github.com/xi-zhao/OpenQuantum/releases/download/v0.8.11/OpenQuantum-0.8.11-macOS-arm64.dmg">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="../images/readme/launch-card-en-dark.webp" />
+      <img src="../images/readme/launch-card-en-light.webp" width="100%" alt="OpenQuantum Desktop v0.8.11" />
+    </picture>
+  </a>
+</p>
+
+В установочные пакеты `v0.8.11` входят 189 навыков (Skills), 117 окружений и 3 процедуры научной приёмки уровня L3 в DSH. В таблице приведены данные для текущего исходного кода ветки `main` — 195 навыков, 123 окружения и 11 процедур уровня L3.
 
 <table>
   <tr>
@@ -81,7 +95,7 @@ https://github.com/user-attachments/assets/5c00a30d-eef0-493a-975f-3faeb200cc9e
 
 При использовании обычных LLM в квантовых исследованиях возникают три проблемы: **постоянное переписывание хрупкого кода с нуля, более сотни разрозненных SDK и правдоподобные ответы без независимой проверки.** OpenQuantum объединяет открытые библиотеки, научные методы и независимые проверки в одном **общем плагине**.
 
-- **Широкий охват**: 123 зафиксированное окружение (111 Python, 9 Julia, 2 нативных, 1 Lean 4) и 49 исполняемых примеров алгоритмов (Qiskit, PennyLane, QuTiP, Stim, PyMatching, TeNPy, Mitiq, PyZX, OpenFermion, Lean 4 и др.).
+- **Широкий охват**: 123 зафиксированных окружения (111 Python, 9 Julia, 2 нативных, 1 Lean 4) и 49 исполняемых примеров алгоритмов (Qiskit, PennyLane, QuTiP, Stim, PyMatching, TeNPy, Mitiq, PyZX, OpenFermion, Lean 4 и др.).
 - **Измеренная скорость**: ускорение полных вызовов (**в 5,69 раза** в QuTiP, **в 5,09 раза** в PennyLane) с поэлементной проверкой точности.
 - **Проверяемая наука**: *научная приёмка* — вывод о научной достоверности результата на основе независимых проверок и полной прослеживаемости — строго отделена от факта завершения вызова инструмента.
 - **Открытость и мультихост**: единый плагин работает в **плагине Codex** и в **OpenQuantum Desktop / Web** с вашей моделью, поддерживающей Tool Calling (BYOM); собственный код распространяется под лицензией MIT.
@@ -222,6 +236,7 @@ flowchart TB
 
 - **Дорожная карта**: расширение покрытия L2/L3, совместные рабочие процессы CPU/GPU/HPC/QPU, интерфейсы лабораторных приборов и Quantum Learning. Рекурсивное самоулучшение (RSI) остаётся долгосрочным направлением; **полный цикл RSI ещё не реализован** ([видение](../roadmap/VISION.md)).
 - **Участие**: [Руководство по вкладу](../../CONTRIBUTING.md) · [Issues](https://github.com/xi-zhao/OpenQuantum/issues) · [Кодекс поведения](../../CODE_OF_CONDUCT.md) · [Безопасность](../../SECURITY.md) (`npm run check`).
+- **Контакты**: [zx4612@mail.ustc.edu.cn](mailto:zx4612@mail.ustc.edu.cn) · WeChat: `sincerely1019`
 
 ```bibtex
 @software{zhao2026openquantum,

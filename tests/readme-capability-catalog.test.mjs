@@ -77,13 +77,23 @@ const countPatterns = {
 const languages = JSON.parse(await readFile(new URL("../runtime/openquantum/web-locales/languages.json", import.meta.url), "utf8"));
 const { version } = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
 const { libraries } = JSON.parse(await readFile(new URL("../.agents/sdk-libraries.json", import.meta.url), "utf8"));
-test("the translated banner and its nine text alternatives show the source environment count", async () => {
-  const banner = await readFile(new URL("../docs/images/readme/banner-en.svg", import.meta.url), "utf8");
-  assert.match(banner, new RegExp(`\\b${libraries.length} pinned environments\\s*</text>`));
-  for (const { id } of languages.filter(language => language.id !== "zh")) {
+
+test("translated download cards distinguish the shipped inventory from the adjacent source table", async () => {
+  const numbers = text => [...text.replaceAll("L3", "").matchAll(/\d+/g)].map(match => Number(match[0]));
+  for (const { id } of languages.filter(language => !["zh", "en"].includes(language.id))) {
     const markdown = await readFile(new URL(`../docs/readme/README.${id}.md`, import.meta.url), "utf8");
-    const alt = markdown.match(/<img\b[^>]*src="\.\.\/images\/readme\/banner-en\.svg"[^>]*alt="([^"]+)"/)?.[1];
-    assert.match(alt ?? "", new RegExp(`(?<!\\d)${libraries.length}(?!\\d)`), id);
+    const card = markdown.indexOf("launch-card-en-light.webp");
+    assert.notEqual(card, -1, id);
+    const cardEnd = markdown.indexOf("</p>", card);
+    const tableStart = markdown.indexOf("<table>", cardEnd);
+    const note = markdown.slice(cardEnd + 4, tableStart);
+    const [shipped, source] = note.split("`main`");
+    assert.ok(shipped.includes("`v0.8.11`") && source, id);
+    assert.deepEqual(numbers(shipped.replace("`v0.8.11`", "")), [189, 117, 3], id);
+    assert.deepEqual(numbers(source), [trackedSkillIds.length, libraries.length, report.summary.levelCounts.L3], id);
+    const table = markdown.slice(tableStart, markdown.indexOf("</table>", tableStart));
+    const headings = [...table.matchAll(/<strong>([^<]+)<\/strong>/g)].flatMap(match => numbers(match[1]));
+    assert.deepEqual(headings, [trackedSkillIds.length, declaredServers.length, libraries.length, report.summary.levelCounts.L3], id);
   }
 });
 
@@ -91,6 +101,12 @@ for (const { id } of languages) {
   test(`${id} README counts and Codex installation links match the current distribution`, async () => {
     const filename = id === "zh" ? "README.md" : `docs/readme/README.${id}.md`;
     const markdown = await readFile(new URL(`../${filename}`, import.meta.url), "utf8");
+    const hero = id === "zh" ? "hero-zh-light.webp" : "hero-en-light.webp";
+    const images = [...markdown.matchAll(/<img\b[^>]*src="([^"]+)"[^>]*alt="([^"]+)"/g)];
+    const alt = images.find(([, src]) => src.endsWith("/readme/" + hero))?.[2];
+    for (const count of [trackedSkillIds.length, declaredServers.length, libraries.length]) {
+      assert.match(alt ?? "", new RegExp(`(?<!\\d)${count}(?!\\d)`), filename + ": stale hero alt text");
+    }
     const prose = markdown.replace(/<[^>]+>/g, "");
     assert.ok(countPatterns[id], `${id}: missing translated inventory checks`);
     const expected = [trackedSkillIds.length, declaredServers.length, declaredNativeTools.length];
