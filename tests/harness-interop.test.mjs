@@ -40,7 +40,7 @@ test("Harness discovers interop Skills, runs three real integrations and persist
     sawModelToolResult ||= body.messages?.some((message) => message.role === "tool");
     const initial = !dispatched;
     dispatched = true;
-    const delta = initial ? { role: "assistant", tool_calls: CASES.map((c, index) => ({ index, id: `interop-fixture-${index}`, type: "function", function: { name: toolNames[index], arguments: JSON.stringify(c.input) } })) } : { role: "assistant", content: "Three local interoperability actions completed and one invalid circuit was rejected as expected; scientificValidation=not_evaluated." };
+    const delta = initial ? { role: "assistant", tool_calls: CASES.map((c, index) => ({ index, id: `interop-fixture-${index}`, type: "function", function: { name: toolNames[index], arguments: JSON.stringify(c.input) } })) } : { role: "assistant", content: "Three local interoperability actions completed and one invalid circuit was rejected." };
     response.writeHead(200, { "content-type": "text/event-stream" });
     for (const item of [
       { choices: [{ index: 0, delta, finish_reason: null }] },
@@ -104,11 +104,11 @@ test("Harness discovers interop Skills, runs three real integrations and persist
       assert.match(serialized, /targets/);
       continue;
     }
-    assert.match(serialized, /not_evaluated/);
     assert.match(serialized, capability.server ? /dependencyLockSha256/ : /snapshotSha256/);
     assert.doesNotMatch(serialized, /"isError":true/);
     assert.equal(block.isError, false);
     const output = JSON.parse(block.content.find(item => item.type === "text").text);
+    assert.equal(output.scientificValidation, capability.id === "qbraid-conversion" ? "observations_available" : "not_evaluated");
     if (capability.server) {
       const definition = (await import(`../.agents/skills/${capability.id}/mcp/${capability.contract}`))[capability.exportName];
       assert.ok(definition.validateOutput(output), `${capability.id}: invalid persisted result`);

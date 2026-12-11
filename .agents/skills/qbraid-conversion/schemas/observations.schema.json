@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openquantum.local/qbraid-conversion/v1/observations.schema.json",
+  "type": "object", "additionalProperties": false,
+  "required": ["schemaVersion", "observations"],
+  "properties": {
+    "schemaVersion": { "const": "1.0" },
+    "observations": {
+      "type": "array", "minItems": 9, "maxItems": 9, "uniqueItems": true,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "status", "detail"],
+        "properties": {
+          "id": { "enum": ["request.schema", "artifact.schema", "conversion.direction", "reference.policy", "qasm.structure", "wires.preserved", "unitary.equivalence", "unitary.claims", "provenance.complete"] },
+          "status": { "enum": ["pass", "fail", "not_checked"] },
+          "detail": { "type": "string", "minLength": 1 },
+          "observed": {
+            "oneOf": [
+              {
+                "type": "object", "additionalProperties": false,
+                "required": ["requestedWidth", "reportedWidth", "qasmWidth"],
+                "properties": {
+                  "requestedWidth": { "type": "integer", "minimum": 1 },
+                  "reportedWidth": { "type": "integer", "minimum": 1 },
+                  "qasmWidth": { "type": "integer", "minimum": 1 }
+                }
+              },
+              {
+                "type": "object", "additionalProperties": false,
+                "required": ["dimension", "normalizedTraceOverlap", "maxPhaseAdjustedDiff"],
+                "properties": {
+                  "dimension": { "type": "integer", "minimum": 2, "maximum": 64 },
+                  "normalizedTraceOverlap": { "type": "number", "minimum": 0, "maximum": 1 },
+                  "maxPhaseAdjustedDiff": { "type": "number", "minimum": 0 }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

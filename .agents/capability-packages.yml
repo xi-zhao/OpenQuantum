@@ -1237,7 +1237,7 @@ packages:
         - tests/harness-candidate-tools.test.mjs
 
   - id: qbraid-conversion
-    level: L1
+    level: L2
     execution:
       mcpServers:
         - name: qbraid_local
@@ -1254,6 +1254,10 @@ packages:
         - tests/interop-contracts.test.mjs
         - tests/interop-live.test.mjs
         - tests/harness-interop.test.mjs
+        - .agents/skills/qbraid-conversion/test/validator.test.mjs
+        - .agents/skills/qbraid-conversion/evals/run-evals.mjs
+    audit:
+      manifest: capability.yaml
 
   - id: qdmi-device
     level: L1

@@ -1,0 +1,51 @@
+{
+  "request": {
+    "numQubits": 3,
+    "gates": [
+      {
+        "gate": "H",
+        "targets": [
+          0
+        ]
+      },
+      {
+        "gate": "CX",
+        "targets": [
+          0,
+          1
+        ]
+      },
+      {
+        "gate": "RZ",
+        "targets": [
+          1
+        ],
+        "angle": 1.0471975511965976
+      }
+    ],
+    "direction": "qiskit-to-cirq",
+    "referenceMode": "auto",
+    "execution": {}
+  },
+  "result": {
+    "numQubits": 3,
+    "direction": "qiskit-to-cirq",
+    "conversionPath": [
+      "qiskit",
+      "qasm2",
+      "cirq"
+    ],
+    "openQasm2": "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[3];\nu3(pi/2,0,pi) q[0];\ncx q[0],q[1];\nu3(0,0,0) q[0];\nu3(0,0,pi/3) q[1];\nu3(0,0,0) q[1];\nu3(0,0,0) q[2];",
+    "wireOrder": "q[i] preserves input qubit i; comparison uses q0 as least significant bit",
+    "reference": {
+      "mode": "auto",
+      "status": "computed",
+      "method": "Independent Qiskit and Cirq full unitaries plus parsed OpenQASM 2; fixed wires, global phase ignored",
+      "reason": "Independent reference computed for this input."
+    },
+    "independentEquivalent": true,
+    "maxUnitaryDeviation": 1.5700924586837752e-16,
+    "globalPhaseIgnored": true,
+    "cloudSubmitted": false
+  }
+}

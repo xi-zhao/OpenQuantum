@@ -24,6 +24,12 @@ async function withTool(t, index, action) {
     const output = response.structuredContent;
     assert.ok(definition.validateOutput(output), JSON.stringify(definition.validateOutput.errors));
     assert.deepEqual(output.input, definition.normalize(c.tool, input));
+    if (c.id === "qbraid-conversion") {
+      const observations = output.validation.observations;
+      assert.equal(output.scientificValidation, "observations_available");
+      assert.ok(observations.every(o => o.status !== "fail"), JSON.stringify(observations));
+      assert.equal(observations.find(o => o.id === "unitary.equivalence")?.status, input.referenceMode === "skip" ? "not_checked" : "pass");
+    }
     await writeFile(path.join(evidence, c.id + "-" + label + ".json"), JSON.stringify(output, null, 2));
     return output.result;
   });

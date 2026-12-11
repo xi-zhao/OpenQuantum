@@ -5,6 +5,8 @@ Session event log 为准，科学状态以 Acceptance Report 为准。2026-09 �
 0.8.5–0.8.8 独立安装包及 scalable 增量迁移）已迁至[交接历史](docs/handoff/HISTORY.md)，内容未删改。
 接手时先重新查询 Git、PR 与 CI，不把本页当作实时状态。
 
+2026-12-11，`qbraid-conversion` 已达到 L2，独立检查两个转换方向的 OpenQASM 2 导出，在最多 6 个量子位上复核全局相位无关的酉等价性。下方 11 月基线保留当时的能力统计。[qBraid 案例与复核入口](.agents/skills/qbraid-conversion/evals/README.md)
+
 ## 当前基线
 
 - **主线源码状态（`origin/main` @ `4b06e3ce`，源码版本 `0.8.11`）**：
