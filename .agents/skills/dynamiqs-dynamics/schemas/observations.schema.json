@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openquantum.local/dynamiqs-dynamics/v1/observations.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "observations"],
+  "properties": {
+    "schemaVersion": { "const": "1.0" },
+    "observations": {
+      "type": "array",
+      "minItems": 11,
+      "maxItems": 11,
+      "allOf": [
+        { "contains": { "type": "object", "properties": { "id": { "const": "request.scope" } } } },
+        { "contains": { "type": "object", "properties": { "id": { "const": "result.structure" } } } },
+        { "contains": { "type": "object", "properties": { "id": { "const": "time.grid" } } } },
+        { "contains": { "type": "object", "properties": { "id": { "const": "population.bounds" } } } },
+        { "contains": { "type": "object", "properties": { "id": { "const": "density.reference" } } } },
+        { "contains": { "type": "object", "properties": { "id": { "const": "density.reported" } } } },
+        { "contains": { "type": "object", "properties": { "id": { "const": "population.trajectory" } } } },
+        { "contains": { "type": "object", "properties": { "id": { "const": "zero-drive.decay" } } } },
+        { "contains": { "type": "object", "properties": { "id": { "const": "drive.gradient" } } } },
+        { "contains": { "type": "object", "properties": { "id": { "const": "reference.bridge" } } } },
+        { "contains": { "type": "object", "properties": { "id": { "const": "provenance.complete" } } } }
+      ],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "status", "detail"],
+        "properties": {
+          "id": {
+            "enum": [
+              "request.scope", "result.structure", "time.grid", "population.bounds",
+              "density.reference", "density.reported", "population.trajectory",
+              "zero-drive.decay", "drive.gradient", "reference.bridge", "provenance.complete"
+            ]
+          },
+          "status": { "enum": ["pass", "fail", "not_checked"] },
+          "detail": { "type": "string", "minLength": 1 },
+          "observed": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "samples": { "type": "integer", "minimum": 0 },
+              "expectedSamples": { "type": "integer", "minimum": 0 },
+              "maxAbsoluteError": { "type": "number", "minimum": 0 },
+              "tolerance": { "type": "number", "minimum": 0 },
+              "epsilon": { "type": "number", "exclusiveMinimum": 0 },
+              "maxTraceError": { "type": "number", "minimum": 0 },
+              "maxHermiticityError": { "type": "number", "minimum": 0 },
+              "minimumEigenvalue": { "type": "number" },
+              "maxPopulationError": { "type": "number", "minimum": 0 },
+              "maxGradientError": { "type": "number", "minimum": 0 },
+              "maxDeviationError": { "type": "number", "minimum": 0 }
+            }
+          }
+        }
+      }
+    }
+  }
+}

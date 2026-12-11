@@ -91,8 +91,8 @@ test("repository capability packages conform to their declared L0-L3 evidence", 
   assert.equal(report.status, "pass", report.issues.join("\n"));
   assert.deepEqual(report.summary.levelCounts, {
     L0: 104,
-    L1: 86,
-    L2: 2,
+    L1: 85,
+    L2: 3,
     L3: 11,
   });
   assert.equal(report.packages.length, Object.values(report.summary.levelCounts).reduce((total, count) => total + count, 0));

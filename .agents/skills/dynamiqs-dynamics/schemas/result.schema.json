@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openquantum.local/dynamiqs-dynamics/v1/result.schema.json",
+  "type": "object",
+  "properties": {
+    "times": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "minimum": 0
+      },
+      "minItems": 3
+    },
+    "excitedPopulations": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        },
+        "minItems": 3
+      },
+      "minItems": 1
+    },
+    "referencePopulations": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3
+          },
+          "minItems": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "driveGradients": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 1
+    },
+    "finiteDifferenceGradients": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "maxPopulationDeviation": {
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "maxGradientDeviation": {
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "maxTraceError": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "minimumEigenvalue": {
+      "type": "number",
+      "minimum": -1,
+      "maximum": 1
+    },
+    "model": {
+      "const": "H=(drive X + detuning Z)/2; L=sqrt(gamma)|0><1|; hbar=1"
+    },
+    "device": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reference": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "required",
+            "skip"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "computed",
+            "not_run"
+          ]
+        },
+        "method": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        }
+      },
+      "required": [
+        "mode",
+        "status",
+        "method",
+        "reason"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "times",
+    "excitedPopulations",
+    "driveGradients",
+    "maxTraceError",
+    "minimumEigenvalue",
+    "model",
+    "device"
+  ],
+  "additionalProperties": false
+}

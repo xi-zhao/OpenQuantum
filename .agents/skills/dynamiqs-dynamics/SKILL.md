@@ -24,7 +24,9 @@ description: 用固定 Dynamiqs 计算受驱动耗散单量子位的动力学、
 - `drives` 指定驱动幅度批次；初态 `ground/excited/plus` 指计算基态、激发态或 X 正本征态。衰减率非负，时长与时间网格由输入决定。
 - Tool 返回每条人口轨迹、末态人口对驱动的梯度、可选独立 SciPy 参考和有限差分偏差。说明梯度是固定失谐、衰减率和时长下的局部灵敏度；不能据此宣称找到最优控制。
 - 解释结果时同时查看状态迹、最小本征值和两类偏差。明显不一致时报告数值问题，不把成功返回当成正确。
-- 当前仅 L1，`scientificValidation=not_evaluated`。依赖须显式准备；计算可能写本地缓存；无 QPU、凭据或数据外发接口。
+- L2 验证结果见 `validation.observations`。JavaScript Validator 从请求重建 4×4 Liouvillian，逐点比较人口、零驱动指数衰减及每个驱动的末态梯度。密度矩阵的厄米性检查针对独立解，桥接结果可核对迹误差与最小本征值两个汇总量。
+- 解读时逐项查看 `pass`、`fail`、`not_checked` 和对应误差。跳过 SciPy 参考时，独立 Liouvillian 仍复算人口和梯度。兼容字段 `scientificValidation=not_evaluated` 保留。作用域和数值容差见[模型契约](capability.yaml)。
+- 依赖须显式准备，计算可能写本地缓存。
 
 版本、安装与证据见 [接入说明](../../../docs/integrations/UNITARY_ECOSYSTEM.md)。
 

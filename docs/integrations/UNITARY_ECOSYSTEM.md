@@ -48,7 +48,7 @@ npm run capability:unitary:setup
 
 **Deltakit** 的 width/height 各取不小于 3 的奇数，表示数据量子位码片尺寸；实际物理量子位和 detector 数由电路返回。轮数和 shots 由用户指定，只用本地 ToyNoise。适配器对互相独立的 R/DEPOLARIZE1 目标及纯记录 XOR 操作数排序，保留实际测量次序、控制门、TICK 与 repeat 调度，再对实际用于采样的电路计算 SHA-256。seed 只在固定软件和机器环境下用于重现。Wilson 区间只描述二项采样误差，零失败不代表零概率；这里不包含专有解码器、云任务、实测校准、泄漏服务或 threshold 验收。
 
-四项均返回输入、上游版本、输入摘要、依赖锁摘要和数值限制；当前等级是 L1，`scientificValidation=not_evaluated`。解析对照与回归是开发证据，没有接入 central Acceptance Builder，也不宣称整个参数域收敛。
+四项均返回输入、上游版本、输入摘要、依赖锁摘要和数值限制，并保留 `scientificValidation=not_evaluated`。Dynamiqs 已达 L2，新增的 `validation.observations` 逐项报告独立 Liouvillian 复算的人口、梯度与密度矩阵检查。Clifft、OQuPy 和 Deltakit 保持 L1。[Dynamiqs 验证范围与固定算例](../../.agents/skills/dynamiqs-dynamics/evals/README.md)
 
 ## Metriq 数据来源与转换
 

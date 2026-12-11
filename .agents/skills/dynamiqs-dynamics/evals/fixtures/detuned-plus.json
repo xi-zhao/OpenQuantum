@@ -1,0 +1,98 @@
+{
+  "schemaVersion": "1.0",
+  "source": {
+    "name": "dynamiqs",
+    "version": "0.3.6",
+    "repository": "https://github.com/dynamiqs/dynamiqs",
+    "commit": "a49b30fe5cacb5cf7c1d981f2e7ed03b18e05318"
+  },
+  "input": {
+    "drives": [
+      -1.2,
+      0,
+      0.7
+    ],
+    "detuning": -0.8,
+    "dampingRate": 0.37,
+    "duration": 1.7,
+    "steps": 8,
+    "initialState": "plus",
+    "referenceMode": "skip",
+    "execution": {}
+  },
+  "inputSha256": "d1ea723bba7838fa8c84932c0fd7d13ab64d0abc530a6ceccbfe16141f216543",
+  "dependencyLockSha256": "25f0bd615eb24467824c69c774187cdc9eaf404ab71e02fce588bc928dae44c9",
+  "result": {
+    "times": [
+      0,
+      0.2125,
+      0.425,
+      0.6375,
+      0.85,
+      1.0625,
+      1.275,
+      1.4875,
+      1.7
+    ],
+    "excitedPopulations": [
+      [
+        0.4999999999999999,
+        0.45239273885706854,
+        0.3924428465660528,
+        0.32679552770684045,
+        0.26194600039457494,
+        0.20366625684871933,
+        0.15655487584945588,
+        0.12373830438663036,
+        0.10673545485318738
+      ],
+      [
+        0.4999999999999999,
+        0.4621932521985166,
+        0.427245204754216,
+        0.3949397013428776,
+        0.3650769299727562,
+        0.3374721871315241,
+        0.3119547353954887,
+        0.2883667473809321,
+        0.26656232959659526
+      ],
+      [
+        0.4999999999999999,
+        0.46830472023081365,
+        0.4506747120221463,
+        0.4450374777508437,
+        0.4490077469141141,
+        0.4600296722363329,
+        0.4755149946283894,
+        0.49297058818723766,
+        0.5101099308447566
+      ]
+    ],
+    "reference": {
+      "mode": "skip",
+      "status": "not_run",
+      "method": "Independent Lindblad integration and finite differences",
+      "reason": "Reference explicitly skipped by the caller."
+    },
+    "referencePopulations": null,
+    "driveGradients": [
+      -0.09106555055101546,
+      0.32360639269760977,
+      0.33046104541448307
+    ],
+    "finiteDifferenceGradients": null,
+    "maxPopulationDeviation": null,
+    "maxGradientDeviation": null,
+    "maxTraceError": 4.440892098500626e-16,
+    "minimumEigenvalue": 0,
+    "model": "H=(drive X + detuning Z)/2; L=sqrt(gamma)|0><1|; hbar=1",
+    "device": "cpu"
+  },
+  "scientificValidation": "not_evaluated",
+  "limitations": [
+    "Time and all rates use one consistent user-chosen unit; drive and detuning are angular frequencies.",
+    "Gradients are of the final excited-state population with respect to drive, holding the other inputs fixed.",
+    "A small qubit model with amplitude damping only; no fitted hardware model, pulse optimisation, GPU benchmark or scientific acceptance."
+  ]
+}

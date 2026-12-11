@@ -19,7 +19,7 @@ export const integerSchema = (minimum, maximum, defaultValue) => ({ ...numberSch
 export const arraySchema = (items, minItems, maxItems) => ({ type: "array", items, minItems, maxItems });
 
 // Strict stdio contracts only; Harness owns registration and lifecycle.
-export function defineScienceTool({ name, description, source, inputSchema, resultSchema, observationSchema, checkInput = () => {} }) {
+export function defineScienceTool({ name, description, source, inputSchema, resultSchema, observationSchema, preserveBridgeValidationStatus = false, checkInput = () => {} }) {
   inputSchema = { ...inputSchema, properties: { ...inputSchema.properties, execution: executionSchema } };
   const ajv = new Ajv({ allErrors: true, useDefaults: true, strict: false, strictNumbers: true });
   const validateInput = ajv.compile(inputSchema);
@@ -43,7 +43,8 @@ export function defineScienceTool({ name, description, source, inputSchema, resu
   const validateBridgeOutput = compiler.compile(outputSchema);
   const toolOutputSchema = observationSchema ? {
     ...outputSchema,
-    properties: { ...outputSchema.properties, validation: observationSchema, scientificValidation: { const: "observations_available" } },
+    properties: { ...outputSchema.properties, validation: observationSchema,
+      scientificValidation: preserveBridgeValidationStatus ? outputSchema.properties.scientificValidation : { const: "observations_available" } },
     required: [...outputSchema.required, "validation"],
   } : outputSchema;
   const validateOutput = compiler.compile(toolOutputSchema);
@@ -114,7 +115,7 @@ export async function serveScienceTool({ entrypoint, id, definition, definitions
       // and input binding have been checked. Both stages share cancellation.
       const output = observeResult ? { ...value,
         validation: await observeResult(value, AbortSignal.any([signal, controller.signal].filter(Boolean))),
-        scientificValidation: "observations_available",
+        scientificValidation: definition.tool.outputSchema.properties.scientificValidation.const,
       } : value;
       if (!definition.validateOutput(output)) throw new Error("Scientific observations returned an invalid result");
       return { content: [{ type: "text", text: JSON.stringify(output) }], structuredContent: output };
