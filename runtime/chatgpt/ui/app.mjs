@@ -302,7 +302,7 @@ function catalogItem(item, state, scope, renderBody) {
       ...(scope === "connection" ? { connectionInstance: item.instance } : {}) };
     header.append(title);
     if (item.supported !== false) header.append(switchFor(item.enabled !== false, `允许使用 ${item.title ?? item.id}`, action,
-      { text: item.enabled === false ? "已关闭" : "允许使用" }));
+      { text: item.enabled === false ? "已关闭" : item.invocationMode === "manual" ? "仅手动选择" : "允许使用" }));
     hero.append(metaRow, header, element("p", item.description ?? item.url ?? item.command, "description"));
     detailPane.append(back, hero);
     if (scope === "skill" && item.supported !== false) {

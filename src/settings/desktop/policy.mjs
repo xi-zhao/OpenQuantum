@@ -1,5 +1,12 @@
 import path from "node:path";
 import { atomicWrite } from "../codex/storage.mjs";
+import { declaredSkillInvocation, skillMetadata } from "../../lib/skill-invocation.mjs";
+
+// The legacy settings page wrote both invocation flags when the user disabled
+// a Skill. A manual index still permits explicit user invocation.
+export function legacyDesktopSkillDisabled(source) {
+  return declaredSkillInvocation(skillMetadata(source)).invocationMode === "blocked";
+}
 
 export function desktopSkillPolicy(directory) {
   const file = path.join(directory, "skill-policy.json");

@@ -16,7 +16,11 @@ const harnessBin = path.join(
 );
 loadProjectEnv(projectRoot);
 const harnessHome = process.env.DSH_HOME ?? path.join(projectRoot, ".openquantum", "dsh");
-await prepareOpenQuantumHarnessHome({ harnessHome, projectRoot });
+const home = await prepareOpenQuantumHarnessHome({ harnessHome, projectRoot,
+  webMcpProfile: process.env.OPENQUANTUM_WEB_MCP_PROFILE, webMcpInclude: process.env.OPENQUANTUM_WEB_MCP_INCLUDE });
+if (home.preservedFiles.includes(".agent-presets/openquantum/agent.cordis.yml")) {
+  console.warn("Web is using your edited Agent preset. The selected profile's preset is available under DSH_HOME/.openquantum-defaults.");
+}
 
 const child = spawn(
   process.execPath,

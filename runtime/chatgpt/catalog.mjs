@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 import { mcpCatalogEntry } from "../../src/settings/server/project-settings-catalog.mjs";
 import { readSdkLibraries } from "../../src/lib/sdk-access.mjs";
+import { declaredSkillInvocation, skillMetadata } from "../../src/lib/skill-invocation.mjs";
 import { serviceById } from "../../src/settings/codex/service-catalog.mjs";
 import { optionalRuntime } from "../../src/settings/codex/runtime-catalog.mjs";
 import { EXTERNAL_MCP, externalMcp, externalContract, externalTool } from "./external/catalog.mjs";
@@ -95,8 +96,7 @@ export async function readCapabilities(root = PROJECT_ROOT, { host = "codex" } =
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
     }
-    const frontmatter = skill?.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
-    const metadata = frontmatter ? parse(frontmatter[1]) : {};
+    const metadata = skillMetadata(skill);
     if (skill && (metadata.name !== entry.id || typeof metadata.description !== "string")) {
       throw new Error(`Invalid source Skill: ${entry.id}`);
     }
@@ -114,6 +114,7 @@ export async function readCapabilities(root = PROJECT_ROOT, { host = "codex" } =
       : !native.length && !mcp.length ? `方法解释与选型参考：${title}。此 Skill 不附带计算 Tool。${sourceDescription}` : sourceDescription;
     return {
       id: entry.id, title, description, summary: nativeCopy?.description ?? presentation?.description ?? description,
+      ...(skill ? declaredSkillInvocation(metadata) : {}),
       status: reason ? "unsupported" : "available", ...(reason ? { reason } : {}),
       skill, native, mcp, sdkIds, sdkGroups, hostTools, optIn: managed || optional, tools: [...native.map((tool) => tool.name), ...mcp.flatMap((server) => server.tools.map((tool) => tool.name))],
     };

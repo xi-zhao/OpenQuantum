@@ -174,6 +174,10 @@ Codex 面向模型的内置入口固定为 `find_openquantum_skills`、`prepare_
 目录中只有 Tool 的能力也可使用。准备只安装所选环境；执行委托现有实现，不隐式安装，
 也不改变科学结果。用户自建外部 MCP 的已启用 Tool 仍按原合同暴露。Desktop 保留原生 Tool Registry。
 
+13 个分类索引保留手动调用。通过 `$quantum-guide-algorithms` 等显式选择可以加载索引。向
+`find_openquantum_skills` 传入完整索引 ID 会返回 `invocationMode: manual`。
+中文或英文任务搜索从允许自动调用的 Skill 中匹配。用户禁用会同时关闭两种调用方式。
+
 算法 SDK 默认只准备 NumPy、SciPy、Qiskit。`dependencyGroups` 可按任务增加
 `gradients`、`pennylane`、`tensor`、`chemistry`；化学自动包含 tensor，不能省略所选 Skill 必需的组。
 旧的完整环境继续可用；新环境按组记录，缺组、安装中断或取消均不报告就绪。
