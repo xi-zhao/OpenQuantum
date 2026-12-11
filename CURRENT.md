@@ -5,6 +5,8 @@ Session event log 为准，科学状态以 Acceptance Report 为准。2026-09 �
 0.8.5–0.8.8 独立安装包及 scalable 增量迁移）已迁至[交接历史](docs/handoff/HISTORY.md)，内容未删改。
 接手时先重新查询 Git、PR 与 CI，不把本页当作实时状态。
 
+2026-12-11，`dynamiqs-dynamics` 达到 L2，执行期 observations 覆盖受驱耗散单量子位的人口轨迹和末态驱动梯度。下列基线计数对应 2026-11-26 的源码快照。[Dynamiqs 数值与评测记录](.agents/skills/dynamiqs-dynamics/evals/README.md)
+
 ## 当前基线
 
 - **主线源码状态（`origin/main` @ `4b06e3ce`，源码版本 `0.8.11`）**：

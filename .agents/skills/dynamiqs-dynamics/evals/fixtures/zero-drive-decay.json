@@ -1,0 +1,86 @@
+{
+  "schemaVersion": "1.0",
+  "source": {
+    "name": "dynamiqs",
+    "version": "0.3.6",
+    "repository": "https://github.com/dynamiqs/dynamiqs",
+    "commit": "a49b30fe5cacb5cf7c1d981f2e7ed03b18e05318"
+  },
+  "input": {
+    "drives": [
+      0
+    ],
+    "detuning": 0.53,
+    "dampingRate": 0.42,
+    "duration": 2,
+    "steps": 8,
+    "initialState": "excited",
+    "referenceMode": "required",
+    "execution": {}
+  },
+  "inputSha256": "e9ba6eb0962e2dabc6018f54ab8e87d3846d444c7b205651f74e722176708379",
+  "dependencyLockSha256": "25f0bd615eb24467824c69c774187cdc9eaf404ab71e02fce588bc928dae44c9",
+  "result": {
+    "times": [
+      0,
+      0.25,
+      0.5,
+      0.75,
+      1,
+      1.25,
+      1.5,
+      1.75,
+      2
+    ],
+    "excitedPopulations": [
+      [
+        1,
+        0.9003245225900672,
+        0.810584245977902,
+        0.7297888742708152,
+        0.6570468197056888,
+        0.5915553643825037,
+        0.5325918009126452,
+        0.4795054589976169,
+        0.4317105234514242
+      ]
+    ],
+    "reference": {
+      "mode": "required",
+      "status": "computed",
+      "method": "Independent Lindblad integration and finite differences",
+      "reason": "Independent reference computed for this input."
+    },
+    "referencePopulations": [
+      [
+        1,
+        0.9003245225859431,
+        0.8105842459657503,
+        0.7297888742688396,
+        0.6570468198144822,
+        0.5915553643595075,
+        0.5325918009963148,
+        0.4795054589805362,
+        0.4317105234353349
+      ]
+    ],
+    "driveGradients": [
+      0
+    ],
+    "finiteDifferenceGradients": [
+      0
+    ],
+    "maxPopulationDeviation": 1.0879341871827819e-10,
+    "maxGradientDeviation": 0,
+    "maxTraceError": 1.1102230246251565e-16,
+    "minimumEigenvalue": 0,
+    "model": "H=(drive X + detuning Z)/2; L=sqrt(gamma)|0><1|; hbar=1",
+    "device": "cpu"
+  },
+  "scientificValidation": "not_evaluated",
+  "limitations": [
+    "Time and all rates use one consistent user-chosen unit; drive and detuning are angular frequencies.",
+    "Gradients are of the final excited-state population with respect to drive, holding the other inputs fixed.",
+    "A small qubit model with amplitude damping only; no fitted hardware model, pulse optimisation, GPU benchmark or scientific acceptance."
+  ]
+}

@@ -881,7 +881,7 @@ packages:
         - tests/scientific-result-projection.test.mjs
 
   - id: dynamiqs-dynamics
-    level: L1
+    level: L2
     execution:
       mcpServers:
         - name: dynamiqs_local
@@ -895,9 +895,13 @@ packages:
               effect: workspace-write
       nativeTools: []
       checks:
+        - .agents/skills/dynamiqs-dynamics/test/validator.test.mjs
+        - .agents/skills/dynamiqs-dynamics/evals/run-evals.mjs
         - tests/unitary-tools-contracts.test.mjs
         - tests/unitary-tools-live.test.mjs
         - tests/harness-unitary-tools.test.mjs
+    audit:
+      manifest: capability.yaml
 
   - id: clifft-sampling
     level: L1

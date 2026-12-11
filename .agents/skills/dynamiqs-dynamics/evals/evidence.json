@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "1.0",
+  "sdk": {
+    "dynamiqs": "0.3.6",
+    "jax": "0.6.2",
+    "device": "cpu",
+    "dependencyLockSha256": "25f0bd615eb24467824c69c774187cdc9eaf404ab71e02fce588bc928dae44c9",
+    "sourceCommit": "a49b30fe5cacb5cf7c1d981f2e7ed03b18e05318"
+  },
+  "oracle": {
+    "method": "Affine Bloch propagation and block-exponential drive derivative",
+    "package": "mpmath 1.3.0",
+    "decimalDigits": 70,
+    "fixtureSha256": "b1f4705c76f5157db3ec4922d54b983f12a72aeca7da43b8f5c87031a699b218"
+  },
+  "counts": {
+    "sdkFixtures": 3,
+    "drives": 7,
+    "samples": 75
+  },
+  "metrics": {
+    "sdkPopulation": 1.0936795913352171e-10,
+    "automaticGradient": 6.4835592450407376e-9,
+    "analyticZeroDrive": 1.0936795913352171e-10,
+    "trace": 8.881899680442558e-16,
+    "hermiticity": 2.220446049250313e-16,
+    "minimumEigenvalue": 0,
+    "blochPopulation": 2.220446049250313e-16,
+    "blochCoherence": 1.7885800340471746e-16,
+    "blochCentralDifference": 7.87148124459236e-13,
+    "blochExactDerivative": 6.661174944966319e-9
+  }
+}

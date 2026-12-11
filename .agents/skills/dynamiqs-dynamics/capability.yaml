@@ -1,0 +1,72 @@
+schemaVersion: "1.1"
+id: dynamiqs-dynamics
+version: 1.0.0
+displayName: Driven dissipative qubit dynamics and drive gradients
+description: Independent double-precision Liouvillian observations for the Dynamiqs single-qubit Tool.
+maturity:
+  status: draft
+  evidence:
+    - id: frozen-numerical-comparison
+      kind: eval-report
+      path: evals/evidence.json
+      sha256: 01c73dde4bd8a3473c7ae866d759546bc2c9fc28f45035d85c52c4c7c0cbdf39
+skill:
+  name: dynamiqs-dynamics
+  entrypoint: SKILL.md
+scope:
+  supportedClaims:
+    - H=(ΩX+ΔZ)/2 with Z=diag(1,-1), C=√γ |0><1| and ħ=1. Evolution is −i[H,ρ]+CρC†−(C†Cρ+ρC†C)/2.
+    - Each drive Ω and the fixed detuning Δ are angular frequencies (radians per chosen time unit), and dampingRate γ ≥ 0 is an inverse time. No factor of 2π is applied.
+    - The initial ket is |0>, |1> or (|0>+|1>)/√2. Every drive uses the same initial state on t_j=jT/steps for j=0 through steps. P₁=Re ρ₁₁. With Ω=0, P₁(t)=P₁(0) exp(−γt).
+    - The bridge uses JAX float64 and Tsit5 with rtol=1e-9 and atol=1e-11. Its optional SciPy solve_ivp reference uses rtol=1e-10 and atol=1e-12.
+    - Row-stacked 4×4 matrix exponential with norm scaling, a degree-18 Taylor series and squaring. Population and zero-drive absolute tolerance 1e-7. Grid residual tolerance 16 machine epsilons times max(1,|t_j|).
+    - Trace, Hermiticity, positive semidefiniteness, reported trace/eigenvalue extrema and reported population bounds use absolute tolerance 1e-8.
+    - Compare each reported JAX derivative of P₁(T) at fixed Δ, γ and T to a central difference with drive step ε=1e-4 and absolute tolerance 1e-6. Recompute optional bridge arrays at the same tolerances and the two deviation summaries to 1e-12.
+  outOfScope:
+    - Time-dependent controls, multiqubit systems, mixed user-specified initial states, extra dissipators, thermal excitation, fitted hardware and inference of parameters from trajectories.
+    - Direct inspection of the bridge coherences requires full density matrices. The Tool supplies populations and two aggregate state diagnostics.
+    - Independent populations require ||L||∞ T times machine epsilon ≤ 1e-9. Unresolved drive offsets, roundoff or finite-difference truncation leave the gradient not_checked.
+    - Session provenance, scientific Acceptance and independent experimental reproduction.
+  examples:
+    - title: Detuning-sensitive coherent initial state
+      prompt: Compare the population curves and the final drive derivatives from the plus state for several signed drives at nonzero detuning and damping.
+input:
+  id: dynamics-request
+  schema: schemas/request.schema.json
+  mediaTypes: [application/json]
+artifacts:
+  - id: dynamics-result
+    schema: schemas/result.schema.json
+    required: true
+    mediaType: application/json
+  - id: liouvillian-observations
+    schema: schemas/observations.schema.json
+    required: true
+    mediaType: application/json
+validators:
+  - id: liouvillian-observations
+    version: 1.0.0
+    command: { executable: node, script: validators/validate-result.mjs, args: [], shell: false }
+acceptanceProfiles: []
+reproductionProfiles: []
+modelRequirements: { textGeneration: false, toolCalling: false, structuredOutput: false }
+permissions:
+  network: { mode: none, destinations: [] }
+  filesystem: { read: [prepared-runtime, structured-result], write: [temporary-compute-cache] }
+  subprocess: { allowed: true, commands: [python] }
+  cloudCompute: { allowed: false, providers: [] }
+  limits: { wallTimeSeconds: null, memoryMiB: null, maxArtifacts: 2, maxCostUsd: 0 }
+  data: { classification: public, retentionDays: 0, externalTransfer: forbidden, licenses: [Apache-2.0] }
+evals:
+  runner: { executable: node, script: evals/run-evals.mjs, args: [], shell: false }
+  suite:
+    id: dynamiqs-liouvillian-eval
+    version: 1.0.0
+    path: evals/suite.json
+    sha256: af0d87d8ab27a655a8b65ccf4fbc94bb580193f5343a9d797801da23fd6e6ee2
+compatibility: { contract: "1.1", harness: 0.1.0-rc.6 }
+dependencies:
+  - id: dynamiqs
+    kind: scientific-backend
+    version: 0.3.6
+    digest: 25f0bd615eb24467824c69c774187cdc9eaf404ab71e02fce588bc928dae44c9

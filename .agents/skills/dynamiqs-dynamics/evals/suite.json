@@ -1,0 +1,259 @@
+{
+  "schemaVersion": "1.0",
+  "id": "dynamiqs-liouvillian-eval",
+  "version": "1.0.0",
+  "metric": {
+    "id": "expected-observations",
+    "unit": "case fraction",
+    "direction": "higher_is_better",
+    "minimum": 0,
+    "maximum": 1
+  },
+  "cases": [
+    {
+      "id": "zero-drive-decay",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fixtureSha256": "47a258682410433ed3d73e8fd5743e19b9e6f02065e28f2b3006c03f0cf271b8",
+        "defaultStatus": "pass",
+        "statuses": {}
+      }
+    },
+    {
+      "id": "resonant-rabi",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fixtureSha256": "0635286fe57ed62947ae2046bd1ca14cfde947f98f425c579b0da2a3ae67095c",
+        "defaultStatus": "pass",
+        "statuses": {
+          "zero-drive.decay": "not_checked"
+        }
+      }
+    },
+    {
+      "id": "detuned-plus",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fixtureSha256": "3065a0fd1aa5d567c8ef7e1c219d24f82f4d04cb15e4f7f5da4bc5918580cc23",
+        "defaultStatus": "pass",
+        "statuses": {
+          "reference.bridge": "not_checked"
+        }
+      }
+    },
+    {
+      "id": "corrupt-interior",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fixtureSha256": "0635286fe57ed62947ae2046bd1ca14cfde947f98f425c579b0da2a3ae67095c",
+        "defaultStatus": "pass",
+        "statuses": {
+          "zero-drive.decay": "not_checked",
+          "population.trajectory": "fail",
+          "reference.bridge": "fail"
+        }
+      }
+    },
+    {
+      "id": "wrong-decay-rate",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fixtureSha256": "47a258682410433ed3d73e8fd5743e19b9e6f02065e28f2b3006c03f0cf271b8",
+        "defaultStatus": "pass",
+        "statuses": {
+          "zero-drive.decay": "fail",
+          "population.trajectory": "fail",
+          "reference.bridge": "fail"
+        }
+      }
+    },
+    {
+      "id": "negated-gradient",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fixtureSha256": "3065a0fd1aa5d567c8ef7e1c219d24f82f4d04cb15e4f7f5da4bc5918580cc23",
+        "defaultStatus": "pass",
+        "statuses": {
+          "reference.bridge": "not_checked",
+          "drive.gradient": "fail"
+        }
+      }
+    },
+    {
+      "id": "swapped-gradients",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fixtureSha256": "0635286fe57ed62947ae2046bd1ca14cfde947f98f425c579b0da2a3ae67095c",
+        "defaultStatus": "pass",
+        "statuses": {
+          "zero-drive.decay": "not_checked",
+          "drive.gradient": "fail",
+          "reference.bridge": "fail"
+        }
+      }
+    },
+    {
+      "id": "flipped-detuning",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fixtureSha256": "3065a0fd1aa5d567c8ef7e1c219d24f82f4d04cb15e4f7f5da4bc5918580cc23",
+        "defaultStatus": "pass",
+        "statuses": {
+          "reference.bridge": "not_checked",
+          "population.trajectory": "fail",
+          "drive.gradient": "fail"
+        }
+      }
+    },
+    {
+      "id": "population-above-one",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fixtureSha256": "3065a0fd1aa5d567c8ef7e1c219d24f82f4d04cb15e4f7f5da4bc5918580cc23",
+        "defaultStatus": "pass",
+        "statuses": {
+          "reference.bridge": "not_checked",
+          "population.trajectory": "fail",
+          "population.bounds": "fail"
+        }
+      }
+    },
+    {
+      "id": "negative-population",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fixtureSha256": "3065a0fd1aa5d567c8ef7e1c219d24f82f4d04cb15e4f7f5da4bc5918580cc23",
+        "defaultStatus": "pass",
+        "statuses": {
+          "reference.bridge": "not_checked",
+          "population.trajectory": "fail",
+          "population.bounds": "fail"
+        }
+      }
+    },
+    {
+      "id": "wrong-grid",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fixtureSha256": "3065a0fd1aa5d567c8ef7e1c219d24f82f4d04cb15e4f7f5da4bc5918580cc23",
+        "defaultStatus": "pass",
+        "statuses": {
+          "reference.bridge": "not_checked",
+          "time.grid": "fail"
+        }
+      }
+    },
+    {
+      "id": "false-state-diagnostics",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fixtureSha256": "3065a0fd1aa5d567c8ef7e1c219d24f82f4d04cb15e4f7f5da4bc5918580cc23",
+        "defaultStatus": "pass",
+        "statuses": {
+          "reference.bridge": "not_checked",
+          "density.reported": "fail"
+        }
+      }
+    },
+    {
+      "id": "truncated-trajectory",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fixtureSha256": "3065a0fd1aa5d567c8ef7e1c219d24f82f4d04cb15e4f7f5da4bc5918580cc23",
+        "defaultStatus": "not_checked",
+        "statuses": {
+          "request.scope": "pass",
+          "result.structure": "fail"
+        }
+      }
+    },
+    {
+      "id": "missing-drive-row",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fixtureSha256": "3065a0fd1aa5d567c8ef7e1c219d24f82f4d04cb15e4f7f5da4bc5918580cc23",
+        "defaultStatus": "not_checked",
+        "statuses": {
+          "request.scope": "pass",
+          "result.structure": "fail"
+        }
+      }
+    },
+    {
+      "id": "missing-time",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fixtureSha256": "3065a0fd1aa5d567c8ef7e1c219d24f82f4d04cb15e4f7f5da4bc5918580cc23",
+        "defaultStatus": "not_checked",
+        "statuses": {
+          "request.scope": "pass",
+          "result.structure": "fail"
+        }
+      }
+    },
+    {
+      "id": "missing-gradient",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fixtureSha256": "3065a0fd1aa5d567c8ef7e1c219d24f82f4d04cb15e4f7f5da4bc5918580cc23",
+        "defaultStatus": "not_checked",
+        "statuses": {
+          "request.scope": "pass",
+          "result.structure": "fail"
+        }
+      }
+    },
+    {
+      "id": "missing-optional-reference",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fixtureSha256": "0635286fe57ed62947ae2046bd1ca14cfde947f98f425c579b0da2a3ae67095c",
+        "defaultStatus": "pass",
+        "statuses": {
+          "zero-drive.decay": "not_checked",
+          "reference.bridge": "not_checked"
+        }
+      }
+    },
+    {
+      "id": "false-reference-deviation",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fixtureSha256": "0635286fe57ed62947ae2046bd1ca14cfde947f98f425c579b0da2a3ae67095c",
+        "defaultStatus": "pass",
+        "statuses": {
+          "zero-drive.decay": "not_checked",
+          "reference.bridge": "fail"
+        }
+      }
+    },
+    {
+      "id": "unsupported-dephasing",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fixtureSha256": "3065a0fd1aa5d567c8ef7e1c219d24f82f4d04cb15e4f7f5da4bc5918580cc23",
+        "defaultStatus": "not_checked",
+        "statuses": {}
+      }
+    }
+  ]
+}
