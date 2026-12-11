@@ -49,8 +49,8 @@ test("single-qubit QASM gates agree with ordered rotations and the public reques
   const checks = [
     ["id", []], ...["x", "y", "z", "h", "s", "sdg", "t", "tdg"].map(name => [name, [gate(name.toUpperCase(), [2])]]),
     ...["rx", "ry", "rz"].map(name => [name + "(0.62)", [gate(name.toUpperCase(), [2], a)]]),
-    ["u(0.62,-0.37,1.1)", [rz(c), ry(a), rz(b)]], ["u3(0.62,-0.37,1.1)", [rz(c), ry(a), rz(b)]],
-    ["u2(-0.37,1.1)", [rz(c), ry(Math.PI / 2), rz(b)]], ["u1(0.62)", [rz(a)]], ["p(0.62)", [rz(a)]],
+    ["U(0.62,-0.37,1.1)", [rz(c), ry(a), rz(b)]], ["u3(0.62,-0.37,1.1)", [rz(c), ry(a), rz(b)]],
+    ["u2(-0.37,1.1)", [rz(c), ry(Math.PI / 2), rz(b)]], ["u1(0.62)", [rz(a)]],
   ];
   for (const [name, expected] of checks) {
     const actual = qasmUnitary(parseQasm2(program(3, `${name} q[2];`)));
@@ -58,16 +58,15 @@ test("single-qubit QASM gates agree with ordered rotations and the public reques
   }
 });
 
-test("controlled rotations retain their relative phase on the control, including CH, CP and RZZ", () => {
+test("controlled rotations retain their relative phase on the control, including CH, CRZ and CU1", () => {
   const a = 0.73;
   const cx = gate("CX", [2, 0]), cz = gate("CZ", [2, 0]);
-  const h = gate("H", [0]), rz = angle => gate("RZ", [0], angle), ry = angle => gate("RY", [0], angle);
+  const rz = angle => gate("RZ", [0], angle), ry = angle => gate("RY", [0], angle);
   const crz = [rz(a / 2), cx, rz(-a / 2), cx];
   const checks = [
     ["cx", [cx]], ["cy", [gate("SDG", [0]), cx, gate("S", [0])]], ["cz", [cz]],
-    ["ch", [ry(-Math.PI / 4), cz, ry(Math.PI / 4)]], ["swap", [gate("SWAP", [2, 0])]],
-    ["crx(0.73)", [h, ...crz, h]], ["cry(0.73)", [ry(a / 2), cx, ry(-a / 2), cx]], ["crz(0.73)", crz],
-    ["cp(0.73)", [gate("RZ", [2], a / 2), rz(a / 2), cx, rz(-a / 2), cx]], ["rzz(0.73)", [cx, rz(a), cx]],
+    ["ch", [ry(-Math.PI / 4), cz, ry(Math.PI / 4)]], ["crz(0.73)", crz],
+    ["cu1(0.73)", [gate("RZ", [2], a / 2), rz(a / 2), cx, rz(-a / 2), cx]],
   ];
   for (const [name, expected] of checks) {
     const actual = qasmUnitary(parseQasm2(program(3, `${name} q[2],q[0];`)));
@@ -79,8 +78,11 @@ test("the parser preserves wire indices, token boundaries, angle precedence and 
   const parsed = parseQasm2('OPENQASM 2.0; // comment\r\nqreg q[3]; U(-(pi/2 + 1e-2)*2, +.5, 2.) q [ 2 ]; CX q[2],q[0];');
   assert.deepEqual(parsed.gates[0], { name: "u", angles: [-(Math.PI / 2 + 0.01) * 2, 0.5, 2], targets: [2] });
   assert.deepEqual(parsed.gates[1], { name: "cx", angles: [], targets: [2, 0] });
+  assert.equal(parseQasm2(program(2, "u3(0,0.0,00.5) q[0]; u1(00e2) q[1];")).gates.length, 2);
   for (const statement of [
     "x q[3];", "cx q[1],q[1];", "cx q[0];", "h q[0],q[1];", "xq[0];", "h r[0];", "x q[-1];",
+    "u3(00,0,0) q[0];", "u3(01,0,0) q[0];", "p(0) q[0];", "u(0,0,0) q[0];",
+    "cp(0) q[0],q[1];", "swap q[0],q[1];", "crx(0.5) q[0],q[1];", "cry(0.5) q[0],q[1];", "rzz(0.5) q[0],q[1];",
     "rz(1 2) q[0];", "rz(1e -2) q[0];", "rz(p i) q[0];", "rz(1/0) q[0];", "u3(1,2) q[0];",
     "rz(pi*) q[0];", "rz((pi) q[0];", "x q[0]", "reset q[0];", "creg c[2];", "if(c==1) x q[0];",
     'include "other.inc";', "qreg r[2];", "qreg q[3];", "gate f a { x a; }", "CX q[0],q[1]; garbage",

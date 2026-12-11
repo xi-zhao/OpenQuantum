@@ -155,6 +155,36 @@
       }
     },
     {
+      "id": "leading-zero-integer",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fail": [
+          "qasm.structure"
+        ],
+        "notChecked": [
+          "wires.preserved",
+          "unitary.equivalence",
+          "unitary.claims"
+        ]
+      }
+    },
+    {
+      "id": "undeclared-phase-gate",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fail": [
+          "qasm.structure"
+        ],
+        "notChecked": [
+          "wires.preserved",
+          "unitary.equivalence",
+          "unitary.claims"
+        ]
+      }
+    },
+    {
       "id": "missing-export",
       "weight": 1,
       "hardGate": true,

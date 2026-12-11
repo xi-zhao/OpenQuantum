@@ -64,7 +64,7 @@
     },
     {
       "id": "underreported-deviation",
-      "bundleSha256": "fd76dac7d0343eedf5096ca8305c043565c898f61e247aa605a46f11ed4e397c",
+      "bundleSha256": "54789f0828a907f97ce7cd62f94ac9626f7aceb4bc697becc3936ebad177e12c",
       "equivalence": "pass",
       "failedChecks": [
         "unitary.claims"
@@ -95,6 +95,22 @@
     {
       "id": "missing-terminator",
       "bundleSha256": "8c3e9cf01958da98bade259e21ccb01eec84e03d4d7983cd1fc33d59bdc5a456",
+      "equivalence": "not_checked",
+      "failedChecks": [
+        "qasm.structure"
+      ]
+    },
+    {
+      "id": "leading-zero-integer",
+      "bundleSha256": "08eabca8bbe0ed5efa5aec911732e341bf29e894cea4524c16c94e4b2e14b47f",
+      "equivalence": "not_checked",
+      "failedChecks": [
+        "qasm.structure"
+      ]
+    },
+    {
+      "id": "undeclared-phase-gate",
+      "bundleSha256": "9e14fc163286c610b0bf20fd7fc8b058bd8e085795d984191e2d2922942c79b9",
       "equivalence": "not_checked",
       "failedChecks": [
         "qasm.structure"

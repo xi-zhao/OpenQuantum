@@ -1,10 +1,12 @@
-// The fixed exporter emits qelib1 operations on one named q register.
-const parameters = new Map(Object.entries({
+// Match Qiskit's pinned qasm2.loads() standard qelib1.inc scope on one q register.
+const builtinParameters = new Map([["U", 3], ["CX", 0]]);
+const libraryParameters = new Map(Object.entries({
   id: 0, x: 0, y: 0, z: 0, h: 0, s: 0, sdg: 0, t: 0, tdg: 0,
-  rx: 1, ry: 1, rz: 1, u: 3, u1: 1, u2: 2, u3: 3, p: 1,
-  cx: 0, cy: 0, cz: 0, ch: 0, swap: 0, crx: 1, cry: 1, crz: 1, cp: 1, rzz: 1,
+  rx: 1, ry: 1, rz: 1, u1: 1, u2: 2, u3: 3,
+  cx: 0, cy: 0, cz: 0, ch: 0, crz: 1, cu1: 1,
 }));
-const twoQubit = new Set(["cx", "cy", "cz", "ch", "swap", "crx", "cry", "crz", "cp", "rzz"]);
+const twoQubit = new Set(["cx", "cy", "cz", "ch", "crz", "cu1"]);
+const numericLiteral = /^(?:0|[1-9]\d*|(?:\d+\.\d*|\.\d+)(?:[eE][+-]?\d+)?|\d+[eE][+-]?\d+)$/;
 
 export function parseQasm2(source) {
   const tokens = source.replace(/\/\/[^\r\n]*/g, " ")
@@ -21,7 +23,7 @@ export function parseQasm2(source) {
     return value;
   }
 
-  // Parse finite arithmetic on pi and decimal literals, never executable expressions.
+  // Parse finite arithmetic on pi and OpenQASM 2 numeric literals (no leading-zero integers).
   function atom() {
     const token = tokens[cursor++];
     if (token === "-" || token === "+") return (token === "-" ? -1 : 1) * atom();
@@ -31,6 +33,7 @@ export function parseQasm2(source) {
       return value;
     }
     if (token === "pi") return Math.PI;
+    if (typeof token !== "string" || !numericLiteral.test(token)) throw new Error("Invalid numeric QASM angle.");
     const value = Number(token);
     if (!Number.isFinite(value)) throw new Error("Invalid numeric QASM angle.");
     return value;
@@ -83,9 +86,10 @@ export function parseQasm2(source) {
   const gates = [];
   while (cursor < tokens.length) {
     const token = tokens[cursor++];
-    const builtin = token === "U" || token === "CX";
+    const builtin = builtinParameters.has(token);
+    const paramCount = builtin ? builtinParameters.get(token) : (hasLibrary ? libraryParameters.get(token) : undefined);
+    if (paramCount === undefined) throw new Error(`Unsupported or undeclared QASM operation ${token}.`);
     const name = builtin ? token.toLowerCase() : token;
-    if (!parameters.has(name) || (!builtin && !hasLibrary)) throw new Error(`Unsupported or undeclared QASM operation ${token}.`);
     const angles = [];
     if (peek() === "(") {
       expect("(");
@@ -95,7 +99,7 @@ export function parseQasm2(source) {
       }
       expect(")");
     }
-    if (angles.length !== parameters.get(name)) throw new Error(`Wrong number of angles for ${token}.`);
+    if (angles.length !== paramCount) throw new Error(`Wrong number of angles for ${token}.`);
     const targets = [wire()];
     if (twoQubit.has(name)) {
       expect(",");
