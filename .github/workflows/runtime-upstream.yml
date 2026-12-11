@@ -73,12 +73,30 @@ jobs:
         env:
           OPENQUANTUM_RUNTIME_MCP_LIVE: "1"
         run: node --test --test-name-pattern="Runtime patch preserves ${{ matrix.id }} MCP" tests/upstream-updates-live.test.mjs
+      - name: Require compatibility receipts
+        shell: bash
+        env:
+          TARGET_ID: ${{ matrix.id }}
+          TARGET_KIND: ${{ matrix.kind }}
+        run: |
+          cd .openquantum/upstream-updates-evidence
+          receipts=("${TARGET_ID}-rzz.json")
+          if [[ "$TARGET_KIND" == mcp ]]; then
+            receipts+=("${TARGET_ID}-runtime-patch.json")
+          fi
+          for receipt in "${receipts[@]}"; do
+            if [[ ! -f "$receipt" || ! -s "$receipt" ]]; then
+              echo "Missing or empty compatibility receipt: $receipt" >&2
+              exit 1
+            fi
+          done
       - name: Preserve compatibility evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: runtime-${{ matrix.id }}-compatibility
           path: .openquantum/upstream-updates-evidence
+          include-hidden-files: true
           if-no-files-found: ignore
 
   native-sdk-receipts:
@@ -108,6 +126,20 @@ jobs:
           OPENQUANTUM_SDK_CHECK_OUTPUT: ${{ github.workspace }}/.openquantum/runtime-sdk-evidence
         run: |
           node --test --test-name-pattern="SDK ecosystem: ${{ matrix.id }}" tests/sdk-ecosystem-live.test.mjs
+      - name: Require native SDK receipts
+        shell: bash
+        env:
+          TARGET_ID: ${{ matrix.id }}
+        run: |
+          shopt -s failglob
+          for directory in .openquantum/runtime-sdk-evidence/"$TARGET_ID"-*/; do
+            for receipt in attempt.json result.json verification.json; do
+              if [[ ! -f "$directory$receipt" || ! -s "$directory$receipt" ]]; then
+                echo "Missing or empty SDK receipt: $directory$receipt" >&2
+                exit 1
+              fi
+            done
+          done
       - name: Preserve SDK receipts and exact outputs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -118,4 +150,5 @@ jobs:
             .openquantum/runtime-sdk-evidence/*/*.py
             .openquantum/runtime-sdk-evidence/*/*.log
             .openquantum/runtime-sdk-evidence/*/*.xyz
+          include-hidden-files: true
           if-no-files-found: ignore

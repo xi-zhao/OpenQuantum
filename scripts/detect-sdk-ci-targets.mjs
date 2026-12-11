@@ -5,6 +5,10 @@ import { appendFileSync } from "node:fs";
 export const REUSABLE_PYTHON_WORKFLOW = ".github/workflows/_reusable-python-sdk.yml";
 export const REUSABLE_JULIA_WORKFLOW = ".github/workflows/_reusable-julia-sdk.yml";
 export const SDK_CHECKS_WORKFLOW = ".github/workflows/sdk-checks.yml";
+const SDK_SETUP = "scripts/setup-sdk.mjs";
+const PAPER_SETUP = "scripts/setup-paper-tools.mjs";
+// All current Python and Julia jobs use paper-tools, directly or through setup-sdk.
+const sharedPaths = [SDK_CHECKS_WORKFLOW, "scripts/detect-sdk-ci-targets.mjs", PAPER_SETUP, "src/lib/setup-process.mjs"];
 
 export const SDK_CI_TARGETS = Object.freeze({
   mwpf: Object.freeze({
@@ -25,6 +29,7 @@ export const SDK_CI_TARGETS = Object.freeze({
   }),
   pyzx: Object.freeze({
     template: "python",
+    setupScript: PAPER_SETUP,
     paths: Object.freeze([
       ".agents/skills/pyzx-optimization/**",
       "benchmarks/upstream-updates/pyzx_regressions.py",
@@ -41,7 +46,6 @@ export const SDK_CI_TARGETS = Object.freeze({
       "src/lib/sdk-access.mjs",
       "src/lib/sdk_bootstrap.py",
       "src/lib/tropidist-build.mjs",
-      "scripts/setup-sdk.mjs",
       "tests/tropidist-*",
     ]),
   }),
@@ -50,17 +54,15 @@ export const SDK_CI_TARGETS = Object.freeze({
     paths: Object.freeze([
       ".agents/skills/stgrape-control/**",
       ".agents/sdk-libraries.json",
-      "scripts/setup-sdk.mjs",
-      "scripts/setup-paper-tools.mjs",
       "tests/stgrape-control-live.test.mjs",
       "tests/fixtures/stgrape-validation.py",
     ]),
   }),
   braket: Object.freeze({
     template: "python",
+    setupScript: PAPER_SETUP,
     paths: Object.freeze([
       ".agents/skills/braket-simulation/**",
-      "scripts/setup-paper-tools.mjs",
       "src/lib/prepared-python.mjs",
       "src/lib/sdk_expansion_circuits.py",
       "tests/sdk-expansion-circuits-live.test.mjs",
@@ -73,8 +75,6 @@ export const SDK_CI_TARGETS = Object.freeze({
       ".agents/skills/erasure-recovery/**",
       ".agents/skills/qec-memory-experiment/**",
       ".agents/sdk-libraries.json",
-      "scripts/setup-sdk.mjs",
-      "scripts/setup-paper-tools.mjs",
       "src/lib/sdk-access.mjs",
       "src/lib/sdk-source.mjs",
       "src/lib/sdk-source-record.mjs",
@@ -140,24 +140,11 @@ export function selectSdkTargets({ changedFiles = [], dispatchTarget = "" } = {}
   }
 
   const normalizedFiles = changedFiles.map(file => file.replaceAll("\\", "/").replace(/^\.\//, ""));
-  if (normalizedFiles.includes(SDK_CHECKS_WORKFLOW) || normalizedFiles.includes("scripts/detect-sdk-ci-targets.mjs")) {
-    for (const name of names) selected[name] = true;
-    return selected;
-  }
-  const pythonTemplateChanged = normalizedFiles.includes(REUSABLE_PYTHON_WORKFLOW);
-  const juliaTemplateChanged = normalizedFiles.includes(REUSABLE_JULIA_WORKFLOW);
-
   for (const [name, config] of Object.entries(SDK_CI_TARGETS)) {
-    if (config.template === "python" && pythonTemplateChanged) {
-      selected[name] = true;
-      continue;
-    }
-    if (config.template === "julia" && juliaTemplateChanged) {
-      selected[name] = true;
-      continue;
-    }
+    const template = config.template === "julia" ? REUSABLE_JULIA_WORKFLOW : REUSABLE_PYTHON_WORKFLOW;
+    const paths = [...sharedPaths, template, config.setupScript ?? SDK_SETUP, ...config.paths];
     selected[name] = normalizedFiles.some(file =>
-      config.paths.some(pattern => matchesPattern(file, pattern)),
+      paths.some(pattern => matchesPattern(file, pattern)),
     );
   }
   return selected;
