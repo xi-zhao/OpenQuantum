@@ -1120,7 +1120,7 @@
       "schemaVersion": "1.0",
       "reviewer": "independent domain reviewer /root/unitary_science_review",
       "reviewedAt": "2026-09-14T17:09:10.109519+00:00",
-      "worktree": "/Users/xizhao/my_projects/openQuantum/.openquantum/worktrees/unitary-compute-tools",
+      "worktree": ".openquantum/worktrees/unitary-compute-tools",
       "branch": "c/scalable-unitary-tools",
       "initialHead": "3e5997026edb329274fbb652925cb2ae392a8b32",
       "observedHead": "cc4fa9e2a08828dc7696cf85a26e763d19c22ccc",

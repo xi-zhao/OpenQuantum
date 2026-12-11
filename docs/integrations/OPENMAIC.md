@@ -163,6 +163,6 @@ npm run harness:config
 界面日志：`.openquantum/learning/openmaic-ui.log`。本机验证记录保存在同目录的 `native-*-probe.json` 与相关测试日志中。
 浏览器旧课程的实际迁移和完整建课界面仍需在预览工具恢复后验收，不能用上述隔离存储验证代替。
 
-可通过 `OPENQUANTUM_OPENMAIC_PORT` 显式调整端口。本机此次把可重建的 `.next` 缓存链接到
-`/Volumes/Elements/openquantum-build-cache/openmaic/.next`，并在其父目录设置指向上游依赖的 `node_modules` 链接，
+可通过 `OPENQUANTUM_OPENMAIC_PORT` 显式调整端口。本次验证把可重建的 `.next` 缓存链接到自选缓存目录下的
+`<CACHE_ROOT>/openmaic/.next`，并在其父目录设置指向上游依赖的 `node_modules` 链接，
 保留 Turbopack 相对依赖解析。此缓存布局是本机状态，不进入 Git；其他机器默认在源码目录编译。
