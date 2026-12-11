@@ -6,8 +6,8 @@
 
 以下目录和报告被自动化测试以 `sha256` 与 `git ls-files` 强校验，属于历史冻结基线：
 
-- `full-sdk-2026-10-12.bundle/`（973 个内容寻址 `.gz` 对象）及关联报告：受 [`tests/sdk-evidence-bundle.test.mjs`](../../../tests/sdk-evidence-bundle.test.mjs) 校验。
-- `sdk-ecosystem-2026-10-14/`（226 个文件）与 2026-10-26 至 2026-11-22 的 10 份原生 SDK 收据目录（`chromobius`、`lean-physics`、`emlint`、`slowquant`、`tnqs`、`rcmps`、`ppvm`、`mwpf`、`tropidist`、`stgrape`）：受 [`tests/sdk-ecosystem-evidence.test.mjs`](../../../tests/sdk-ecosystem-evidence.test.mjs) 逐文件哈希校验。
+- `full-sdk-2026-10-12.bundle/` 含 **971 个内容寻址的 `.gz` 对象**。本目录另有两份 Pasqal `.tar.gz` 归档，合计 **973 个 gzip 容器**。bundle 对象及报告的完整性由[证据包测试](../../../tests/sdk-evidence-bundle.test.mjs)核验。
+- `sdk-ecosystem-2026-10-14/` 含 226 个文件。2026-10-26 至 2026-11-27 的 12 份增量 SDK 收据覆盖 `chromobius`、`lean-physics`、`emlint`、`slowquant`、`tnqs`、`rcmps`、`ppvm`、`mwpf`、`tropidist`、`stgrape`、`erasure-recovery` 和 `quantum-metal`。逐文件哈希和数值见证由[SDK 收据测试](../../../tests/sdk-ecosystem-evidence.test.mjs)核验。[擦除恢复收据](erasure-recovery-2026-11-24.json)、[Quantum Metal 收据](quantum-metal-2026-11-27.json)。
 
 不要手动清理、重排或重压缩上述历史目录；若未来需要变更归档格式，须作为独立专项同步更新对应验证脚本与测试。
 

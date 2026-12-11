@@ -551,10 +551,13 @@ packages:
       manifest: capability.yaml
     materialization:
       adapter: runtime/openquantum/agent-presets/openquantum/scientific-result-projection.mjs
+      resultRoot: results/openquantum/quantum-circuit-verification
       checks:
         - tests/quantum-circuit-materialization.test.mjs
         - tests/harness-qcec-acceptance.test.mjs
         - tests/qcec-scientific-live.test.mjs
+      replayChecks:
+        - tests/harness-qcec-acceptance.test.mjs
 
   - id: qec-memory-experiment
     level: L3
@@ -706,9 +709,13 @@ packages:
       manifest: capability.yaml
     materialization:
       adapter: runtime/openquantum/agent-presets/openquantum/scientific-result-projection.mjs
+      resultRoot: results/openquantum/quantum-information-audit
       checks:
         - tests/quantum-information-materialization.test.mjs
         - tests/scientific-result-projection.test.mjs
+      # Reopens the Result Package and Acceptance Report referenced by the committed event.
+      replayChecks:
+        - tests/quantum-information-materialization.test.mjs
 
   - id: mitiq-error-mitigation
     level: L1
@@ -876,9 +883,14 @@ packages:
       manifest: capability.yaml
     materialization:
       adapter: runtime/openquantum/agent-presets/openquantum/scientific-result-projection.mjs
+      resultRoot: results/openquantum/quantum-ground-state
       checks:
         - tests/scientific-result-materialization.test.mjs
         - tests/scientific-result-projection.test.mjs
+        - tests/harness-quantum-probe.test.mjs
+      replayChecks:
+        - tests/scientific-result-projection.test.mjs
+        - tests/harness-quantum-probe.test.mjs
 
   - id: dynamiqs-dynamics
     level: L2
