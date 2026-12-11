@@ -6,12 +6,14 @@
 
 | 用途 | 中文 | 英文 | 尺寸（像素）与来源 |
 | --- | --- | --- | --- |
-| 主视觉 | [亮色](readme/hero-zh-light.webp) · [暗色](readme/hero-zh-dark.webp) | [亮色](readme/hero-en-light.webp) · [暗色](readme/hero-en-dark.webp) | 1800 × 840。亮色图沿用官网波场与量子态素材，暗色图为 Bloch 球示意。 |
+| 主视觉 | [亮色](readme/hero-zh-light.webp) · [暗色](readme/hero-zh-dark.webp) | [亮色](readme/hero-en-light.webp) · [暗色](readme/hero-en-dark.webp) | 1800 × 840。亮色图叠加官网波场与[量子态球体](quantum-state.webp)，暗色图为 Bloch 球示意。 |
 | Desktop v0.8.11 下载卡 | [亮色](readme/launch-card-light.webp) · [暗色](readme/launch-card-dark.webp) | [亮色](readme/launch-card-en-light.webp) · [暗色](readme/launch-card-en-dark.webp) | 1800 × 368。使用官方品牌标志。 |
 | 本机 VQE 工作流 | [亮色](readme/workflow-zh-light.webp) · [暗色](readme/workflow-zh-dark.webp) | [亮色](readme/workflow-en-light.webp) · [暗色](readme/workflow-en-dark.webp) | 中文 1800 × 1038，英文 1800 × 1018。能量、参考误差和独立检查来自[本机 VQE 冻结记录](../examples/quantum-ground-state-local-demo-2026-09-12.json)。 |
 | QuTiP 与 PennyLane 实测 | [亮色](readme/benchmarks-zh-light.webp) · [暗色](readme/benchmarks-zh-dark.webp) | [亮色](readme/benchmarks-en-light.webp) · [暗色](readme/benchmarks-en-dark.webp) | 中文 1800 × 1298，英文 1800 × 1282。面板使用 [QuTiP 网格误差与耗时](../../experiments/qutip-rust-wigner/results/summary.json)、[PennyLane 完整调用计时](../../experiments/pennylane-rust-commutator/results/benchmark.json)和[独立矩阵核对](../../experiments/pennylane-rust-commutator/results/validation.json)。 |
 
-四张基准图的发布像素已在 arm64 macOS 27.2.1（26B131）复现。CI 使用 Chrome 149.0.7827.55、Playwright 1.57.0、Pillow 11.3.0 与 libwebp 1.5.0，固定 sRGB 和两倍设备像素。测试校验冻结数据、HTML、随仓字体文件、图源与发布 WebP 的摘要，并要求导出结果逐像素匹配同机独立截图。原参考系统还须与发布图逐像素相等。
+量子态球体保留原始透明通道，并按 Chromium 的预乘透明度换算颜色后以无损 WebP 保存。原图与生成提示词见[素材归档记录](../communications/README.md)。切换图源后，中英文亮色首屏的输出字节与原图渲染一致。
+
+四张基准图的发布像素已在 arm64 macOS 27.2.1（26B131）复现。CI 使用 Chrome 149.0.7827.55、Playwright 1.57.0、Pillow 11.3.0 与 libwebp 1.5.0，固定 sRGB 和两倍设备像素。测试校验冻结数据、HTML、随仓字体文件、图源与发布 WebP 的摘要，并要求导出结果逐像素匹配同机独立截图。原参考系统还会逐像素核对四张首屏图与四张基准图。
 
 其他 macOS 构建仍须匹配画布尺寸、透明度轮廓与两条优化耗时柱的颜色。macOS 15.8.2 的中文图中，每个汉字和全角中文标点比发布环境多占约 0.25 CSS 像素。测试在发布机上用相同正文独立测量两种字距，记录文字行内的水平坐标。比对中文图时仅沿这些坐标移动发布图的文字笔画，保留原有行高、换行、图表和卡片的位置。两种字距采用相同的全图色差、低通误差与局部笔画门限。在发布环境将 `CHROME` 指向浏览器可执行文件后，可用 `python3 -B tests/helpers/keynote_pingfang.py` 重新生成参考坐标。[字距测量脚本](../../tests/helpers/keynote_pingfang.py)
 

@@ -1,7 +1,9 @@
 # 宣传与媒体素材边界说明
 
-本目录存放公众号、宣传片与小红书图文等非运行时素材（配套渲染脚本见 [`scripts/render-openquantum-xhs.py`](../../scripts/render-openquantum-xhs.py)）。
+本目录保留[公众号首发稿](openquantum-wechat-launch.md)、[图文排版](openquantum-wechat-launch.html)及配套封面和样式。十种语言的项目 README 均链接到[宣传片来源与复跑说明](video/README.md)，其中的舞台、渲染器和配乐脚本随仓维护。
 
-- **与产品运行解耦**：本目录与 `scripts/render-openquantum-xhs.py` 不被任何运行时代码、桌面打包、Codex 插件或自动化测试引用。
-- **治理状态（2026-11-24）**：按治理计划，本目录属于待迁出/外部归档的宣传资产（含多张 1 MB+ 原始截图与导出图）。完成外部素材仓库或 Release 归档后再从主工程仓移除。
-- **增量约束**：迁出前请勿继续向本目录提交新的 MB 级原始 PNG / 视频导出产物。
+## 2026-12-11 素材归档
+
+小红书两版图文的原图、导出图、制作说明和清单，以及 `scripts/render-openquantum-xhs.py`，均已按原仓库路径归档。归档还保留了旧官网量子态 PNG 与生成提示词。README 亮色首屏继续使用[球体渲染图源](../images/quantum-state.webp)。
+
+本机归档目录为 `CodexArtifacts/Projects/OpenQuantum/2026-12-11--governance-archive/`。在归档根目录运行 `shasum -a 256 -c SHA256SUMS.txt` 可核对全部 16 份原件。Git 提交 `feb11c75` 也保留了同一批原件。

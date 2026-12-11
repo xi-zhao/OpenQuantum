@@ -116,7 +116,7 @@ def wrap_doc(body: str, extra_css: str, lang: str = "zh-CN") -> str:
 
 def hero_plate(dark: bool, lang: str = "zh") -> str:
     field_uri = (SITE_ASSETS / "quantum-field-v3.png").as_uri()
-    state_uri = (SITE_ASSETS / "quantum-state-v2.png").as_uri()
+    state_uri = (ROOT / "docs/images/quantum-state.webp").as_uri()
     en = lang == "en"
     title_text = "Quantum Agent" if en else "量子智能体"
     subtitle_text = (
