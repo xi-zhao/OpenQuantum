@@ -44,12 +44,12 @@ jobs:
             environment: mcp-quantum-hardware
             kind: mcp
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           cache: npm
-      - uses: astral-sh/setup-uv@v7
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
           enable-cache: false
       - name: Install JavaScript check dependencies
@@ -73,12 +73,30 @@ jobs:
         env:
           OPENQUANTUM_RUNTIME_MCP_LIVE: "1"
         run: node --test --test-name-pattern="Runtime patch preserves ${{ matrix.id }} MCP" tests/upstream-updates-live.test.mjs
+      - name: Require compatibility receipts
+        shell: bash
+        env:
+          TARGET_ID: ${{ matrix.id }}
+          TARGET_KIND: ${{ matrix.kind }}
+        run: |
+          cd .openquantum/upstream-updates-evidence
+          receipts=("${TARGET_ID}-rzz.json")
+          if [[ "$TARGET_KIND" == mcp ]]; then
+            receipts+=("${TARGET_ID}-runtime-patch.json")
+          fi
+          for receipt in "${receipts[@]}"; do
+            if [[ ! -f "$receipt" || ! -s "$receipt" ]]; then
+              echo "Missing or empty compatibility receipt: $receipt" >&2
+              exit 1
+            fi
+          done
       - name: Preserve compatibility evidence
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: runtime-${{ matrix.id }}-compatibility
           path: .openquantum/upstream-updates-evidence
+          include-hidden-files: true
           if-no-files-found: ignore
 
   native-sdk-receipts:
@@ -89,12 +107,12 @@ jobs:
       matrix:
         id: [qdk-chemistry, squlearn-learning]
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           cache: npm
-      - uses: astral-sh/setup-uv@v7
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
           enable-cache: false
       - name: Install JavaScript check dependencies
@@ -108,9 +126,23 @@ jobs:
           OPENQUANTUM_SDK_CHECK_OUTPUT: ${{ github.workspace }}/.openquantum/runtime-sdk-evidence
         run: |
           node --test --test-name-pattern="SDK ecosystem: ${{ matrix.id }}" tests/sdk-ecosystem-live.test.mjs
+      - name: Require native SDK receipts
+        shell: bash
+        env:
+          TARGET_ID: ${{ matrix.id }}
+        run: |
+          shopt -s failglob
+          for directory in .openquantum/runtime-sdk-evidence/"$TARGET_ID"-*/; do
+            for receipt in attempt.json result.json verification.json; do
+              if [[ ! -f "$directory$receipt" || ! -s "$directory$receipt" ]]; then
+                echo "Missing or empty SDK receipt: $directory$receipt" >&2
+                exit 1
+              fi
+            done
+          done
       - name: Preserve SDK receipts and exact outputs
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: runtime-native-sdk-${{ matrix.id }}
           path: |
@@ -118,4 +150,5 @@ jobs:
             .openquantum/runtime-sdk-evidence/*/*.py
             .openquantum/runtime-sdk-evidence/*/*.log
             .openquantum/runtime-sdk-evidence/*/*.xyz
+          include-hidden-files: true
           if-no-files-found: ignore

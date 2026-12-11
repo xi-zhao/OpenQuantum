@@ -7,7 +7,7 @@
   "environment_state": "prepared",
   "baseline": {
     "pennylane": "0.45.1",
-    "baseline_module": "/Users/xizhao/.openquantum/plugins/codex/environments/python/pennylane-differentiable/lib/python3.12/site-packages/pennylane/pauli/pauli_arithmetic.py",
+    "baseline_module": "pennylane/pauli/pauli_arithmetic.py",
     "baseline_module_sha256": "6c91f2eafd15dc3239ae505306398e449433afb1ea23759cd09525a2a54ede27"
   },
   "source_and_extension_sha256": {

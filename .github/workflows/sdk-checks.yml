@@ -59,6 +59,7 @@ on:
       - 'src/lib/sdk_expansion_circuits.py'
       - 'scripts/setup-sdk.mjs'
       - 'scripts/setup-paper-tools.mjs'
+      - 'src/lib/setup-process.mjs'
       - 'tests/tropidist-*'
       - 'tests/stgrape-control-live.test.mjs'
       - 'tests/fixtures/stgrape-validation.py'
@@ -105,6 +106,7 @@ on:
       - 'src/lib/sdk_expansion_circuits.py'
       - 'scripts/setup-sdk.mjs'
       - 'scripts/setup-paper-tools.mjs'
+      - 'src/lib/setup-process.mjs'
       - 'tests/tropidist-*'
       - 'tests/stgrape-control-live.test.mjs'
       - 'tests/fixtures/stgrape-validation.py'
@@ -137,10 +139,10 @@ jobs:
       rcmps: ${{ steps.detect.outputs.rcmps }}
       tnqs: ${{ steps.detect.outputs.tnqs }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '24'
       - id: detect

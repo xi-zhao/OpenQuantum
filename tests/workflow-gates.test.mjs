@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { access, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { access, mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -16,6 +16,67 @@ import {
 } from "../scripts/detect-sdk-ci-targets.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
+
+test("every external workflow and action uses a full commit SHA", async () => {
+  const directory = path.join(root, ".github/workflows");
+  for (const file of (await readdir(directory)).filter(name => /\.ya?ml$/.test(name))) {
+    const workflow = parse(await readFile(path.join(directory, file), "utf8"));
+    for (const [name, job] of Object.entries(workflow.jobs)) {
+      for (const { uses } of [job, ...(job.steps ?? [])]) {
+        if (uses === undefined || uses.startsWith("./")) continue;
+        assert.match(uses, /^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/i, `${file} / ${name}: ${uses}`);
+      }
+    }
+  }
+});
+
+test("runtime uploads include hidden evidence and successful jobs require their own receipts", { skip: process.platform === "win32" }, async t => {
+  const workflow = parse(await readFile(path.join(root, ".github/workflows/runtime-upstream.yml"), "utf8"));
+  for (const [job, id, kind, directory, receipts] of [
+    ["runtime-compatibility", "qcut-knitting", "sdk", ".openquantum/upstream-updates-evidence", ["qcut-knitting-rzz.json"]],
+    ["runtime-compatibility", "qiskit_gym", "mcp", ".openquantum/upstream-updates-evidence", ["qiskit_gym-rzz.json", "qiskit_gym-runtime-patch.json"]],
+    ["native-sdk-receipts", "qdk-chemistry", "sdk", ".openquantum/runtime-sdk-evidence/qdk-chemistry-sample", ["attempt.json", "result.json", "verification.json"]],
+  ]) {
+    await t.test(id, async t => {
+      const steps = workflow.jobs[job].steps;
+      const uploadIndex = steps.findIndex(step => step.uses?.startsWith("actions/upload-artifact@"));
+      assert.ok(uploadIndex > 0);
+      const upload = steps[uploadIndex];
+      assert.equal(upload.with["include-hidden-files"], true);
+      assert.equal(upload.if, "always()");
+      assert.ok(receipts.every(file => upload.with.path.trim().split("\n").some(pattern =>
+        directory === pattern || path.posix.matchesGlob(`${directory}/${file}`, pattern),
+      )));
+      const guard = steps[uploadIndex - 1];
+      assert.equal(guard.if ?? "success()", "success()");
+      assert.equal(guard["continue-on-error"] ?? false, false);
+      assert.equal(guard.env.TARGET_ID, "${{ matrix.id }}");
+      if (job === "runtime-compatibility") assert.equal(guard.env.TARGET_KIND, "${{ matrix.kind }}");
+      const cwd = await mkdtemp(path.join(tmpdir(), "oq-runtime-receipts-"));
+      t.after(() => rm(cwd, { recursive: true, force: true }));
+      const check = () => {
+        const result = spawnSync("bash", ["-eo", "pipefail", "-c", guard.run], {
+          cwd, env: { ...process.env, TARGET_ID: id, TARGET_KIND: kind }, encoding: "utf8",
+        });
+        assert.ifError(result.error);
+        return result.status;
+      };
+      assert.notEqual(check(), 0, "absent evidence passed");
+      const evidence = path.join(cwd, directory);
+      await mkdir(evidence, { recursive: true });
+      for (const receipt of receipts) await writeFile(path.join(evidence, receipt), "{}");
+      assert.equal(check(), 0, "complete evidence was rejected");
+      for (const receipt of receipts) {
+        const file = path.join(evidence, receipt);
+        await writeFile(file, "");
+        assert.notEqual(check(), 0, `empty ${receipt} passed`);
+        await rm(file);
+        assert.notEqual(check(), 0, `missing ${receipt} passed`);
+        await writeFile(file, "{}");
+      }
+    });
+  }
+});
 
 test("the Metal artifact keeps the GDS evidence and excludes Matplotlib caches", async () => {
   const caller = parse(await readFile(path.join(root, SDK_CHECKS_WORKFLOW), "utf8")).jobs.metal;
@@ -161,6 +222,29 @@ test("unified sdk-checks workflow stays aligned with SDK_CI_TARGETS and reusable
     for (const pattern of config.paths) {
       assert.ok(prPaths.includes(pattern), `sdk-checks.yml trigger missing pattern ${pattern} for ${name}`);
     }
+  }
+});
+
+test("single changes to shared setup files trigger their SDK jobs on both PRs and pushes", async () => {
+  const readWorkflow = async file => parse(await readFile(path.join(root, file), "utf8"));
+  const workflow = await readWorkflow(SDK_CHECKS_WORKFLOW);
+  const python = await readWorkflow(REUSABLE_PYTHON_WORKFLOW);
+  const julia = await readWorkflow(REUSABLE_JULIA_WORKFLOW);
+  const sdk = "scripts/setup-sdk.mjs";
+  const paper = "scripts/setup-paper-tools.mjs";
+  const targets = Object.entries(workflow.jobs).filter(([, job]) => job.uses);
+  assert.ok(julia.jobs["native-sdk"].steps.some(step => step.run?.includes(`node ${sdk} "$SDK_ID"`)));
+  const sdkCallers = targets.filter(([, job]) =>
+    job.uses === `./${REUSABLE_JULIA_WORKFLOW}` ||
+    (job.with.setup_script ?? python.on.workflow_call.inputs.setup_script.default) === sdk,
+  ).map(([name]) => name);
+  const all = targets.map(([name]) => name);
+  for (const [file, expected] of [[sdk, sdkCallers], [paper, all], ["src/lib/setup-process.mjs", all]]) {
+    for (const event of ["pull_request", "push"]) {
+      assert.ok(workflow.on[event].paths.some(pattern => matchesPattern(file, pattern)), `${event}: ${file}`);
+    }
+    const selected = selectSdkTargets({ changedFiles: [file] });
+    assert.deepEqual(Object.keys(selected).filter(name => selected[name]).sort(), [...expected].sort(), file);
   }
 });
 

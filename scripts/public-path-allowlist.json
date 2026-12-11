@@ -1,0 +1,1897 @@
+[
+  {
+    "path": ".agents/skills/graphix-mbqc/evals/evidence-2026-11-25.json",
+    "blob_sha256": "7c8ba33a453a333fb2a117683d4744753462f4889af0ef3852832225cd5b5609",
+    "reason": "Historical capability evaluation preserves the recorded command and checks bound to its source hashes."
+  },
+  {
+    "path": ".agents/skills/hamiltonian-simulation/evals/evidence-phase5.json",
+    "blob_sha256": "3841016a4ad6cd5d2ca1841fa03b69ce5fd570bcd81d93142ab2cd9c41dfe132",
+    "reason": "Historical capability evaluation preserves the recorded command and checks bound to its source hashes."
+  },
+  {
+    "path": ".agents/skills/ldpc-decoding/evals/evidence-2026-11-25.json",
+    "blob_sha256": "6440dd4a4101ead9a98395bf0004288c73a1473ce46a42ccf71c3bf51d3e6e22",
+    "reason": "Historical capability evaluation preserves the recorded command and checks bound to its source hashes."
+  },
+  {
+    "path": ".agents/skills/paulie-algebra/evals/evidence-2026-11-25.json",
+    "blob_sha256": "3853b19f7046e1865384e18e3581b3ee7f5c497c6f9808ec9d2db9e9d6444fae",
+    "reason": "Historical capability evaluation preserves the recorded command and checks bound to its source hashes."
+  },
+  {
+    "path": ".agents/skills/pyzx-optimization/evals/evidence-2026-11-25.json",
+    "blob_sha256": "1b97f9c7b8082cc374a0ff3e3e232bf1ae0135b43d12eb54563d8e8f541d0955",
+    "reason": "Historical capability evaluation preserves the recorded command and checks bound to its source hashes."
+  },
+  {
+    "path": ".agents/skills/qec-memory-experiment/evals/evidence-phase5.json",
+    "blob_sha256": "600cc2e33cee90f19a85bd017c525c525f6bed8e81daa69d0ac4cb474a324a16",
+    "reason": "Historical capability evaluation preserves the recorded command and checks bound to its source hashes."
+  },
+  {
+    "path": ".agents/skills/qpanda-qubo/evals/evidence-2026-11-25.json",
+    "blob_sha256": "219ee9e2561f77259cf801b55e0e1931dd026ae7a07c12a3124f0a1ca9a42ade",
+    "reason": "Historical capability evaluation preserves the recorded command and checks bound to its source hashes."
+  },
+  {
+    "path": ".agents/skills/symmer-tapering/evals/evidence-2026-11-25.json",
+    "blob_sha256": "b1daf730c418f88bb89ec9a50e777dfd6baad3ebf380618a5b9517a0e4f40cd0",
+    "reason": "Historical capability evaluation preserves the recorded command and checks bound to its source hashes."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/manifest.json",
+    "blob_sha256": "12661e083697ca18a669d1850b9cedbc4f5caa05e1c1424b432e8cd0de959362",
+    "reason": "Frozen content-addressed SDK bundle index records the original repository locator."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/0061485f67c00497ab1857b1a3c280e0fc09ccd367d848ea3a147741ed40874e.gz",
+    "blob_sha256": "63be3331c073aa6bec9f05ab4f45097f40cfda044cc75336230699a3782a5cfb",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/00f467273e84e3eb750c5e1a8049746fc8bfb9ebf1d5d91514a556b30470bce6.gz",
+    "blob_sha256": "ba0a0e00946f80ed899d5e5f49c30f44f4a56a20f2f2c5b0d5db299e5137e8ec",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/01350bb34898e06c75bbffa382d4fd6705220ecb89973e726c7c741327a99ded.gz",
+    "blob_sha256": "bb2372db167193cadab8f337f83c23e4b28b03ec2749ed1e5badaa639c67738f",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/01682ea96086f892e098e870a6d045a1f0b19cf91215ebf8747f1bf71d971419.gz",
+    "blob_sha256": "3f5c8050d8bf36746edaa2962f229f868423ec3b249378d44535ec1a320761f1",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/0219ee210b3343ab26605de0fae646b882c20598c87e795d7c59016010e44ad1.gz",
+    "blob_sha256": "ddb6f36e02f9ffdccfdcead382ce1efbff4a378d6910fb058dd847fd51c7e92c",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/0224c48b7f9a4c6bab2bf7e00af427aa2de3a82b22b74f89a36312080e5adbb2.gz",
+    "blob_sha256": "78fe3d60c25908009bbec2d617dab9f972918d86f06eba6f66da40797db76c81",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/03df3749127ffaca2bea2d4110c45e884c8c455d2ebc84f6485bd4f906624ab2.gz",
+    "blob_sha256": "578439a49e18c09aa52ffe496bd3fdbc919559de48e3e4bd299d210bbe66ec3d",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/0442686a9bf438596ee8acc77a4ecb8e0da7ed7d6c48a25bd4d8790eca822a40.gz",
+    "blob_sha256": "f0e042507cc535166bf1246e5f52fa36cbdb2a2bc2ec2b595f62088e3aed9bf0",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/04817dc182664cb8e4f2815a6bd71225c90d95d7e82a05a6d2fc1d29f969961f.gz",
+    "blob_sha256": "da2673a7510ce8230ae0b7fcc5c9c4337b960b6d54587738407c6875fca1d0d7",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/05742ffa378e51e55797c1a51fca926074809582978ac180331f7894a214183a.gz",
+    "blob_sha256": "84b4b01721ba2e21f9b1c866aaf46380767b8b08d3eaaf618472864254175a0a",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/057793d94d2a6867a5b77e5f10b47b468feba1ebf35e3f0e55dcaad2056df9a7.gz",
+    "blob_sha256": "d68f8a92f1c208ee4d824f98fd8c1dfc2e4145ba7d1dec7be34600a997a7a817",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/059359e9c802eb07eaa364f985669e9201ae5c74baf44da2e8dc820e042d01c7.gz",
+    "blob_sha256": "4ee7d29e1e4987451c0f125810ecf9d87a9cf3949a28fcd64561d23ffa582436",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/05a717e63701a87fb1f5025099e6488057108822b470fc8ccff10cdb9d500739.gz",
+    "blob_sha256": "24f241144033ed416a41c96da8b89ed0dbbefc34a1d90fcabd111a54564217f1",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/063c209ce826a6a42eeeafc05c69fe7c768d12a185eb64fce94c8f195408a743.gz",
+    "blob_sha256": "bbcedaa2eef9017f2473109ca9b9b43da088daaad85fcbc67af8cf51de2089c6",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/079ccca6882e816b7f142dea674daf30b006511b5d4ffdf2352593a132d35abe.gz",
+    "blob_sha256": "108585b219920804422a16337d44b88476aa93b304630335ecec9418a8877a4c",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/08155b1ae4185cfb86acdccf6a88a20b13b4ee84e67da77d195f3e53e98c8938.gz",
+    "blob_sha256": "5df1fb33438798159904e00bc818414eeb9ac6e465a34936a1f549a719d4df0b",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/083d9a5a97de6f33648f2e6075ee9138d0d58c0706ed7ace54b33ae82c79a7b6.gz",
+    "blob_sha256": "58381c3a2edd8a33f50dd6184250be8d9ca366a4adeb44913e48bbca435606fc",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/08868265563946f087785612a97ed39d5eb38a37a1e578c2e4bbb2883f6288b5.gz",
+    "blob_sha256": "7e3c1ba8d2462cf81562e9fdb51bdb0ae1cfb1e291d89eaf206b4c8d175becdc",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/09094e2485f2c7a93862ac783702491eb05b164ae511d2b28926948fe0f90c18.gz",
+    "blob_sha256": "eec118c81774f0a350993f5d70f173466ba23e974ed98180425b59898096a738",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/0b3bca8c68637086f70c549d723cf4c8ce487c4b8740958167dc24b25106dd7b.gz",
+    "blob_sha256": "1454ae926001c919c0a2474a477e069d513fc17e8e31319bc0af7652765eb4b9",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/0c52460bc39d5cf428cd82e938074c33a6c6274f9b7802b87b4582771ba1e43d.gz",
+    "blob_sha256": "7a4abd34b825091ac01cdba2c33487ff9c36528c45574f3f8a223565153cd2c7",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/0dd06b826f564b3158696f8ad57b43eab923b42b09687220e9ef79d0641ba7a3.gz",
+    "blob_sha256": "193e6f11ab778970b8f57cab2a78de9fc6afd50bec3c67684a77168058b1df89",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/0e5f0d8ddbd518cb3e20b3b8bc9d9162d501bb1ba675de0e5ed124f1e417ae65.gz",
+    "blob_sha256": "c23a7736dcbcba5b8aad71d368d337d655531d91c9c0c594b262179060a1ff13",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/0ee5097828f77f6f4abcd39d5462bd09f17707fd0fc9510a928c9e13d08ea82f.gz",
+    "blob_sha256": "3b1553dbfe3beccd043321cec55ca6fdb6d473aa59c070b38fdd9128c0832ff0",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/0ee6e988a0eee4d77a20104a1c34148f6e85dbaeda54cfd1c3b65ae97629e83a.gz",
+    "blob_sha256": "4ba867212ca949452be7a723fd0d207d8a54846852f11150ef785bc8b0149f7a",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/0f2e0dde068918979d623ff73f16c60d85c8a207da0503aeef749d2993f53cbe.gz",
+    "blob_sha256": "b0437f39dd8d33e5be139b510da0482aa5c2f0ded49f9b62a2dc0bc0210979f2",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/100135d42c574ed284eea0bb17caa8971533a77e71bf222d00df6128d67e63f4.gz",
+    "blob_sha256": "43b08e6cf9d1d184c413b17ffd70aa4c2c1a562305bab8f00a2e994c995d0774",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/10c7775e7edf470437d46564091d4e53b9413741ba06aa335259d21ff04cd4c3.gz",
+    "blob_sha256": "5d1a181f37267b8c0e3b6af7dabfea4d44f5246a4df05bff57d70acb69cced8d",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/10dc91fb7a0bc778e807bba0cdeed1911f6f7cf4abf6b1e680415e5157a7ad73.gz",
+    "blob_sha256": "8ce3ba76933cbacb050e099a86e2898570b586361a2355d93eea7039d206dfde",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/11749cb2fe8f00611f4c161aa0abaf80a076b781bda6179ea4270426f29d33aa.gz",
+    "blob_sha256": "2d0b969cedc923c2e6887d4a0649f8d977da2ffe1e8b93f8d98aaeae89fe870c",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/1212205a4d7a9c13a3cd0dd4a82f06c3674326b530bf89e7d6fb7c322aebe4b1.gz",
+    "blob_sha256": "3f5983687c39d029fb0dd0ec8dd27b73f578bb6ebdd782fc1a5a64973e15fb8f",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/1360b96afc1f7d9b0cbc81a52bdd1ed9faeb1221a4bf57775f775d56c8006e0f.gz",
+    "blob_sha256": "babe9ef7a9d1884f793cc987d11775cff9e17bb7ebc89ae527c46ea3aa821bbb",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/13e657272107028274d1c11d49bd948033085c22ebb323c79d19e79685213c09.gz",
+    "blob_sha256": "7473405ed3e1ef11e8ebc91bbbb70c846f264a15d36ddc4e1ec67e1acf36020e",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/143d22adfc1862e0b90e1805500f98f36b6047bd989b40ece749452815f28a45.gz",
+    "blob_sha256": "465a40e47bd5455822f0cd42ea697ad235315d65087ed5f42917f30e9fd637c7",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/1596641028130fe9bbb5cd94d6f192e408b2d7f63f29ccc10400275110c6f61b.gz",
+    "blob_sha256": "0b43abfe15166f2a2895f13dff22417ec14a5d0657cb3a8635f4eb59da8a911c",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/15b60cfe5c0d8790896f7877f84469e919183901334fdaa62f51a47fd37d5e2e.gz",
+    "blob_sha256": "fc0ccf5a83a2b224f2b1fe602b96ea94f37a1d0535d3e4ccd14464d5b2e43847",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/176c8ebc73bb7b6435488732b7dff42157069723fd18adc148e69bd2bb91b3e2.gz",
+    "blob_sha256": "c8508c1704ce30a4758dea71c2c87d0cf67136980e9175723efedecd2e1d4b88",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/194b2fad5e13529083d7c8e78b2607190c7fa476d69883177be4b207f2f26a9f.gz",
+    "blob_sha256": "49bfd720b6eced16db6ba8bb7e98d9cab8aa38f0973f6b3160c3026704bd7279",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/19d4df0ca67c14cf5728c964c9e4dad996ad18d2375c6dd23f1cd2d686a32d48.gz",
+    "blob_sha256": "57a7f506b20f8465cfe71558bb762c78f64fee831502b1f62ba3ee0c208dab28",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/1a80c7833e5b904fec3a20c7f84db6af3b4a80fab6ff5d00fa40c1f5fb678164.gz",
+    "blob_sha256": "f1284080eb32db1a450220cd42be7b88fe211276e9ff66f0b0e5fdf7c3a6369c",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/1b263697b84356f4c2d25b0197076822fb0114f148cde97d96fbf4191f855a0b.gz",
+    "blob_sha256": "464adddbcada6c09a71b251adad4467728c4f3fcb128f573bea4b8f65e629a2b",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/1bd0894406c9de485008cba5c4935393d97bae811cce94a6f76706de349a7e9b.gz",
+    "blob_sha256": "dfb2c4640a63967f8beb58bceb57ab05eec6cf602feec0e112c1b79ff50116b9",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/1d573142803913acf8ef2fb41fdf2bac62b5f0589fdd77f18253fdfb4be886f1.gz",
+    "blob_sha256": "bbd68e434159ee9cc9bc88f80f7ce103028c1aeca6ea6e75f433571f8225fc31",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/1d5af08a6c813fdf8944df541f10ada703df95925e0c66318b40e5903be9a3d3.gz",
+    "blob_sha256": "0c185bb2bbc6a487769e4cfeda576274fd1fae9e53130cbedb1e30b14cdcb88a",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/1d978888b9ad43744e4b9b04c3424a3d5dff152551a0815905fbe154bc594a2b.gz",
+    "blob_sha256": "41a797da2f172b9a7f766ca35c68875e8277a14cc55955ff1b2e345af7f311b6",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/1ec780be96fa00edaa34aa11fc2846e3ad770ff18e9dcd50dfd6ee7b954da8e8.gz",
+    "blob_sha256": "2db949194ccb42679713c2d645909a686303190e03e5b7aebebc287724e20750",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/204ec3aaaea4307ed802d2d4e1fdd34fe74be51eeed1a1db44990839ff8045ed.gz",
+    "blob_sha256": "86ec37653779dab04588dff0a475d20f70dd7190998eaf72088d115949965fe3",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/216ae9f599e9286a8a52fd747435ef82f3340a1664622988a29afcbc4203002b.gz",
+    "blob_sha256": "53d941876ec34a3a20a537793498d5d0e6478de711cf6ec9a0e554d5b79fbc44",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/219b9e1a254abc9e532916887547b2b8dbf5f717f02c714b14bb50a0e37a6df9.gz",
+    "blob_sha256": "4556b2071a4234512b632b5ad9fd32bcff6086ec5d7ab1e3cf4252e5a33a6f7b",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/21a1cc148cec7dd30dad7d390ea90f05eaa0a28e59a8df0b74292c9d15d6b2d4.gz",
+    "blob_sha256": "1a8e365e5dab48e2cba4e51c59ef18afffe5e48c5a3141a5024ce4b6177f54d9",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/23327912d3473d7c9cb98fff4b0f82c22d67addd1d924f208055f997474796b9.gz",
+    "blob_sha256": "fa54679e02ad6a426e92674fd6045b0660f029011d2fc8c7ba21eb505ef57ac0",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/2539fad25cb127b0dbd812702e747d24a914f5616c4c905561ae39a1063f2497.gz",
+    "blob_sha256": "88bf7b01dca87e6e0eda51a4400e4278ffca8d0c0d6cc4a7c8277acbc6c914aa",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/276455d3eda64706aea0c44360f90d7a70509ea8df9be89ef6086a66e45ececf.gz",
+    "blob_sha256": "0a94a725aefa8297c52d0c770d803277cced32a1267863060dab153e9cf25e01",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/28bb79cbbd57bb04a09c53cbec32516f75b3d6a8877ea822f92efb3c42abf83c.gz",
+    "blob_sha256": "5b19214f5aaeabb9ff903fd4392b9566a07474cd345e7e5aa30ddb2786bd5333",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/2a293db55ee0d9a15090f389646bee92fcce707422db5abb7156f990415fd0b7.gz",
+    "blob_sha256": "e549ac9acfeb69d061f3e13cbf666764771b22f52d77c7009ec5c914849a9240",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/2a38c74f1118cb637b3295dca2aa1781c1c4b754cd6646e00e9b9e03812f39af.gz",
+    "blob_sha256": "8afb51c8f3b6d176b6c49b1c5810c5559f329f8dabf8fdb6fae118ed33fdf1f1",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/2a42ef053c9a587860bd0b4aa836ea0ea8f8c2538d620f75ebb9b9b4fd347c43.gz",
+    "blob_sha256": "1eec0eb934297bf81b84c950269a2fd6fc60094c19b8367bb8598acb60516b29",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/2af681e8b1cfabf269bc08080052f3557a54e16b9d35266efea7dbf487490b7e.gz",
+    "blob_sha256": "9db65a213ecc35f37aa698799723c4a86b589f8cdac17da84d1224f1b0163d7f",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/2cc7d14055885a4b9d99ad1ad67ad3bd0fb1ab4085e0c30dea0f2c75a00fafa3.gz",
+    "blob_sha256": "d00e51162c2940e1a18cd46a7f051555485a87bc5309cc092ce3fa8ad9c284db",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/2d578118a4711622ad0e37dc0698d7f53fb48b37aea6ed10ccbe610284062415.gz",
+    "blob_sha256": "96e0d855f21f5f7ad1c2e49e2f6863b4fabb47802815ae13c29be19cf87d47ab",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/2d632f054d2f29e44d6fa6e83f6ab7a50a33c2dd7cd44243e6691e48fd5f788d.gz",
+    "blob_sha256": "526510a880053937e9e3a5453c21466e3312d814ac5f33edd7a539c6fece0351",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/2d72d25a3691c6cc9883a9e0801a1574c81c656e17aeb0b01a2e2222ecf6d5e0.gz",
+    "blob_sha256": "bdf4957b0c0c0645c0be40b738b681e4cc8fcf7da3c1ffc8f22f59e61e85ecbf",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/3106b7d7356606af37a6c3cf9ec75ac51d8aaa754e2ccab42ff913c4b3b1f7f4.gz",
+    "blob_sha256": "4c8ec85909686a99e220925a304ff8582298520080e12c5c729e153d8f34feff",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/31109624a0f4d4ddfa163fc7193a1db3a047fb1e9294d6047444dfd5d4d2c766.gz",
+    "blob_sha256": "93a76024f2cc04fe30d83cea95b69a8f3bfcd390fecfbacb8d17439063b5db65",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/31b54a7174091cee729e708bd2530aa7fea646f7ecd1f225e46079520d413650.gz",
+    "blob_sha256": "d1dd5d293906132942581ededd145f40013e7edfef3d56632b59d57ac43f69cf",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/32400e2a36b9c6c091cd48365f8189dc656e6dc55dd814f382a8ce95a8cc3a18.gz",
+    "blob_sha256": "93d08da5dd562d17aa3583f6affb9346b31ea60b3d85ecb5455c00741ce71128",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/32fee5681dfe1990dd12187d20c78a5ce324f315bf04fdf6c15c81d554f5f171.gz",
+    "blob_sha256": "7bb17096d8e033861e063ba3fdd401b7a0247f9580b1e576f912730c6140820b",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/335ccd824ebcfb8f23686f3aed8feca9ca0eb55f31c6f5664b4469c25f9099b7.gz",
+    "blob_sha256": "1842fd185dfea7ac3979990bb65f6c8d428f35c09d4b63ab99912789e6a3c240",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/352450e34980dff4014c8bd07b53a5a52f65785c8ce2b11fe391bf7d7794f841.gz",
+    "blob_sha256": "75becec6e710f4e1008214df008a191ccb049cb32a408483ab2c75e0bda8a007",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/36148913e75418ad411fc50d4407fa0b1d2dc7581dc672d667a15bc12e383938.gz",
+    "blob_sha256": "0a8a25ce5e964a22685e181c02787ce406e5c5beb0ece623dfa2c2bc155c762f",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/36460c89a08c5b0a7521ca3f82f60423ba432a26a4402e6d08760becbc1fc9ff.gz",
+    "blob_sha256": "6521077def20012510e5417c85fc4950b7efd283ef939c5ded5b7f1093843593",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/37b8b369e10507838f7a95d257f24c277a89881ba4eba42a032bdeb86e7b5952.gz",
+    "blob_sha256": "b4c2c6cc30b4d1d438f855fd2a1948ddf6c1e37d871942b0888f9c87ba5c17ea",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/37eee10101289d30d90ddcf6465f1c2321754329c862b81f5633c6ee0fc68719.gz",
+    "blob_sha256": "1fef422160ac272b73f3237069f0faa5250977b5bb93f10b266e4b70151f8905",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/38a528594f87dbbb85f06d42d2cf6a24e2e91efb37cd5a14687159e062da9a26.gz",
+    "blob_sha256": "5600af8e450a297d5e5d42a8f65bbb54328b2bd3bf7f402424b4e30cd1b7ccfa",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/38ea9ad40b3da5499699c195f369e6171d012333b6a0a5f4c2427afada12698a.gz",
+    "blob_sha256": "9094056f7c64c114ccbe641457e166b7918dccd5749526259edbfdf95a09503c",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/391a64be63d2a3adaf8a059f87ebacbd9bef1c179168c929ed56844add02965b.gz",
+    "blob_sha256": "64a2b47859a296b096b008cfacde822c1ee51b31506eda1598ab2cef226c0ea9",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/39966774e80de6ad58ec6f4b4aec80464b68a95f90c91d776575a3ab3f5ea9e3.gz",
+    "blob_sha256": "521a0ba39d088b279f9c08266d7d3b8239086e34793314d011794eda771032f2",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/3d5ebcb53c16d75ae91851c1ebafc12a5a70ea63fb1afe20521ce9ade8be7506.gz",
+    "blob_sha256": "a15fb3c19b1446aa08e426198cb508438b0458fb22ebe13cf42aae50d05c951e",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/3e8afae3266f1b9fdb2545d3f5d0d42cc622096459d8395b716e760dbf303584.gz",
+    "blob_sha256": "17a658580ad2bdd07303845fbf8743f1bd0a2102e063e07535bd8c1e4982a966",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/3f45c888c671482e027929ec48ec323aa83d722508e0966e995db5cef42c86e8.gz",
+    "blob_sha256": "820495600f80b200b4ea8ae88113a5040e941f54ca885bccc858bb6fee405496",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/3f5458c5dd2cf115a155b82f61d4b2c0748d92a8536e3df71b6d9bce92ea1fdc.gz",
+    "blob_sha256": "2c39dc77a03970fb4cce1510a3aaeca4a80beaaf615a177b1fae99fe501205e2",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/3f9a18ed7a049f2037560ee9cd6a381a2a07e4ebc0858f9975cb8dd087c233b7.gz",
+    "blob_sha256": "1ba091f3c05361f44cc8751b63dba6a6c12235083967ac4037668c1640eebe3e",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/3fcbacc8cacd1feb55a99973c5afbe499ba0ac502779bfbe2f87088da1544e3f.gz",
+    "blob_sha256": "bb7470a2bd98e15a62b971c2e22ba31783e78c9fcd90a89331d6b473a3ccc75c",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/407e1116411e1b708e3fa98dd35ccb5e870c7f1b6ad82c753952089db4d335a9.gz",
+    "blob_sha256": "adc83baa309293c60b04e111ae225249b92ff1ebe03b976bb7e41244151928f2",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/41e939b43ff94a2dcba35d8c7bebf13c4e8b23e324a5270eeee6125008b587fe.gz",
+    "blob_sha256": "922d6279574f1be545410f624d7b408d40f16c30be1a74fd1cebec8f6afe1b23",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/41f60869a945b463709fc98b264e33e85f3bf028da51355a5f2c54a5446dfdf7.gz",
+    "blob_sha256": "71df5098cfb73f9537ea9a8247f31ac54f00ef8243034f9e80fd838bb8578e65",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/422a9ad4da10a418cdc721925189e2c5e456da4ff628e308f733396944b53ce9.gz",
+    "blob_sha256": "61a516b79fe59d5b928a90f868384b8e3c791723314995a6bf2e9c5a805921d3",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/430f35abbed80f63449aacb3df65ef5d2ab24b383d04645ebdf9e348dfdf8d51.gz",
+    "blob_sha256": "f00c3ea62afefc73fe7a47992dbab718097aab8a532c99b59111018b2dd05f82",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/43131422bda5a08055254e798d3ceb8a484c74927494851c165b36da02fe9657.gz",
+    "blob_sha256": "7611f0481dc1e87a65c5483b80ae7cfa26d48e98fba2952b4ee6ceb017bf008f",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/43ebc43003d23f180c80a19527fe874afa635645ee051b0a6df9bcdf96888e14.gz",
+    "blob_sha256": "6f09d1dbe971ffc1e2caac0f49b1aad66fa72c591650bb78930d02774665d51d",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/446fc6c9d183f5b619d134adb7fd5a953516db9733b33d39ee974fc015021512.gz",
+    "blob_sha256": "abc3ff98c2d1b324ca258af7e0c0fca0f759b2543167597ce5bc55dd226499df",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/4543d062ff6cc1dfa6914e832cf5cc7c96f0a8420b1e430cdbec4a2b9194cd7d.gz",
+    "blob_sha256": "a5103d10156a91c4e978aa9470edcc235779146eaba1754cbe40a913e2c9cf3c",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/464a1044a84153702b351c5ffd48d1b52add9ccb03d318bc123849879ceb392c.gz",
+    "blob_sha256": "aca643b150145b1be4f919cd5a30991fedbc146e6c20aa70a7e1f6a65268b22d",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/469ccbf5c2203ae1a227fdd75d2c2aad341a26159d9f42ba0ac5144481bacb19.gz",
+    "blob_sha256": "d6c7d61c02d3350090f7f64df924507be057e0d947992b617897fce977c18d60",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/46cd3e9d8930463cfea46e36f2e1663f51435f4fc7b7fff5234959af9ec11c53.gz",
+    "blob_sha256": "fba780102b6f768d2e31bdf1c0e0f4ecbc3cccd4c68df8604135e80d0217856d",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/47f88ecbcfbe8faa6c3047bd797bd63eb2dbfd5804ae8727396ebc1b5f307462.gz",
+    "blob_sha256": "f70f9bd24329f5e61e3c792636299fc16fe1406a66b2a920a7fa7882f53be9e9",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/4811f69bc79a34a353d0f78cf01f8cc8d89e56de429fd6347a398fefd37647cc.gz",
+    "blob_sha256": "ad8114b19ef9da04bfef73004a56dcd6801872a56d8b1f61ef5abb6fc235f0c6",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/485cfb5f57575dbf242ec6ebb123cec61625f7ecb6312c2900d4652c59129ad2.gz",
+    "blob_sha256": "a7f6b38c550ed77480a27f037f58605750c3c9e9c45e0aba644697feb1e21c70",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/4b388f85f39fb2d74d23362d5448c04e2b615ad702815d3d8f478978e54249ac.gz",
+    "blob_sha256": "e3cb4d1fbb3165b77550be04f5bcb6bb3baead7e3248f16454f43dcb5df28c1a",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/4b8975c1d55d5817a2e3cff02cfbe88429c67870caf84a1bce593b221db23607.gz",
+    "blob_sha256": "03bae208e960bce2de3f492ddf5f0beb6bd603c0060620a1c5b4888d62adf7de",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/4baebc2e860f34ded0948a27123a377d7f409e5e8ff43c5b245353ce69f175cd.gz",
+    "blob_sha256": "2fcebd9bf2beeb76c7c8bec45fcc1918f78adc47431f985acaf47142642d8d10",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/4c161712bd7a1220d8a3e11f7b81c8af38e61fe70459c63f54fd5e98b55acaa5.gz",
+    "blob_sha256": "4174354583f68dc09ea59b9b0aaf76d0fc40ee6060525308f0df089664a3c369",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/4d6efbc9694413a53b28b30de464cd976895b995790214a1d20507f024abcea1.gz",
+    "blob_sha256": "c4e954f52a3f2cb0d60530173700230c5cac3d7075b749a7396dd3bc04ca37a7",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/4e91ad0a60a9c4c8214eac50fb62d427afdf27ef4f2369d70f48a2e9b797da1e.gz",
+    "blob_sha256": "b72dd836da076d8fcd6001a23a3d72ede612e4fb8feacf1f3b692b5328abc87e",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/4ef25c868d8a2b3c271391d409f7611638654b4c40a5577fbafe8bf1b3adc1ea.gz",
+    "blob_sha256": "20b4300c4547db1db650f617f93e871a3d628fc810099640a5b795dbc13ec781",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/4f9d5c68e07cff616cacfae63ac0d7bdaba25c50b4c8dfe7bd2c5b7ae328d438.gz",
+    "blob_sha256": "24057a567683d8caed839cff42886b51f9bb987641d6bba7a3f1331e188a092d",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/52b68937b6677e3edc14930e1343d4c3092180892fa1d6bb14332e2363911242.gz",
+    "blob_sha256": "f0b6f53197d328a081d8db32133de3cf9f275ba93e3f20ad48e64a4557e3d946",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/52b77517021198e39761ea49783da5ea9668336b0efbba571f26cc0257a0e9e5.gz",
+    "blob_sha256": "df77039373208ff07bee6a82d5b4481293cf67583fbe015a0b317a86604005e4",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/536dce82211cb5b901cb525df63fdb5f9c6e44bcf85f46f795663d2a2c908699.gz",
+    "blob_sha256": "7de262de09906d0eee5644016d4de5dcc2e6a548a41c755bb37063384cbee9be",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/5756dd48391e87524300b834625444745cea6e45ae2d892709d29c832a74c65d.gz",
+    "blob_sha256": "d076214be6f883141b5ce81dbf4d5884f4f50269bd05233dfaad6178f03737c3",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/57deff0ce8e79b8fba93ffca6e7d9f3b81490ba461588a0bbdd0e1bf3037e3ff.gz",
+    "blob_sha256": "229c9a5ce0af68fe1c295b0d9e16e189ae3dc2d19dc271c6475dde1177a6a175",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/57e274601621251334ef6e4300154a7ec17172dad9ba12cc73cade01353dce35.gz",
+    "blob_sha256": "1e796d15d39108b0c464db8332fef510db6a24d79338480f007b8a748673f1b3",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/57e92de206d06105d43e32c995c02a92a9dd38e393bcbc67f1a0ca5aec177a2e.gz",
+    "blob_sha256": "f9d53c7c29fc7acae4339ab1d597520cda737049febb26952a27706a561dc4cb",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/586d5b15abc3dfddbe8ae359cf47b453c3e9b26ba595070ad0ee87643fc50a4c.gz",
+    "blob_sha256": "c9149466f8c4fd1c2b9f1323aecc09808770c7e2efe61c39e0f7eaaef30be821",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/5a3afcfd2ce3b6b6af34f1e5acd4ee25f68c5952e898c23a42d1fee93d83f244.gz",
+    "blob_sha256": "57a5fc233ae5311c14b48a4f45605224b5111e7dca6304b3cf5ce304bdc6251c",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/5b0640c178c44fbe4c60c5e29e68392e9895fba9224f0b3ad3d65d40bc6fe487.gz",
+    "blob_sha256": "3858ad85613ccad57448618b9016a7779d64e7ed8a9af8af510ecf3e95bf7c33",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/5b1ca2b8c075422430d4acf674345a3fa57386fb61faad214040caf692fee3d8.gz",
+    "blob_sha256": "bf91db50df0cc5c6621fd1c4d07d24d7344badecfd7e58933e8be8e1a482cb20",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/5b8cf7838169f3454d2c7189530e20736f4264b69d61b20f580e5b3442e5ffde.gz",
+    "blob_sha256": "a8f4b61b9937b40001fb0a15e0eb13e78c793802927f45613abcf22ceb1abe90",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/5d6565b9992f66eb2706f3fb399eb228b7b48abb3c2f3a099d4d582df2f15f31.gz",
+    "blob_sha256": "19e3dcf86e8a65ab1c4088bb6266e9d1312c7f5cbf52fbb04ab77322b967ef75",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/5e5258fe8a1dfc1c088520ef18806ae7f3cfbdf69e820d17d27837749a50657f.gz",
+    "blob_sha256": "76f2aa16359857c95492cf306409bea1dc264ce1e6e94fc854834fac0aace1ff",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/5f5ec4755e9a8aa2db490209e55034a977a2e8fcf0affa7c33b9ba98ebf0ce6e.gz",
+    "blob_sha256": "75f835e52e1321cd7ebf971251ba186aab30e7c27dbed8fed2e6067db7ec7514",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/5ff55a787736c7459819ffacb65927bf7e41407061be15b9bd255ba0cdf6dc33.gz",
+    "blob_sha256": "a916fdc7766ece5340260e6c52101fa0d5ab0dafcb801fa2f4aa2dff4c3d14b6",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/604e3cf5170da3e9642ffcc7c71f2151ed7f51b99e16a292ae2d36b2289322bc.gz",
+    "blob_sha256": "70aa0f6387806b7cf385540190e537330cf3eaf6c92ba83e761b32fe923454f5",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/605cb81f4dd1cd70ec72bd2fcf6c8e58ba5ecff14fbb9f81b88748b8ea3c2d17.gz",
+    "blob_sha256": "84c44657abc88ff732133ccba699714f2d62b84d73efd00f7d67c1f58daf60ec",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/60b52a9757840dbf413955607ac35ccbe2346f3dea8b0a4f2d1e38bcfe8779df.gz",
+    "blob_sha256": "1404a46fb8469290afb1d02752f538c473a7d607b23e7ff4ab22b9c4435b0d69",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/61cc7557247f8a83a18429c0af0a0dcb35bc8b06f0ebd53f7cb68b6874a9bf5a.gz",
+    "blob_sha256": "7a627d16ac81b16121ebc4832846a01719ffaca1b7fe8c5ae04337f63131f628",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/625cc4cfa14b0492b7fea7dc0e754088c4477f90a4111b707f39fd1aba21089c.gz",
+    "blob_sha256": "56313bc9ef99a664eeecc3568249b8efb8d4396dbcbc9b666069fc6c0dcdb5c5",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/63955c6e0551f0c7e7ce1674a601bbf0cba356157932b7c5d2ebcbdd0ea35609.gz",
+    "blob_sha256": "61d5ec96ff9b8769182833a15e7a8ae7758d02d79861588a009caef7778abd24",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/63c4b1f3f6a02a0136e3a67aee726f9e385d73ed760f5362d28df2dfb142b890.gz",
+    "blob_sha256": "d9f28e5b86aa604f3698b8fe928c2cf494693897c22afd0a679a32b381b52518",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/63d8fa3fba2869849759bcbdebdffc983794a662459154218293c8cfb2374f8a.gz",
+    "blob_sha256": "48ad6a368c81386f4bb0e0da073b4796bf6da295c85ae2759f1a8b21ab70f82e",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/6447bf876164208f13e3c64cf306ae747711fc65627d92eb5d2e857118ebef17.gz",
+    "blob_sha256": "193ff0f41c88d247ed8aa7072b5a93f909bd73e6728e4e887ce581bd4bcbe11d",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/64b47789d7a9b43f3447bf95a9502d58a31399e8fe29cdac0365dde6166f3460.gz",
+    "blob_sha256": "0c723e879e2ed9d2f8bc345f07ddf4d48f0523e947d2ae1927cd12c057951c26",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/64f3b1db4a4e001f669b34a5baa96d283d687ff88f4dc9ca234d25b6cd1bfb25.gz",
+    "blob_sha256": "78f4069d947a7982b7f0203c622e744f710106f612007f3f2c03e479397f2de1",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/6771459fa3d1cec478a332ee4ab110a73c2bc81e713bca6cd295a6b67c273afb.gz",
+    "blob_sha256": "cf07ae4b845e38472d9323d7cce6d66a5b56335e42007e4c14be53ecac1eadbc",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/6831f4c16d7d58587ea31e671b18a6b479bd687e87e6ac1b448af0e47e4a9b48.gz",
+    "blob_sha256": "d99372b1e17388cd7be6f867c76c8bf5edca0424e730a4230c1d988054c3ab20",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/685b839eb3eb0d0c295b6d40bc53500cf77303d009dbcd6868d2e6e44eb77411.gz",
+    "blob_sha256": "c0349d32c09a33a87b8fc874f7b565d7a44217a437e46120168f08b5ebb568f9",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/689b1dc2dfea1cb2a46a76b2c32508904fd4243a26939f86ff81e63f26c1b414.gz",
+    "blob_sha256": "96e164b55ee86c86aec62c02b9ac6d2fee1450ec2782abbb41a0576687d4b000",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/69a024461fb1ea104ba17f8949743d2298e326ff26953a8660809b0793f2c29a.gz",
+    "blob_sha256": "f2fe13765f56389631ec11e4464758cbaf073f18657baaed07e1b38bcdd873f2",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/69a33fbb44bb7a0c5890455e28202de84b9aa13de5503d6dae2c2a6ca37c315d.gz",
+    "blob_sha256": "a4d33a69d8430bf9a82ed56e6e1b566091d0b5bc7349e897612e7aee5a120f59",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/6a2a3a40c21bbc371b2564d9c59cda11feddd832d49abfab78f9791c1bf678ee.gz",
+    "blob_sha256": "9ee2dd20538aaf68c6f474c78aff6740cd2a4ed259dbbd304ddd3ea7de35dd97",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/6add7839b7ea38ec2d5fdc64761ffbec7deaa50cc0ce1b7fb6878f1263d25bab.gz",
+    "blob_sha256": "73b1f38800e8df913ab4e3ad5bdb69af0f0a12f6bcf9c8de714305e51389c315",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/6b83a94a10f95094ae7809eb7b18a4b49690b87cca525cd23102b80b9974fc0d.gz",
+    "blob_sha256": "74d3f8e4ef2423a1aea9c8895670a24a21869b8fb9a371a5836fca94fd22ba10",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/6c4b650b4a5b9ae992e07a4afa91570f4eec5ba2dcedf62aa4c8b41b76253aae.gz",
+    "blob_sha256": "e74d7e2c34637eaa3d63654218d99d9d6dd0d2ebb5b9ebad53e86dca72631a51",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/6c734931c92bcb3cb63f7b18ec38acdb8d45a64dbaba1991c8028764fd8772c2.gz",
+    "blob_sha256": "386179fd9fcfca2506c961a1f32ef9310ba4ffff969f335a557de68e4e38a653",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/6ce9cdb884a872c85e11e29828697b5be85cd7f40cd1792f5daf28519e1be565.gz",
+    "blob_sha256": "412c74df3a05b09cbabc4e37ccba1cd8388b894574608c0fc220bce8254fbe9f",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/6cefb25747d69da5f6581bd35c8a77a388aab7b978f0ee6ca112e4a5d821f52f.gz",
+    "blob_sha256": "136b4f151905d4d12eea0f5dcfb46a98123c73e71323927f9e9f705a1b734ed9",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/6da850a11f1649da77506c5231b08fe97000b7bad02510d07fd5e2af4cd0757e.gz",
+    "blob_sha256": "046151867ba807c95a12c84b55d7473076011b55ca73951d18c0427a5fd31a1b",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/6ea037099806e13075b02eee97e790c6d8cadcb8bebebce35f3f2bff2446d62e.gz",
+    "blob_sha256": "048afd61b35f2eab08afb692f1fe93dfbb256f530c96790f6319c5ce263b6d6e",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/71092a2f0daa98b86ccdad9a24bee597123dbf5880cac41dbb910d369dbf18e6.gz",
+    "blob_sha256": "004a9cd7cb0bf7aa2d425fa7a99fe946d16be281c617459e0918dbf1c8552690",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/715c6114c2fbc4b7e9db1f4970d6b6c8cd27dbd2b4485f88a326efb4a24f0831.gz",
+    "blob_sha256": "7fcb30426259563ace8ac917dd88f93c53f45f3f8b49082e3d1d3a75f60d5bff",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/72ab551b9f384a137c8bfe915cee3830ea6be1f250d75789be52f87429fcc47a.gz",
+    "blob_sha256": "c71a388dfac20ff5182f44c0413508d6b4a14b065ee22fd8f05c2684346cccac",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/72afcdeeb97b578aa9175b62fdb6efc0c5a3c77e6c000ecc6303e28fd72fd75d.gz",
+    "blob_sha256": "9bc949659ac20e7add6cc03e24a7a60292b093d0aca9a865b988334825256593",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/748852c2a493c4cd729319b481cef7e7880d3c1a1d985ddfdf843b6da8da859c.gz",
+    "blob_sha256": "fff9041f283238f45acb8fbba3753eac9d5779dd3dd79c9d0a1c21fe31afbca1",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/76b098bcb566b9d6379059d9fcc3384fafb104fe396b8ce63aa89cd5c769bfa1.gz",
+    "blob_sha256": "49040aad61980b9ecc4af30fd96a83cc00ac4a11511de559bd59968a98b9bd83",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/774f02fb6da8b9bd9c3d932aa90776464a33d051bc8f87331670eacf17555620.gz",
+    "blob_sha256": "64a47f5e8397b69407cd09d532d168785c048ec997ef6aaa7d4e75a13d87eb1e",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/7757e8c1cdf31a23b412c91f9e4944846a3389fc28185630db7108e1446eb7b4.gz",
+    "blob_sha256": "a341f85db45bbec057e322233e2ddf624a42eaf7f941f2abd12faf51f8d51966",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/78ae0e790b6077ac0bdc72e114228b3087451a3d5834d30576ab057823322b70.gz",
+    "blob_sha256": "5a561374a44fb6f8de024eca5d4916dc3a9cd427a5f2a78c0e35e7c923c3ff6e",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/78e65db6edc094e0a9942b16246ff4fb2e88ff35bad16b4620ce51f09c4588a0.gz",
+    "blob_sha256": "3e43e5c33e665d94124bf094d39ef777e26221a678069253ecd3176be5291eed",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/79b1199c766cc899036b1e0e8e9dca7e436e6cb265fc5b9dcba62a44c971b42e.gz",
+    "blob_sha256": "2720078b21cb7778a3621e4f29ba27ac391f980516c5542332c83d2e7f7be710",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/7a590d028c127697681c42742e72c851d914d26c464203dd98d359a4997c8abd.gz",
+    "blob_sha256": "e74a65d50cf6980258ed11d9864e98061e202dd458db446db5a04c95a14946c6",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/7aa5a40a3a36984afb72a88c4b4b0c1ca2c4514fc168c190f36d77c7182ff077.gz",
+    "blob_sha256": "4142479f423b5a15a7052179e4f2fa51fea8a8a79951c91a43f9549469e9e595",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/7b44ea86aab338da00ad3b3f99e631c4bd2f1e199e807ec48fa3d2bc58d7fa48.gz",
+    "blob_sha256": "985e883acb9043a0ebf21b13749413677f72a8fb5232c86c083f620290ce664a",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/7cf96a2606d55829f58b59ceb1baf86ca92c7468ebdd4a1271fc762074a41807.gz",
+    "blob_sha256": "d89c4eb87af0ea9ca9b21d0a446e22dc5b1823842bd410addee8de2c63de8852",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/7d0b782ded894f4fc385b26b5bfc8852c3a3d033b254620a2626525d9fe792d5.gz",
+    "blob_sha256": "1899de5c8b0f8c6843e064d0b700aedbf3cbf4f44725b83044c4e7e385e80b2d",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/7d83121a3628305eb92041ea0f85f1d546553bf90b40d17f0f6e2de94b7aa6f6.gz",
+    "blob_sha256": "13d1cd96faad0b422ad76a5594ef8e1d23bd905f07a8bc981477ac8c5064f5fd",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/7d9a96943449590b511e8560438baab52ef2fe61594d486753e62f756bf162f0.gz",
+    "blob_sha256": "c1c309828207f24aec0ae3fbec53b3e0fc0382ed32bbd2839d55beb6ee6a75fa",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/7e136b54f91a4b30127fc097299e31d15fc6817c2f806bb552f1710e142521ee.gz",
+    "blob_sha256": "15dc8c0a9248f29a3280ef1e9e998e6da8e3c3767e2acbe026bb74445b015e80",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/7e6db69b9ae3073f675345a9f6637baafc0e816749ad73ee87d945265c02a768.gz",
+    "blob_sha256": "e9e93c049dce50e6a56eb4a921346789212d11d28c368308de0b10f93228eedd",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/7f02fbedd9a6485d7c5f088dfccb72487102b72dff6a334694320030647a3ebf.gz",
+    "blob_sha256": "a90344ca5a818ea58c83fd13ad2ac0bec5efcd80e4fab9ed0760a1ee570e3779",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/80a0d7b34d13445e85b546de7fb02b6553f1c3dedb52bacd22991feaf1a690f9.gz",
+    "blob_sha256": "6e9675ef071f2256cb724449514cd940a1945d6c3f0ff34c4460dec614034dc1",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/81b0ab583f0696af7f18158d92083307ef129a1f919255e1d8bc7d354708e878.gz",
+    "blob_sha256": "492e3db952800742bbf44508c45c38702085ada194cc16f8c1bfcf05b7377226",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/8261a7682b8d6799765ae0fef016f00e6cd5e07a23f4851cf7b5eafa3dc9710b.gz",
+    "blob_sha256": "59456fa08caf79ff10167d085d12bc2a67c3f688eef3191ad2eac7135569fef5",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/8326db62c947943db2e898354c9a7ff5107d471f4fdb468e9c0e385593a11f3d.gz",
+    "blob_sha256": "767ebae4dd2950d8560807ef4d1605f149bcee0af40bb7690812b1bc3784c946",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/83a647c50366e4017cf45ff145ecf5a71e71d28d3e27c35718551991bd824ad5.gz",
+    "blob_sha256": "cc76b67dc5fb45d9889ab7053ab0ad06569199fd3cfec28ed16727bf6dcda1e5",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/83ca43882af52848801fd8f158fd594918b63ebbbc3880a11a4dca789beb02a4.gz",
+    "blob_sha256": "1039179c0589668fc8e7d3b5610b7a4ac6ee4be5ad091ae4503039fea7d53219",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/83dd9cf7238846490115ae9d2ea09f27478ef6840817a8cbb610d667d6aa80b3.gz",
+    "blob_sha256": "ef4d62c05f983749c86e4aeb7b88f113a16b1d427bd04217183802b26b84d17e",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/8434638d53a141a70b86fde88af5d7f05d72945e268ae8bf0e7f7c0e287ad372.gz",
+    "blob_sha256": "43ad7700f1f4caf2bc912ad9c725a7d47d8aaf2629f25dc0238329c5bc4f0ceb",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/84580853314d39295dbce2381037e6242a42ffb1d49f1383351100b8cc24440a.gz",
+    "blob_sha256": "0dc15b7161bffec7085f8c13aa89791ac2f93354e8260ec86c8a61fd41e92ff8",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/85406b740a71b73474d380295470386a61da723966b0f945e3ebaa627341d35b.gz",
+    "blob_sha256": "7a8a299df61da9a35978727c60056a80513d4973cbe03c844e6a8681d72b7354",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/85de37000d3abc33a2d4fc30dfd15b0b1efa7a5bb2fa5ba8c601cfb9f41a5ee6.gz",
+    "blob_sha256": "a8bced8eecfc7b52abe58cc8455296315cf7e3d59aec27e21f49f7e62c677609",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/8931a00f0dad8de50e57dc84f676299c44facb1e6125bda0a0ea1909c7f385fd.gz",
+    "blob_sha256": "24d9993a86d262490ccfb0323cd394172805fc5d0d2777e205c670770dfa6dba",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/8934a40c199214b5a00b733d2652ffdcc4cd37abb3510b006be94c2a909710d8.gz",
+    "blob_sha256": "035615fd37e7a58689d16cf66cd6701c525066f26c0d9f9dd3298c352528bf4d",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/8971c02fa22bb318a5ec531314d3bfa6e7ef11bc41b7afa030148d5618bc76e0.gz",
+    "blob_sha256": "e7ac523e8f2e5486761642e93203aa27b0defc1dd20c91527adc2f16d9ca2e1e",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/8a8aae53a0b952525fb785b1434c94e1b1fd850c535092455ff5e6fc716f60d6.gz",
+    "blob_sha256": "fd4f9f5224e53847fc148bfd83b79018e36956e99baf8af6c0d2569b4955bde4",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/8a9b1b0eb82e0baa37659abdef7020ab3ba4d2726f093f4f8c420b5ff6e41dfe.gz",
+    "blob_sha256": "fa000afdfa9f463b7d8f9190248844b77e3ebe6d3aa5eb51ffa922ee3fb16358",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/8b2be518b4d2983d499abbcbdb312e9733535925c2bb727b51923e0322363b6f.gz",
+    "blob_sha256": "a91e89303f16debc0a32bbe4d3301d6b4eb0e8d22e138beb6c45a1210fd2cde1",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/8b6bbc190123a8542f374b54774547b219093c9f76abe570088104b3744715b4.gz",
+    "blob_sha256": "28ef27563b63df389a688f3b1c3861257f0fdcc087a0bc0745db3f0988bc0130",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/8c29e843aefab92eb860a3a04395f69db6ca4b2ead6489572574900b4f60681f.gz",
+    "blob_sha256": "17bbd23b005e45922913cd92103e671a6d5986fbe3eb7df8d21bc01017b6bb08",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/8ce1376528b17767051a1b5a5abe63a9afcba66eeeec0c80086336fc5159c75a.gz",
+    "blob_sha256": "038c49234edefa78b71e79f74ac4536d24ac250fa11f26363408ef683970d141",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/8d3a581647740fad49bf95a343b0ad40062296cb2493a1df4f34777115f4b0e5.gz",
+    "blob_sha256": "5769d5acf6910d4c37471103c4988bf77c48af4a819187c4d4e2624d02432983",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/8d7c0ec092b6fe992c651d4dd03f0a9652e4950eccbc03cc23ce4a39dda06079.gz",
+    "blob_sha256": "0360eae6e3cd7eff12fb45b96ce99c58c4ba241c461cf66d75e8dd85f1fa5f8f",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/8ddace4e5926f7658788174f4cd1df49acf7809c631ce67fca033523e20cbc70.gz",
+    "blob_sha256": "f0d90851566ea738e296f68766d3da2bde071898c0d1eda16b157f522ea4c4e1",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/8e0655c7336099c53b827285e574ae9cfa60a1deda31b7bbf3bfcbe99e43a2cd.gz",
+    "blob_sha256": "c506b3db8ae1147dba8b453904d09d9355d407dde83a3a2823a1f949abde269d",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/8ed7e7b1d1d8ed00ff6fc73f05134f8fb4151c474acc535038e9394d69e13f23.gz",
+    "blob_sha256": "4f607af3fb7dba07a150d307fd2b79836c4b17499103beda12ff4347d5efb3e8",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/9107cf15cc15dd148ff67e5a7a05b2a4fe29bd927ba300695e7b917cf326dfed.gz",
+    "blob_sha256": "8f5d2ac4bac0b18205987b8d376189f81237d6b9d2c4fe28a2312339e26f3da7",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/9172d3a2cf12330603118099183adfbda257e46c1b8be85f7e890ecf9028605a.gz",
+    "blob_sha256": "240e2d31180382719d03b26880d0f5fc6f0a831726b219431c6577ee50491a11",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/91b844841f244e32991f1fd0295d1eba47ca8eef0098bf5a81093e81a931f180.gz",
+    "blob_sha256": "df0eb38cf1292ebc9a0b12b77ed3a79bf6c6a2593210eeaabca9a79e1bf529a6",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/9406b79ac25b1447a8fdf56aca4f0b4490d4e2c1db2c1b876515873b5191dff3.gz",
+    "blob_sha256": "5a875331d7e15944e307285faae4a6e77a847b5a4d2c09c1c84a28d616e802a4",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/94b0b1d3042654c34ba9a142fb57f31e1d8174fbfe6ad80ea637759b2ef11f4c.gz",
+    "blob_sha256": "a55ecc4da40f4fd5ec79e54b87d9e8c732adeaf7546c866d3cdc3bf8c0156ba6",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/95b900bb9e72b66ffd775f4f67f7ffc64d5f86404cbfa222afe1c19c19a3ed4b.gz",
+    "blob_sha256": "8d2377b6eb769c809cd47e2d436eaf335c9f67d8fc25bac68c8a7f5983bfd75d",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/960908c9c3aeca2c06b1fda8de969e51215a524fbbe932f0224de094f2fff0ea.gz",
+    "blob_sha256": "698464f19c9faa50d190fb5d203f9a80bd5b59ee89b780fc971c68e6be3c9b4a",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/965683f50dfa8743a2992462024456da221aceff72bd8b3c5965d6c22e721367.gz",
+    "blob_sha256": "72dc9aba04bd39bb75b6083a8bc2f93732b3c99f7760c7c14270e034c7a4370b",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/96bca1b0a8ccf40ac45de7ea2300b43bfe83cd3b1c0b06b8e2b49b78b0e91f96.gz",
+    "blob_sha256": "5c898866f0dd8f1ba7836eab287fa835ea3007d25d27c2999ca797fca4096c33",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/9754f16629f22acbd5b00b4ab843ee8917941c2b59365eba9e5ad8c58c64af41.gz",
+    "blob_sha256": "b204995e996524a668675b39b647706337ce1ae6a01469d4e100b16787ebe80b",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/976f8ea373f267a50746f215b56d8b214140ea1d09a5e439fc992a13d133c298.gz",
+    "blob_sha256": "3154b80d44fd44fc554586066e6ed18a1c6bfe4925ca4f56a85747436bcf6211",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/97b6d573c09b23a02146fc5a3892f6883a2aa77a5b911373ac96213495316b8b.gz",
+    "blob_sha256": "26dfcad25375f0e59423fc04dd3ff80118833818956816687db222b5c0758538",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/97c711c8ef6831f3aa18e13ef8a40a66d86ad0da213fe6bfacb633e9206657c7.gz",
+    "blob_sha256": "40ca2599a26cb79346c125b45e9036fe2c6d67affe9fcc338e40ff2c3031ef44",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/986b849145cee5fc2f5d0e22109dbfa2d168020f8159adca25b91dd7b7f68b39.gz",
+    "blob_sha256": "aa55bc04cba137fd360660b3e98507ed9521c6bf75c7ff5bb30e3b5faeb69c4b",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/98c6286f2bb27ecd125dd48ba6aad2465ae64d884257939d6a2e8a80abef9da8.gz",
+    "blob_sha256": "1aa412178e8b59c21513ad63761ea2fff81c3d41ae9867080cc9ea4307909073",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/98df0fda7a979ef927e4550c5e44c210699ba5c97176a3b816960bca50987d13.gz",
+    "blob_sha256": "03f384ebffcd4396bb5f46db6b5c6014ae6d8bfb99f36fed6cff6aecc6b9a194",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/9ad4804d51eeb44a5f20f79cca288732a4cafbf798b2d4ad30b69d105e821fbd.gz",
+    "blob_sha256": "cf4529e2333af875ef2e6320d36d7ad9debc4cacb72c715e8cdba1615bb6b289",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/9cf3b14b42073d341d1ba35b7663db224b3815fd2f890d930cbc8455cea0f535.gz",
+    "blob_sha256": "f5b8f8106b9809c512255b4dad869261fdebac14e0ee7440d1c81912aec583b6",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/9e81a64fe3721e94472e5c6acc92ed13e90dbf682fee53b98984c93e59faf7ef.gz",
+    "blob_sha256": "35b6889135c4eef4acf3e510fb42fcaf5b13c0f0a70d94471734065c4d61f671",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/a09a458ac052744b6f82803bec167a1e0b5cb2c337c7805d4150d2c9122255f4.gz",
+    "blob_sha256": "bb291180e88963da2b73b8b9b69b5d63af5c600d4c4afb8c00f6ace9a5511ae7",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/a19c06948142d011d2dca0665189f2d0f0fde9e4742a25c9d3fbb34f92f24abd.gz",
+    "blob_sha256": "3e555b5a9419cde1a29005371ee6ba54d4731a850a41be43e6d41836878dd809",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/a20f11088369279d4529b8c9ff168e28ba349e7376a50e7e26dea4fd17b85498.gz",
+    "blob_sha256": "6e247cc5cc52cb9944404736a9d12d6c0df0f31e0a47bf195fabef9272d470cd",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/a28633bf0180f1d87c49649f350abee53a6253d4e6f62ba21d40eddd08d0d1f7.gz",
+    "blob_sha256": "d63daae719b7544284e0ebe13e94ade4f12830b134c8cc4f644eb5a2a02c81dd",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/a2c0d1850bccb82cfa555f84e4fd0517c1647c6d9c97cb7881b6283c9f38672c.gz",
+    "blob_sha256": "611f675302a5a5551aaca18502afec32432087f47dc78a6056b2683f1b1fc742",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/a3586a3153245118407a23cc1ba1be7a29c8cd43346ce3352110f8c320336037.gz",
+    "blob_sha256": "84c04e4b06919116ac1839d9d9ccfb8133e15e07decd72f9add6f3f296ed8c27",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/a36f8b9aa59dfa4af78f30eb01be014864f9515466f5019a2d0d64fc2fa559af.gz",
+    "blob_sha256": "f0e7d244e88783aacba6a6d27784b1b12729fd8f3af9de2a1b0c21c7c10b116e",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/a4332388d6f2b445071cca3327abc4ec168e14cce88e94d8072e909db05a5c6a.gz",
+    "blob_sha256": "7ae76e33cfb1d45dc0c9e02d71952fc570f61b014373222f5e533e463f9e4fd6",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/a513da1041fe72ed6cc200df4c9aad7812ce1cfe4358605bf7258e1229f07097.gz",
+    "blob_sha256": "b63ac1f3726b322286a312355a23b22e8184a87415a576b012f74d7509071d83",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/a58d5dc9a7d615b183bac1354a59e19ea9e8ee25d94e21e168c69c999618c66d.gz",
+    "blob_sha256": "06476ce0ed715da9f20b2854eb87840cc69c74c7936a8da9557eeebc804cbb7d",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/a5ad06203b0e8c89e51e1ea375924ff418ea2ea160501b33295ca4ee1f179a2d.gz",
+    "blob_sha256": "346720896bf59e9cee8a8fc9aa6c8745beb6b28b66c1bb55bec21e2198b89d80",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/a60160dd5d31bce46c7c62af66774f77d8a8945fecc72414e973387bba4994d1.gz",
+    "blob_sha256": "c572ee114450902df845c576f1acff8b8e04c7d3a5b8a33f7faf44ca3cf01327",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/a602134ad88f730281ecab5c704c7638f2be9443b35bd2188e3ef4d736d9ff32.gz",
+    "blob_sha256": "4800fcd39ae5ba3147174c2a34e08eaa459bd6ad225ee3ce3cd42c46900c8023",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/a795a16237a0f73e2631bbe0209bbe7d411a2291ed7d2af4baefbfe2561df86e.gz",
+    "blob_sha256": "aa683296a52c22e1da19e85363f6d18df616744f913037a9aad80d159b48270f",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/a83b1a03ba133308cb24de6538c7245704ea920217dea2a666a0bbeb18637a33.gz",
+    "blob_sha256": "b329bef2d831b62e3b48cf16829b1d53f8fe0d42026281201f910fed2f50672d",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/a8d2d81b20dfa179805c1a5847bcfc22c8985ffcc26e8fed48a5e25be5d36d9c.gz",
+    "blob_sha256": "7ee65fef967f9390ce926f448ab3a0e195a7fab676387b4e16691047fab0c955",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/a993dc104503f0ae123c2b396daba811816d8b5a53330057046c742c794e23a7.gz",
+    "blob_sha256": "74074e8ddded721131ddc508f5bb739e940ba8651dc6e80e2bd5e746b76e5e78",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/aa90f1358cfeaf2675af276cd0ebea321d4de383244e97209d0a4a9708feb19e.gz",
+    "blob_sha256": "94e0c07b441689c2a3e4bcdbeeafe94a254854bfd18a95be6e84189cdb8b2e77",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/ab65ef8b012fc9c190ccf1244457e7dc2b0cf46e819b645d5818e0c3ee1ec8b8.gz",
+    "blob_sha256": "a92edf21a2690fa5eb2a7632b5e919113422951d3acc9eb8eed6aa41a4b49a5f",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/ac4f9b2839a53112b76a5e35b306e88ad4bf5de3d9e3181e47d4cf9f59d54a79.gz",
+    "blob_sha256": "43b90dd65cb498f339247fbbf7e4c353e2adabf4ca818c7b6325111e7f429acb",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/ad1e2e68259cc126b417afce7cab99a53b3a9ec8f8f93920d2bfde7c53b79869.gz",
+    "blob_sha256": "6db0fb017f944a05356cd11e3f15de1bdc1ea15c7f12253c651ac2ed30b53272",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/ad6d5881a20083b2643cb2382e7434faa4bc5f002fcfae1ae5352c933d7df0be.gz",
+    "blob_sha256": "c36dec3d05d02ca99b70f0357b270a1fb954b34bb6e5672761f2517488d32593",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/ad74ef152aae57329ad78040935bff4922f5090bef14b9c3088c4c46de5d1542.gz",
+    "blob_sha256": "0d60e1130aa84bd271dc68f268cf02223b2aa9e1415472a100335b3495ff8201",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/adb3b670cdfee6236d3cd997e2e4938c9f7c5a48b0427fe88b9aa75a9b378c97.gz",
+    "blob_sha256": "92eeccc3c5497be20a6ac5a5430637cb47ea5e7dc12f870bcadadaa7d7ee819f",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/aeef2b587086e689efd6851bd867dcdc79a3aec3bdc67f753a2d7a765e752fc4.gz",
+    "blob_sha256": "45125b1cd1c6aaec772cf5c5a68cffaaed2f52694a8e3434e573bae62c771b60",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/af0352be7a58d0ef9ac9e257f3f2f759ad728d41ecdacaefb82c88b1841c0936.gz",
+    "blob_sha256": "04c9c9adcd2bac93fbc07dd47db8ba54b74f1556c1e9e437c3f22319d3d26cda",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/b058b7a4013f1acdeee250f8886fc4d2b5f924b4aac32b31994545fb210f43bd.gz",
+    "blob_sha256": "ff6977028fd501a60455fe4d99687a0a9c31a01b6a74ec544443cde5b50c9bd6",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/b081362efc6a93f513f54620380823783c100f56c64525a79d8b29b57b90654c.gz",
+    "blob_sha256": "1e8c93ac7c1120317a3350f8f052b87a193ad965fc0530f536432a8e3a743dd6",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/b0d84fbcb82611b8af5965f8e70214f2836dd4337569fc0371326f6010804498.gz",
+    "blob_sha256": "6e726a3f069ab4c3e59062557770cc0279d0cd17ae066f7db97a0a102caf808c",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/b1179cc1ba45564829b84a81a5308e93f08873f080d23862bf4f0f02b8705f1b.gz",
+    "blob_sha256": "83ecb485f31c82149e4c0d7f39d52e5679048982c307716d310c656544a1b1f9",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/b12105b9bfc23ae5df4aaf3059ec2f3d9b84dcd6698d829e0110dc452f31eb1c.gz",
+    "blob_sha256": "e813040d17d726d8bc398d7107e246929bd4b1a3895e744d6a5f335d448ce337",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/b2869baee7d51a46c07e711ab5d796f50c7605e61941d73e9a90e2009de7be00.gz",
+    "blob_sha256": "52f9c86ee457704f0b995770f14933712cc713429bc2443e379c548c93533f6b",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/b38ace1522e164a57b247b0bbf6a3247c8e0173a1f109574189084529af4f944.gz",
+    "blob_sha256": "907934ea3baa5abd43c02ff3d846c770454f497f1b5a705f88244f4d789524ef",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/b4b84b87751c219526be4db96a8f91f4abe3a7b89a47b5dd0138e509a0251ad8.gz",
+    "blob_sha256": "9a2a6a9daece8fa25012b10bc699cc48e9494bb4a5c4f0e4ff15d995f8a3f09a",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/b572dff028625382f6bb67e9c1d49e2df9cb644f3e9c26c645556c522445491e.gz",
+    "blob_sha256": "85be8f2057d58e38e4c2b77285ff5e5b9d9ea5aae123118a3abe7f755e0fb240",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/b61e11d4dc31cb95094de37e5120e1b635c05c9c6877d9b6fd3dc6c95ad2d692.gz",
+    "blob_sha256": "3dd69f03fd341c77ba786552b5e1b9fe758c73feeb5fe826fe8062160c9c1a1a",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/b6ea5e10299614c04896bff8284c5cdbb33d481a9547ab4927e0ffc87c5f2957.gz",
+    "blob_sha256": "652652f71ff9692beaf3f37112a3082a80215d18fdf00d9ba64d7eb646d418f1",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/b7e8522d7a981ce175bc95dd5964ccf1e4fa1a17a130ade35fc5949e911e91f3.gz",
+    "blob_sha256": "174d300ca426ff09c52b3376b28303260e3ab44328de1f57691b15142b3310d7",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/b863a552fc4b52dfbda110ba2744569e9fbbb1aae9988ee0eccaf0eaf814e75a.gz",
+    "blob_sha256": "4f9586f89fea9399c65283268964b6807b4650462a9a9a2a038469680199b7ef",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/b8a0bc844c26aa00f42040ecb0d21f617b78c7cc2a466adecc37d332437ffc20.gz",
+    "blob_sha256": "37148b55cc5888734014853effbba23d79e13aa263174abfa733db5fb7b1cb3f",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/b8f7b650e0cbd22ffce72f0ad4d52d39898b94dfce14d28e0e6e07511305afc7.gz",
+    "blob_sha256": "b5de106183c2aa0f608575365c13e9c7eaa49974e11db25a645cfa0cb4aea190",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/ba0e2ee9027515e140cc2628a860759fc89f611a7a89107b2984227a161f45bf.gz",
+    "blob_sha256": "958a617bb2349d13b251e28d78ab4e8e29775573e28ca46e0482f1a5657cd4db",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/ba1c9edcc1c06da02424db8ca82704ad749c8e7642d4bc1becade569560e8d32.gz",
+    "blob_sha256": "0d87090378f006f9171f8d81177f4e9b8af415a6f00e0c5604c157c68ddf2fbc",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/bae11c0fbd8d8a556903e4bb4bcd6026c65c8f82b42ca92b38bf1b877cec0bc7.gz",
+    "blob_sha256": "62e7bebab43a8ed34d4df41d483b9c659b8224b5c68a1ff9d84e08c67ea03116",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/bc65d476f619388b4e0441b5269c0423b9220a25d01d6385f3d734e44782484c.gz",
+    "blob_sha256": "407b969db868afcfbb929c52b006c295f2101bbec3f305673ec6491b2a7f7b6f",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/be378b7dc8979a7e23b74044e2351ebd034822e82bf7066915abbac8e0f99e07.gz",
+    "blob_sha256": "878bdc97521b4fc1e5d9868ea265021f6c812e32ad346e6c982ad72ad515919c",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/be822b7153bf1e4b7d58fa4fd28974a654e3514fb0c225a67f181045407e7689.gz",
+    "blob_sha256": "70d758c303453c438c3354cf8cf9706f453825c8701c675533f955c83ba79a34",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/bf98d9e5a81a280142cc5ef1f18d975e9c9400ef1bcd91789d83c8e406a5e2a5.gz",
+    "blob_sha256": "e7f2f41ba3ebb5313f260c2a6161d03a02f24aaf6afae129dbea82e8a1adccdf",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/c24a233f8728382ccf653f1ce99223e7aefa7b8f952690330248136d48b8850d.gz",
+    "blob_sha256": "fde7f28c8fffc643654485ac76e9f6eeca9a351e7128fe0f070209fb85b87cd1",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/c2ff0334a9138159c5624fb965e410196e9aec3c99da7eef8c33f635e1904c29.gz",
+    "blob_sha256": "13986324ae6d717a5346da862ecfd7a8a907eb3cd7ada456bd77aa27a6d5482b",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/c59aa455ddc839a33633127be33cc2e1032412c11cbba6ecf272069b0e4eeeac.gz",
+    "blob_sha256": "f5cdef70ca8ba2dcfe6b9cbfc311164ada6362d79bf15c89fd7dc4bde9654a3c",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/c59aa63b690844a67e5b43127cc5a3e6339a87109d9ec2d70b54a27cf4df4113.gz",
+    "blob_sha256": "180cdd43e3f8caa7fc7b882365510522408a32b4656d3d0f85f0da26b6cb2055",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/c8949b825d4b0ac074609b6ef4120c4c0c6b8abba1de5acba7c105e4cb7e22b6.gz",
+    "blob_sha256": "ae89ee43f151d76abaf1a1b7b5fb628ea9925e1b1723c4fda5862404cd998113",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/cbc85fc9f1a2bc2b95441f39d64889417760a1edd5ebe560d515ad629b16798f.gz",
+    "blob_sha256": "b46108e169a23e0308c1c50d1f8720627f4719b5935e7ec7e3fa34ad660e181e",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/cdf89a2b9e89b505efb5e7e0bd6e84688f50b590e8fb9c875b1444c6d9b191a1.gz",
+    "blob_sha256": "3310b780ef6c71ec083d744e3981c6633f3560eefa4c5611f841eaace99147e9",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/cfe579a2eb2737cf4bcb458a3993a3805002287a906dd56d65c624f4223de922.gz",
+    "blob_sha256": "e602543a84b82f7ad73ae7c79ca7992ea91b92fb4ef8e751bf4638815596218b",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/d2020fed72259120a28e2c2b794a4d5716ed443c524562fa3670689c93de3f84.gz",
+    "blob_sha256": "43ba9afc599c9fd23aef30852ac547171b129bc5f1aa82de3bf518fab6607fce",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/d221ca4afb8058a908a55d17a9fee62007932c2acf80a101626c0eebbf6b4c90.gz",
+    "blob_sha256": "1e120ff964387bf7b2c5609d3f9031fdd16ef8a667caa1ef3db825edfa2c1b5c",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/d3ea5881eded19a3a6f74d4d2ef08e94b9cca9b239b7366c6d929320099b141c.gz",
+    "blob_sha256": "a325cfea3f3326269a25f25680b8cb7d756b8203b3e6a650c5c8981ec8321a7a",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/d52b6e4a1ed260f4ed85f91289d8c66d44cb56e7c598a9147a34de96956020d5.gz",
+    "blob_sha256": "8f57cc2de48b510c54b35c21fb875441747bb323c681338a6246912fc9a9c01f",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/d589bb467cede00ca924a345d7e466b8c4016c2b1c8b4a023eae90ef92856aa2.gz",
+    "blob_sha256": "501404a0f481d883544bfaad4b24998b0b76e994bcb69bc3bfee196db6c97569",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/d6523fac0c31f23f18d195bb549e172c7b6fdd97ea9a4bd26bf06ba498a9663f.gz",
+    "blob_sha256": "719f0b6238edfb9740548c7f55f06541c234d301767097542de1d7aab3bab079",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/d66cd1d4643f764335d008746ce7de96f4b2e4449b6047b0e34bcdf54cbd6fae.gz",
+    "blob_sha256": "234d7b51f6f1871ab3c54bb755529421eec849aaf8f2a3fb828d73e86481d25e",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/d709540a9c195b60354a9004ecee005d88e299eed58a53acfc45731cbfd7cde0.gz",
+    "blob_sha256": "4785aa97042704bdfcd1ce3e2a5b36aca28b1ae698176682a72eee8e62f5ea15",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/d70bf5bfe3136c223ec16ee728060b590b6ee097e4f3aa87facaba5dfc706308.gz",
+    "blob_sha256": "f604231bb6bee87c6d14ef533984fb5eddbec03e0c9f3cc7ced61ae859d3b997",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/d92e52267243c2cdef29dde3268c35e185550be4d5a37bfdee4378ef9d4fcd87.gz",
+    "blob_sha256": "61aa30a7d7fc80e3ea3113f09439545cf4cd08274fb22d91e2c08be85574274f",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/d97bba18ae57c0ddbe40bc8f851e82d3a0a0f0d784d31ccbce0d2c748ad97765.gz",
+    "blob_sha256": "2d93b5d9ecee0e6cc37a23badd4a289b6fd9d129a1616348a1995926a62598c5",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/d994c6141a2bd9d35bb673d2c12c32d2f596b1ba78a9acd62e23e0e991f8d482.gz",
+    "blob_sha256": "5e005d8afbf166b5ae609b346ef0325201e4a27c4d0291aced2e2017803d025e",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/da80764a4546f78f908a5e0416d1e8617044fe5e82f1dd9443565249bba9febb.gz",
+    "blob_sha256": "ce399acdf5e8e779be91b11a09f67a1ebdf2ba5e9ee7e7e91b2447d85ee6ab86",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/daa7d9726cbbd44ea1359690349e953c85f1f846f4b01c60ea12904e39be9f13.gz",
+    "blob_sha256": "13898d51b1f324ac1c1e7438e17737b22b206fbc3309da20a8d6916b3fff0b5c",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/db980b7f30f9638f7455510487c668676c48a39ab39afd01df0f4f22cc95f9a3.gz",
+    "blob_sha256": "2da674d97beb312b7f1bf46cb158dad687a82ebe0f7e66a76986bf30ca7ff215",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/dbc4b1515e5f34975cd39b19c76ad8adc5a1dafe4a5f9c7b728959ccdc17874e.gz",
+    "blob_sha256": "392f259568ab6294ffbcdf57de301fb3ebd2b0357aa2e2afba9a65a50a2f9ad9",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/dca65e577d3fee07bd5ffe40080224851fd5bc2a7b63e41bb8667b9039e73b56.gz",
+    "blob_sha256": "a8046c98c7e806e04cd2ee6c4efe5b46a69d2801d3932ecf1a8a97de0f8164ad",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/ddf0c1657726879849faf017e309011b29a751b9a8f239c043532e22d70b34b1.gz",
+    "blob_sha256": "049cd189d5360f647637a4cf6f1e86a0fe6f9fce989fadd7f489651c689b4b12",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/de40b413ebf23ae3a7d1bfda8047f8b9727d448fc89b3a39227bdd76811db1f7.gz",
+    "blob_sha256": "6fcdd2a50070ebdee0b695dbf8f303adf45cc89feab2f27e98d00894ce6bfd60",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/df77132c9a85e7c4359a5b2adcfd4f02a24c53dd910aa698ce01d20c13d15439.gz",
+    "blob_sha256": "b4d1cf40e87e5123819dd1e1cf8766fbe439249dd9468db91e3e069a6be5ddae",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/dfd36af3b22ccfcb27ba0735e36f1813b05a2bbe37dbab3a14be96d81b8cacfd.gz",
+    "blob_sha256": "0d8f742809a5f20e340bd42dac0431fd99185775182a5e2fdf9b4d7c13e99225",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/dffc2d55845f418c6c6f689ae72460dca92322668e231dc5a66cf584fd82322b.gz",
+    "blob_sha256": "a79c8c94f2680e08d3342d85cae04e53b3f240d6d9d2b20e1c619ed3ff112d58",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/e00165bed25a30bf90c60fc7f121bbdcedfbd2b512e0d1b181a5b9e33362c151.gz",
+    "blob_sha256": "6dd0963918bad2a3b1cf1c45c70b1452f8785aa15ea1283b3337cc1bf4520518",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/e1091742bb9807858aadf5f260442ad0b0f077c2cb4b58e2cd838a76d85c1f9d.gz",
+    "blob_sha256": "5ee0f37ae232b3974809546611816522a98b8a1e83e8876ad73a37e47bc1f386",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/e1fc3a9578e19559283f91bc12b5ab70a492e62dd84b7bd7f7547268e399b53b.gz",
+    "blob_sha256": "9243071a30ff299d64d6a822acc8ffbc2d33de5fa452dc320335388f7bccb40f",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/e255c1a370f6e87a4cfed519f96698403402ae1f75445fc968c8c50b56ee8a43.gz",
+    "blob_sha256": "b7b863d40524b8096d17eeaec9204ca08d8a4fd598319b5294552c487e5f3615",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/e2c85beb64726f03c7397c151898669e0c3f903c16ee18ad70f0048c7a6c2c5d.gz",
+    "blob_sha256": "43e581daafa8c805989294e24b6a8e64fc9a781a84fad8f4073fef385aa2660d",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/e3ad8c1ccb9ba335ad22672ae350a7eb356575a8ba5398ee99729ffc7685cbf6.gz",
+    "blob_sha256": "d2329d71b25264e06f7b0342a3002dfaa79c319583b99768a5796e8c83a35bbb",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/e4305ac9d8632c3dc027010fcc15fa081f31fdadabc6df8fb21c5f52d688863d.gz",
+    "blob_sha256": "93d565daa16759c7db492eb98d7767655b93b0235354d403a5b841d9e899839f",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/e4444ff9a4151506f000ba883f2e930392286c6037660f55d063aa1bf30a7648.gz",
+    "blob_sha256": "2d26f40c52e60240bef1c4ca730e724ca96e285a34deca6400205aad0b9276ed",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/e4643b0c8629c0fa020a8b4058664f876e9a8095aebd7a0300a87b9d495d773f.gz",
+    "blob_sha256": "77b2190e71599ad2c03a9d27accd2e7b7ee5e10539665ac14b64678bc9e11121",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/e58785baab792082c7240dc45b2e3c33a8ae0706b27a0088bffaae9d3a7e7541.gz",
+    "blob_sha256": "fd0e502ddabbf122dab800fb4d1b6ad824702fd43d1445d5359ca9c523837696",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/e788f693f7c510286deb7ec268452a41bc7d8953c81d2a4ea9b47b638e412275.gz",
+    "blob_sha256": "e009e4f9e25a293a4e10cad882b50fb8cbe7c7ae1eb2a47ba67f95b9f8a09626",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/e820d65403fb06f9480e6fe8e3972b89e6e5f4d2c9d5209d50be81e645a4e55c.gz",
+    "blob_sha256": "39c9bd7c48d4afe816b4b45b7d3ae0f006d04506aea98e582d1e32cf20fe7539",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/e84b7dcd2bea509cc43d57e89d25bf55924d883d23394d04b300c774bad8a238.gz",
+    "blob_sha256": "01735ef8c815449819cb5fd9a42bd47c41d74ed97d13ca1c45c8b203e2e315be",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/e8856e3145fda5ae98183c52736a013474855fec4b4fa663048c9cc0c8b79343.gz",
+    "blob_sha256": "9b22a2bac6465664fac014a6fe1ad7ed06e46657290a65fe94ee93dca1d68450",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/eaa7044740c334732cf8f76abfff9e238cb8eecdafb62fc675bfbfbb38b8c5a1.gz",
+    "blob_sha256": "f7856d649f15eba5ddfddc5d484cbc0c087c60b0d53781b06f49c7cb085f4659",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/eb4be7317097f95c45babda05ba787587edcad4a4d14fccb05a5edb8aafdabb7.gz",
+    "blob_sha256": "19c9ba5e3edf109aeeb7f3270415ad58ebc778a08b891d01b615386cffbb4a40",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/eb738e4680fdd675762723a3996a8115cc217bc1bee129ef2fdc8245b2e6f4b3.gz",
+    "blob_sha256": "22fee660cc45c67556b7b4dfb56deb3f6ab82ebd827e6eaa12b42b4c11b7fe4c",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/eba61c10f4e6e247828a5af2d3c596ca5fcf5f8efe8657ab2ea9e35500b9ee51.gz",
+    "blob_sha256": "39e8db220a39a77f15d80164e3e0c6ad8ffd385b5e475256d3d29ccd69c054ad",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/ebf2d4ff70d1a2b800ee57cf86f0c0e0879c154a61570f7f2de76a4ba151759c.gz",
+    "blob_sha256": "cd61ef0298d70afcf48801126f6ec6e8085d78fee4843e73f554b91ae5ac8db8",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/ec35a8e1b932f9bf9fa72714fd555275eded94d38dd868ff4f004ecd08d5b571.gz",
+    "blob_sha256": "83e5a283334197971537f4c708f7c133b668e33561d2bc4d3e2404024f9d1108",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/ec8da7d3c4adc047bdbc0264849f36d74826f8faf422e14cb879c6395b5a9345.gz",
+    "blob_sha256": "e3bce80077b75ea43d3ac88688c96a73bb9f8e1cc78d612ce670fccb55566f02",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/ee1c40911b2d953e4f894ae7b0f96b02fa71676b773359edb03a711268498ead.gz",
+    "blob_sha256": "ade32a723e9cd5a5a37a69bfaebd14aa3d0b261f255270fe081b1329bbb42d41",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/eee5ac558327b3995b7cb6c34d715621394206127883152ad6a912feaa0fa51b.gz",
+    "blob_sha256": "79e198f5de0b84fcacd88ca244d7429c061ebf7bec964c407591e7b226f498b7",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/ef8b01b0c4c7bdea8eba42e26365bf5e3de20d71584930d6e35220a19f2fe51d.gz",
+    "blob_sha256": "6c3791c11af622bd606898f521e70744ba6833de6e315bdfe5810955dcb69abf",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/f0e90c5f168f48a72756da02f9ee57941539ea945a7f992b3f42dd3aaf36bcd9.gz",
+    "blob_sha256": "bd24706c9e4012bd21586976cab53a26ab9f69d1433615403a122082b96576cd",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/f1486cc7c88198440c604252f32c55a62dd7baa95fe11e346275d9d0e3828df6.gz",
+    "blob_sha256": "8c66fb9001fc01115a60633b40dbe592dd2dbba80a628b1739575ff69cd922b3",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/f1f5cf88ffe0da2cb2b0ae4fb348e3a3b676e3a93e915bce292bf87c5297bcab.gz",
+    "blob_sha256": "8627b196642f48323b178dd0b4c2e7fbd80abe15b2ddfcb68c9418ae3e83108e",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/f2eacd726b3c06274f0a5d9c16484881b2bf88fb96940dee54005a91b0dc486b.gz",
+    "blob_sha256": "e3edf2148a4ff147ca667fe8c18ab1b6fb28f485c57d599fec54bf3dab0c8450",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/f37241abb4463349e7ccf3270d88b842dbfe6a56f4e3a0c9ad917bf74b6e4e50.gz",
+    "blob_sha256": "82f60f5efb77bfa321f79ee1b968c2e276d2423fa890e074da37227580dfec74",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/f38e895077fc33933dcf74fd9324c93a59266636e8eb5e2f9af491172af2cc0a.gz",
+    "blob_sha256": "b5ce9dac9e3524f65038bdeb07b43e372f9a2dee690cb376ee16f4090f24d55b",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/f3e17ca78539ad95d5730bca22b9e6b434c6a2077fd2d7a7e879585b144040b6.gz",
+    "blob_sha256": "98a936828cf3f05e40759e0273061b807b68d33fe17ccd25184ec175174b5bc6",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/f4e56f2883006f804e72ddba311f35980039662034f1f1fb042972cf6c47ed9a.gz",
+    "blob_sha256": "f20db2128fd178c515a681bf147b8003646c077caa1e7b22fada106503535db6",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/f58bb23b37f06c4be34f3b443e712b23925725097fd533b75ccdac4ce9f997b6.gz",
+    "blob_sha256": "68de2d4327709908f041d9ed37aaf7f3075ab2514c5274ba39cb18e41467e969",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/f6143de6b62d1fb8f891f37cca180139506d77b4b4459994f769a6de7b06b0d9.gz",
+    "blob_sha256": "05b8f6173dfd7657499d011ac105adaf8725bc8fedb00bdf943f083f19618a68",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/f721ff14f715d108984c515822d8d85a00c47e13a2b20fc61dbcde58ef0245ec.gz",
+    "blob_sha256": "af3736cdb9c523630c8b33f99d6a7f0f544dd910ffd3e3fcd1c3d78901a7a85a",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/f82e69879f16ebcaf926e881315466ef7a0ecab5c32c54b73fd53dd4edfa7cf0.gz",
+    "blob_sha256": "5965f1db8b5a1a13f12ed27285f85658297f9e0b65c894f2b83c55ced1df73be",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/f908c9ec704666469d24d87309ef08cced7f60094ffbe242618682dbc0a13727.gz",
+    "blob_sha256": "78635b9a22d09cad861215d43fb52bd4c44b803b88de66837b7f79ed31977208",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/f9d97908354edebfc6795317448612a471c67d212513e3bb5276e1c3bce06f70.gz",
+    "blob_sha256": "bd6ec9fe0801c9be7b8d1ca64f0c76c1a6a171796f45f739d5a85955f4246011",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/fb40d79ec01043b753f0a3468b35ffb4d9ef1bfa90f71d43a7404adcf4b62c14.gz",
+    "blob_sha256": "4bcebb4a828fb75990db15b2983891aa69a98015d2a4802623c5acdec52d49ee",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/fc2df21682f9260729c5ff8a26268d46aa387ae9d9be6099880ece9cd1e39847.gz",
+    "blob_sha256": "71033ded7922416d70b7b2cb1d3ae1567704ba1b719dd74c251c5d8f1d3b91aa",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/fd92cab2f627ccb5565c4a302e744c1fb35eaa7bddeaa059f27848b3a9b6fdfd.gz",
+    "blob_sha256": "df148a5626f1e39da8f2da820b6c134b5ba9d23282a01fd4c912f510f8ac5493",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/full-sdk-2026-10-12.bundle/objects/fdd0c1e8d3db9d178890b829f70828c9067609cfecb51d1e6bc81ee04ec25b98.gz",
+    "blob_sha256": "4473f1cc7f145828c792eca748a2f5547d48209818bf027d301350da11effe2d",
+    "reason": "Content-addressed original SDK evidence, indexed by its decompressed SHA-256 in the bundle manifest."
+  },
+  {
+    "path": "docs/integrations/evidence/lean-physics-2026-10-28/False.lean.stdout.txt",
+    "blob_sha256": "5978d5c5f8375dee2a812b1bc13cd011c060ddf2432beb1a50519380ef0b7680",
+    "reason": "Archived hosted-runner receipt preserves the original CI output and its provenance."
+  },
+  {
+    "path": "docs/integrations/evidence/lean-physics-2026-10-28/Unfinished.lean.stdout.txt",
+    "blob_sha256": "7350f114675ae094897b1bc8353f79daab11f5c0765de2aa30063e757b9d8b40",
+    "reason": "Archived hosted-runner receipt preserves the original CI output and its provenance."
+  },
+  {
+    "path": "docs/integrations/evidence/lean-physics-2026-10-28/result.json",
+    "blob_sha256": "cfe415f0f526fcd8c9c871e034086040bc31fccf72c639de08d75c8ef84f6eae",
+    "reason": "Archived hosted-runner receipt preserves the original CI output and its provenance."
+  },
+  {
+    "path": "docs/integrations/evidence/pasqal-2026-10-12.tar.gz",
+    "blob_sha256": "b2d92dda54e7f29205980128a79620da65faacbb0a7600182def5806475580eb",
+    "reason": "Frozen Pasqal archive whose compressed SHA-256 is recorded in the companion report."
+  },
+  {
+    "path": "docs/integrations/evidence/pasqal-review-2026-10-13.tar.gz",
+    "blob_sha256": "fc6600aa8f5658a3e700b1d6870f8ee1f2bbdff61343995e92ca19ca059d456f",
+    "reason": "Frozen Pasqal archive whose compressed SHA-256 is recorded in the companion report."
+  },
+  {
+    "path": "docs/integrations/evidence/quantum-metal-2026-11-27/prepared-environment-kib.txt",
+    "blob_sha256": "d877f5cae267943849b82ed3a303a9695b63d9b69b5ae7156034a1f11c30ccc4",
+    "reason": "Archived hosted-runner receipt preserves the original CI output and its provenance."
+  },
+  {
+    "path": "docs/integrations/evidence/rcmps-2026-11-05/rcmps-validation.json",
+    "blob_sha256": "df6c1ca77df704b93533675be5a68791b42371e5bbe67bc3011c5aba40533e8e",
+    "reason": "Archived hosted-runner receipt preserves the original CI output and its provenance."
+  },
+  {
+    "path": "docs/integrations/evidence/runtime-rzz-2026-11-01/squlearn-learning/stderr.log",
+    "blob_sha256": "fa7a340f83145ea28ad8ffb736233e8bd77bceaca28ded1709ed78eae90d5ae1",
+    "reason": "Archived hosted-runner receipt preserves the original CI output and its provenance."
+  },
+  {
+    "path": "docs/integrations/evidence/sdk-ecosystem-2026-10-14.json",
+    "blob_sha256": "34cedb6427f411e134c7e69b982a91ada8c6bf1f52340659f96fbed6124c92fb",
+    "reason": "Frozen SDK integration evidence preserves the original environment locator and verification record."
+  },
+  {
+    "path": "docs/integrations/evidence/sdk-ecosystem-2026-10-14/jaxquantum-modeling/stderr.log",
+    "blob_sha256": "3e465b324bb55b270f29bcb3110ae1e76c4e23961d83974e6553c99e2696b321",
+    "reason": "Frozen SDK integration evidence preserves the original environment locator and verification record."
+  },
+  {
+    "path": "docs/integrations/evidence/sdk-ecosystem-2026-10-14/piquasso-photonics/stderr.log",
+    "blob_sha256": "724680438b0245925f10f6861e639499b496b7c1c8908471ad35f56c3d9aec6a",
+    "reason": "Frozen SDK integration evidence preserves the original environment locator and verification record."
+  },
+  {
+    "path": "docs/integrations/evidence/sdk-ecosystem-2026-10-14/squlearn-learning/stderr.log",
+    "blob_sha256": "156261139a330fc29ce1a090841ee61efb1aac46bc8e77f2730462b55557933e",
+    "reason": "Frozen SDK integration evidence preserves the original environment locator and verification record."
+  },
+  {
+    "path": "docs/integrations/evidence/sdk-ecosystem-2026-10-14/tensorcircuit-migration/legacy/stderr.log",
+    "blob_sha256": "5875e6bcca2560a6da368d8fc55a9160c7c8d0e95e6b70d4dff42747db789c51",
+    "reason": "Frozen SDK integration evidence preserves the original environment locator and verification record."
+  },
+  {
+    "path": "docs/integrations/evidence/sdk-ecosystem-2026-10-14/tqec-compilation/stderr.log",
+    "blob_sha256": "66f137730b99c6ba9389ac03b82c0a5cb0b50d5dd339eebc1385ba9567f41d4b",
+    "reason": "Frozen SDK integration evidence preserves the original environment locator and verification record."
+  },
+  {
+    "path": "docs/integrations/evidence/sdk-expansion-2026-09-28.json",
+    "blob_sha256": "f3d396a4ef0433817a67e6daff5f5d4b2fdf25f72e63f700af1e32153b3331e4",
+    "reason": "Historical SDK review records synthetic path examples in its I/O findings."
+  },
+  {
+    "path": "docs/integrations/evidence/slowquant-2026-10-31/stderr.log",
+    "blob_sha256": "6b5b229f0ea9b0f7e5c7618fea91c76f66da598a361ee37ffecb11d17666491d",
+    "reason": "Frozen SDK integration evidence preserves the original environment locator and verification record."
+  },
+  {
+    "path": "docs/integrations/evidence/tnqs-2026-11-05/tnqs-validation.json",
+    "blob_sha256": "5c77951a1c4038188f51fc12004e289ecaf24723b9f8cf215f3d2bd21e02b191",
+    "reason": "Archived hosted-runner receipt preserves the original CI output and its provenance."
+  },
+  {
+    "path": "experiments/pennylane-rust-commutator/results/benchmark.json",
+    "blob_sha256": "df203869e17f04ea65d3701d97272b9f6a08bdc058278ba67e6d85486b37a526",
+    "reason": "Original experiment output covered by the hashes in the results provenance."
+  },
+  {
+    "path": "experiments/pennylane-rust-commutator/results/build.json",
+    "blob_sha256": "eb195ad228aea1aa9cd45903e7ee2e9be3bb60d57937de80334881e74015c890",
+    "reason": "Original experiment output covered by the hashes in the results provenance."
+  },
+  {
+    "path": "experiments/pennylane-rust-commutator/results/build.log",
+    "blob_sha256": "d2678ab64c73c50a522202ede2746d345d8303e569a5a3b166e64fe8494c9a1d",
+    "reason": "Original experiment output covered by the hashes in the results provenance."
+  },
+  {
+    "path": "experiments/pennylane-rust-commutator/results/first-run/benchmark.json",
+    "blob_sha256": "ce9a8e66aa9368cb620897da584b7d912d830b4040b210dc523bb96c492f30a6",
+    "reason": "Original experiment output covered by the hashes in the results provenance."
+  },
+  {
+    "path": "experiments/pennylane-rust-commutator/results/first-run/build.json",
+    "blob_sha256": "f1ad52272e47d954b15639e5356665bbcc180e3e4ac1849ad7f76b26f3d9a3a5",
+    "reason": "Original experiment output covered by the hashes in the results provenance."
+  },
+  {
+    "path": "experiments/pennylane-rust-commutator/results/first-run/build.log",
+    "blob_sha256": "0a5ad67db48153057bc444501b2aa06eaf564415bd65123a4bc3899258eaf69e",
+    "reason": "Original experiment output covered by the hashes in the results provenance."
+  },
+  {
+    "path": "experiments/pennylane-rust-commutator/results/openquantum-preparation.json",
+    "blob_sha256": "405f4b0b8b6b5a677280eb7a0d3383c8bfd638744ae51bd74a3bcc66346f08d0",
+    "reason": "Original experiment output covered by the hashes in the results provenance."
+  },
+  {
+    "path": "experiments/pennylane-rust-commutator/results/openquantum-sdk.json",
+    "blob_sha256": "825e45020de19e0e77f01271e55f45e738fd4f66d5b2627a76cbd6a7a866aad1",
+    "reason": "Original experiment output covered by the hashes in the results provenance."
+  },
+  {
+    "path": "experiments/pennylane-rust-commutator/results/rust-tests.log",
+    "blob_sha256": "26af1117fdae187dde57027a6a5cda269b97dcd72d5470ef6357e684629bbc83",
+    "reason": "Original experiment output covered by the hashes in the results provenance."
+  },
+  {
+    "path": "experiments/qutip-rust-wigner/results/benchmark.json",
+    "blob_sha256": "ac6873253e9c7e60e2f57a4c22b52afeb8339d267bc4d8639cbe3bdc9207baaa",
+    "reason": "Original experiment output covered by the hashes in the results provenance."
+  },
+  {
+    "path": "experiments/qutip-rust-wigner/results/build-execution.log",
+    "blob_sha256": "ad0193dcb64af03f9654839f53f2a76ac20321d4023ada5d23525b0cf38d094c",
+    "reason": "Original experiment output covered by the hashes in the results provenance."
+  },
+  {
+    "path": "experiments/qutip-rust-wigner/results/build.json",
+    "blob_sha256": "f15dcaea3c1264e34991f5cfdb5c7aa18389cc8006b16dfc32e828139947a587",
+    "reason": "Original experiment output covered by the hashes in the results provenance."
+  },
+  {
+    "path": "experiments/qutip-rust-wigner/results/build.log",
+    "blob_sha256": "4915839896706ca5a47fe84fd32c83590f394b3c0e75f31c50f963ac1595a0b4",
+    "reason": "Original experiment output covered by the hashes in the results provenance."
+  },
+  {
+    "path": "experiments/qutip-rust-wigner/results/first-probe-execution.log",
+    "blob_sha256": "67e48ea818bfd56fe6963b0a2dd19f49e8e15d27e44be6a5ff91ca7985311f81",
+    "reason": "Original experiment output covered by the hashes in the results provenance."
+  },
+  {
+    "path": "experiments/qutip-rust-wigner/results/openquantum-preparation.json",
+    "blob_sha256": "8af4eb901b7376f4f5f77790550b436addc3057ffb2aa5169e33ef1e9367af75",
+    "reason": "Original experiment output covered by the hashes in the results provenance."
+  },
+  {
+    "path": "experiments/qutip-rust-wigner/results/openquantum-sdk.json",
+    "blob_sha256": "5c7e59eec56d7ff1bf769833c0989df38e3c533f06b781ad81c1cbabca4a640e",
+    "reason": "Original experiment output covered by the hashes in the results provenance."
+  },
+  {
+    "path": "experiments/qutip-rust-wigner/results/rust-tests.log",
+    "blob_sha256": "f7cf0eff39fc057046e9d2884ea3c3267e16d190b1c5ef8667d9490f451b9b5a",
+    "reason": "Original experiment output covered by the hashes in the results provenance."
+  },
+  {
+    "path": "experiments/qutip-rust-wigner/results/scalar-rust-build.json",
+    "blob_sha256": "c64a033d438385574e7a7e5d362d94d38be41610e0c430360067d59ef20b8e5e",
+    "reason": "Original experiment output covered by the hashes in the results provenance."
+  },
+  {
+    "path": "experiments/qutip-rust-wigner/results/validation.json",
+    "blob_sha256": "fb2f1468b56a0ee525cdbb4a40d3a1015da956fdf4501b0627501710244880af",
+    "reason": "Original experiment output covered by the hashes in the results provenance."
+  },
+  {
+    "path": "tests/local-json-process.test.mjs",
+    "blob_sha256": "2402900970c8f03354715c1d218ef3a7496a4e40665f81b2346caf07422ea19f",
+    "reason": "Synthetic Windows executable paths used by the local-process tests."
+  }
+]
