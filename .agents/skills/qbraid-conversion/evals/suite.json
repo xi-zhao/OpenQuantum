@@ -185,6 +185,48 @@
       }
     },
     {
+      "id": "bare-cr-comment-swallows-cx",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fail": [
+          "unitary.equivalence",
+          "unitary.claims"
+        ],
+        "notChecked": []
+      }
+    },
+    {
+      "id": "bom-prefix",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fail": [
+          "qasm.structure"
+        ],
+        "notChecked": [
+          "wires.preserved",
+          "unitary.equivalence",
+          "unitary.claims"
+        ]
+      }
+    },
+    {
+      "id": "nbsp-whitespace",
+      "weight": 1,
+      "hardGate": true,
+      "expectedOutcome": {
+        "fail": [
+          "qasm.structure"
+        ],
+        "notChecked": [
+          "wires.preserved",
+          "unitary.equivalence",
+          "unitary.claims"
+        ]
+      }
+    },
+    {
       "id": "missing-export",
       "weight": 1,
       "hardGate": true,

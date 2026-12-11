@@ -7,10 +7,25 @@ const libraryParameters = new Map(Object.entries({
 }));
 const twoQubit = new Set(["cx", "cy", "cz", "ch", "crz", "cu1"]);
 const numericLiteral = /^(?:0|[1-9]\d*|(?:\d+\.\d*|\.\d+)(?:[eE][+-]?\d+)?|\d+[eE][+-]?\d+)$/;
+// Match Qiskit's OpenQASM 2 lexer: only space/tab/CR/LF whitespace, LF-terminated comments, ASCII outside comments.
+const tokenPattern = /([ \t\r\n]+)|(\/\/[^\n]*)|("(?:[\x20-\x21\x23-\x7e]*)")|([a-zA-Z_][a-zA-Z_0-9]*)|((?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)|([;,[\]()+\-*/])/y;
+
+function tokenizeQasm2(source) {
+  const tokens = [];
+  let index = 0;
+  while (index < source.length) {
+    tokenPattern.lastIndex = index;
+    const match = tokenPattern.exec(source);
+    if (!match) throw new Error(`Unexpected QASM token near offset ${index}.`);
+    index = tokenPattern.lastIndex;
+    if (match[1] || match[2]) continue;
+    tokens.push(match[0]);
+  }
+  return tokens;
+}
 
 export function parseQasm2(source) {
-  const tokens = source.replace(/\/\/[^\r\n]*/g, " ")
-    .match(/"[^"\r\n]*"|[a-zA-Z_][a-zA-Z_0-9]*|(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|\S/g) ?? [];
+  const tokens = tokenizeQasm2(source);
   let cursor = 0;
   const peek = () => tokens[cursor];
   function expect(token) {

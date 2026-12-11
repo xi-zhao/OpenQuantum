@@ -87,9 +87,19 @@ test("the parser preserves wire indices, token boundaries, angle precedence and 
     "rz(pi*) q[0];", "rz((pi) q[0];", "x q[0]", "reset q[0];", "creg c[2];", "if(c==1) x q[0];",
     'include "other.inc";', "qreg r[2];", "qreg q[3];", "gate f a { x a; }", "CX q[0],q[1]; garbage",
   ]) assert.throws(() => parseQasm2(program(3, statement)), undefined, statement);
-  for (const source of ["", "OPENQASM 3.0;", "OPENQASM 2.0; qreg q[0];", "OPENQASM 2.0; qreg q[2]; h q[0];"]) {
+  for (const source of [
+    "", "OPENQASM 3.0;", "OPENQASM 2.0; qreg q[0];", "OPENQASM 2.0; qreg q[2]; h q[0];",
+    `\uFEFF${program(2, "x q[0];")}`, program(2, "x\u00A0q[0];"), program(2, "x\x0bq[0];"), program(2, "x\x0cq[0];"),
+  ]) {
     assert.throws(() => parseQasm2(source), undefined, source);
   }
+  assert.equal(parseQasm2('OPENQASM 2.0;\ninclude "qelib1.inc";\nqreg q[2];\n// 中文注释\ncx q[0],q[1];\n').gates.length, 1);
+  assert.equal(parseQasm2('OPENQASM 2.0;\r\ninclude "qelib1.inc";\r\nqreg q[2];\r\n// 中文注释\r\ncx q[0],q[1];\r\n').gates.length, 1);
+  assert.equal(parseQasm2('OPENQASM 2.0;\rinclude "qelib1.inc";\rqreg q[2];\rcx q[0],q[1];').gates.length, 1);
+  assert.equal(parseQasm2('OPENQASM 2.0;\ninclude "qelib1.inc";\nqreg q[2];\n// note\rcx q[0],q[1];\n').gates.length, 0);
+  const swallowed = observation(bundles.get("bare-cr-comment-swallows-cx"), "unitary.equivalence");
+  assert.equal(swallowed.status, "fail");
+  assert.ok(Math.abs(swallowed.observed.normalizedTraceOverlap - 0.5) < 1e-12);
 });
 
 test("the dense bound includes six qubits, supports long gate lists and preserves structural checks above it", () => {

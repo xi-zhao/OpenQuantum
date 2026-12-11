@@ -117,6 +117,31 @@
       ]
     },
     {
+      "id": "bare-cr-comment-swallows-cx",
+      "bundleSha256": "06c64a35aa58ae709a1e5dfb1e4871c961f403d4afb2613bdf125cf68611790b",
+      "equivalence": "fail",
+      "failedChecks": [
+        "unitary.equivalence",
+        "unitary.claims"
+      ]
+    },
+    {
+      "id": "bom-prefix",
+      "bundleSha256": "911f21805158ca4c9370ef775c8594a4c97a21b09907f68ed1c6bbd81c74b52c",
+      "equivalence": "not_checked",
+      "failedChecks": [
+        "qasm.structure"
+      ]
+    },
+    {
+      "id": "nbsp-whitespace",
+      "bundleSha256": "b1690dc7b515e3e3636348b33115cd64a14b6048e07c202b7cc3152163f7cb46",
+      "equivalence": "not_checked",
+      "failedChecks": [
+        "qasm.structure"
+      ]
+    },
+    {
       "id": "missing-export",
       "bundleSha256": "139f7bd52730611bb933d3c09cb7e01d78446f17d47593096751392481b9851a",
       "equivalence": "not_checked",
