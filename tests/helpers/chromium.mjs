@@ -62,6 +62,7 @@ export async function launchChromium(t, executable, profile) {
   const child = spawn(executable, ["--headless", "--remote-debugging-pipe", "--no-sandbox", `--user-data-dir=${profile}`,
     "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "--disable-component-update",
     "--disable-sync", "--allow-file-access-from-files", "--no-proxy-server", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
+    ...(process.platform === "darwin" ? ["--use-mock-keychain"] : []),
     ...(process.platform === "linux" ? ["--disable-dev-shm-usage"] : []), "about:blank"],
   { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] });
   let diagnostics = "";
