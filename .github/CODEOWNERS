@@ -1,0 +1,64 @@
+# OpenQuantum Code Owners
+# https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+#
+# Order matters: the last matching pattern takes precedence.
+# Add co-founder handles here: * @xi-zhao @<partner-handle>
+# You can also assign subsystem owners to specific sections below.
+
+# Default owner for everything in the repository
+* @xi-zhao
+
+# CI workflows, templates, governance, and repository policies
+/.github/ @xi-zhao
+/AGENTS.md @xi-zhao
+/CONTRIBUTING.md @xi-zhao
+/CODE_OF_CONDUCT.md @xi-zhao
+/SECURITY.md @xi-zhao
+/LICENSE @xi-zhao
+/THIRD_PARTY_NOTICES.md @xi-zhao
+/package.json @xi-zhao
+/package-lock.json @xi-zhao
+
+# Shared quantum plugin: Skills, scientific contracts, and capability catalog
+/.agents/ @xi-zhao
+/.agents/skills/ @xi-zhao
+/.agents/skill-contracts/ @xi-zhao
+/.agents/capability-packages.yml @xi-zhao
+/.agents/sdk-libraries.json @xi-zhao
+
+# Host-agnostic core implementation (native capabilities, settings, readiness, learning, updates)
+/src/ @xi-zhao
+/src/capabilities/ @xi-zhao
+/src/settings/ @xi-zhao
+/src/readiness/ @xi-zhao
+
+# Host adapters and runtime integration (DeepSeek Harness and Codex)
+/runtime/ @xi-zhao
+/runtime/openquantum/ @xi-zhao
+/runtime/chatgpt/ @xi-zhao
+
+# Branding, web security, desktop packaging, distributions, and container setup
+/packages/ @xi-zhao
+/packages/openquantum-web-branding/ @xi-zhao
+/packages/openquantum-web-security/ @xi-zhao
+/desktop/ @xi-zhao
+/distributions/ @xi-zhao
+/Dockerfile @xi-zhao
+/docker-compose.yml @xi-zhao
+
+# Tooling, automated tests, benchmarks, examples, and experiments
+/scripts/ @xi-zhao
+/tests/ @xi-zhao
+/benchmarks/ @xi-zhao
+/examples/ @xi-zhao
+/experiments/ @xi-zhao
+
+# Documentation, architecture records, and public homepage
+/docs/ @xi-zhao
+/docs/architecture/ @xi-zhao
+/site/ @xi-zhao
+/public/ @xi-zhao
+/README.md @xi-zhao
+/CHANGELOG.md @xi-zhao
+/CONTEXT.md @xi-zhao
+/CURRENT.md @xi-zhao
