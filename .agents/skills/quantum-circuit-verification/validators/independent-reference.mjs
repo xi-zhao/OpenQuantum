@@ -12,12 +12,15 @@ const allowedEnvironment = [
   "UV_CACHE_DIR", "UV_PYTHON_INSTALL_DIR", "WINDIR",
 ];
 
-export function independentReference(request, signal, { runProcess = runLocalJsonProcess } = {}) {
+export function independentReference(request, signal, { runProcess = runLocalJsonProcess, launch, cwd = projectRoot } = {}) {
   signal?.throwIfAborted();
   normalizeAuditRequest(request);
-  return preparedPythonLaunch({ skillRoot: root, args: [path.join(root, "validators/reference.py")] })
-    .then(launch => runProcess({
-      ...launch, cwd: projectRoot,
+  const resolved = launch
+    ? Promise.resolve(launch)
+    : preparedPythonLaunch({ skillRoot: root, args: [path.join(root, "validators/reference.py")] });
+  return resolved
+    .then(launchSpec => runProcess({
+      ...launchSpec, cwd,
       env: Object.fromEntries(allowedEnvironment.filter(name => process.env[name]).map(name => [name, process.env[name]])),
       input: request, signal, timeoutMs: 30000, maxOutputBytes: 65536,
       label: "independent Qiskit unitary reference",

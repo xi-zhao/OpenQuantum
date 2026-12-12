@@ -32,60 +32,70 @@ export async function readSdkLibraries(root) {
   return catalog.libraries;
 }
 
+async function buildSdkInventoryEntry(root, library, capability) {
+  const directory = relativeProject(library.id);
+  const julia = library.language === "julia";
+  const lean = library.language === "lean";
+  const native = Boolean(library.nativeProject);
+  const manifestPath = `${directory}/${native ? library.nativeProject.manifest : lean ? "lakefile.toml" : julia ? "Project.toml" : "pyproject.toml"}`;
+  const lockPath = `${directory}/${native ? library.nativeProject.lock : lean ? "lake-manifest.json" : julia ? "Manifest.toml" : "uv.lock"}`;
+  const [manifestBytes, lockBytes] = await Promise.all([fs.readFile(path.join(root, manifestPath)), fs.readFile(path.join(root, lockPath))]);
+  const manifest = native ? JSON.parse(manifestBytes) : parseToml(manifestBytes.toString());
+  const lock = native || lean ? JSON.parse(lockBytes) : parseToml(lockBytes.toString());
+  const toolchainBytes = lean ? await fs.readFile(path.join(root, directory, "lean-toolchain")) : null;
+  if (lean) {
+    const names = new Set();
+    if (!/^leanprover\/lean4:v\d+\.\d+\.\d+$/.test(toolchainBytes.toString().trim()) || lock.packagesDir !== ".lake/packages" || !Array.isArray(lock.packages) || !lock.packages.length) throw new Error(`Invalid fixed Lean toolchain or dependency lock: ${library.id}`);
+    for (const item of lock.packages) {
+      if (item.type !== "git" || !/^[A-Za-z][A-Za-z0-9_-]*$/.test(item.name) || names.has(item.name) || !/^[a-f0-9]{40}$/.test(item.rev) || !/^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(?:\.git)?$/.test(item.url) || item.subDir) throw new Error(`Invalid fixed Lean dependency: ${library.id}`);
+      names.add(item.name);
+    }
+    for (const dependency of manifest.require ?? []) {
+      const locked = lock.packages.find(item => item.name === dependency.name);
+      if (!locked || locked.url !== dependency.git || locked.rev !== dependency.rev) throw new Error(`Manifest differs from fixed Lean lock: ${library.id}`);
+    }
+  }
+  if (native && (manifest.schemaVersion !== 1 || lock.schemaVersion !== 1 || !Array.isArray(lock.sources))) throw new Error(`Unsupported native SDK lock: ${library.id}`);
+  if (native && (!/^[a-z][a-z0-9-]*$/.test(manifest.executable) || !/^[a-z][a-z0-9-]*$/.test(manifest.target))) throw new Error(`Invalid native executable: ${library.id}`);
+  if (!capability) throw new Error(`SDK has no capability: ${library.id}`);
+  const providers = capability.execution?.mcpServers ?? [];
+  return {
+    ...library,
+    project: directory,
+    manifest: { path: manifestPath, sha256: sha256(manifestBytes) },
+    lock: { path: lockPath, sha256: sha256(lockBytes) },
+    ...(lean ? { toolchain: { path: `${directory}/lean-toolchain`, value: toolchainBytes.toString().trim(), sha256: sha256(toolchainBytes) } } : {}),
+    ...(native ? { nativeExecutable: manifest.executable } : {}),
+    requiresPython: manifest.project?.["requires-python"] ?? null,
+    dependencies: native ? lock.sources.map(item => `${item.name}@${item.revision}`) : lean ? lock.packages.map(item => `${item.name}@${item.rev}`) : julia ? manifest.deps : manifest.project.dependencies,
+    dependencyGroups: manifest["dependency-groups"] ?? {},
+    lockedPackages: native ? lock.sources.map(item => ({ name: item.name, version: item.revision, source: { git: item.repository } }))
+      : lean ? lock.packages.map(item => ({ name: item.name, version: item.rev, source: { git: item.url } }))
+      : julia ? Object.entries(lock.deps).flatMap(([name, versions]) => versions.map((item) => ({ name, version: item.version ?? null })))
+      : lock.package.map((item) => ({ name: item.name, version: item.version ?? null, source: item.source })),
+    convenienceTools: [...(capability.execution?.nativeTools ?? []).filter(tool => !["bash", "pwsh"].includes(tool.name)).map((tool) => tool.name), ...providers.flatMap((server) => server.tools.map((tool) => tool.name))],
+    hostWorkflow: "quantum-sdk-workbench",
+    providers: providers.map((server) => ({ name: server.name, activation: server.activation })),
+    apiAccess: library.language === "native" ? "native-source" : "host-code",
+    executionVerified: "not_checked",
+    scientificValidation: "not_evaluated",
+  };
+}
+
+export async function readSingleSdkEntry(root, id) {
+  const libraries = await readSdkLibraries(root);
+  const library = libraries.find((candidate) => candidate.id === id);
+  if (!library) throw new Error(`Unknown SDK id: ${id}`);
+  const policy = parseYaml(await fs.readFile(path.join(root, ".agents/capability-packages.yml"), "utf8"));
+  const capability = policy.packages.find((entry) => entry.id === id);
+  return buildSdkInventoryEntry(root, library, capability);
+}
+
 export async function sdkInventory(root) {
   const libraries = await readSdkLibraries(root);
   const policy = parseYaml(await fs.readFile(path.join(root, ".agents/capability-packages.yml"), "utf8"));
   const byId = new Map(policy.packages.map((entry) => [entry.id, entry]));
-  const entries = await Promise.all(libraries.map(async (library) => {
-    const directory = relativeProject(library.id);
-    const julia = library.language === "julia";
-    const lean = library.language === "lean";
-    const native = Boolean(library.nativeProject);
-    const manifestPath = `${directory}/${native ? library.nativeProject.manifest : lean ? "lakefile.toml" : julia ? "Project.toml" : "pyproject.toml"}`;
-    const lockPath = `${directory}/${native ? library.nativeProject.lock : lean ? "lake-manifest.json" : julia ? "Manifest.toml" : "uv.lock"}`;
-    const [manifestBytes, lockBytes] = await Promise.all([fs.readFile(path.join(root, manifestPath)), fs.readFile(path.join(root, lockPath))]);
-    const manifest = native ? JSON.parse(manifestBytes) : parseToml(manifestBytes.toString());
-    const lock = native || lean ? JSON.parse(lockBytes) : parseToml(lockBytes.toString());
-    const toolchainBytes = lean ? await fs.readFile(path.join(root, directory, "lean-toolchain")) : null;
-    if (lean) {
-      const names = new Set();
-      if (!/^leanprover\/lean4:v\d+\.\d+\.\d+$/.test(toolchainBytes.toString().trim()) || lock.packagesDir !== ".lake/packages" || !Array.isArray(lock.packages) || !lock.packages.length) throw new Error(`Invalid fixed Lean toolchain or dependency lock: ${library.id}`);
-      for (const item of lock.packages) {
-        if (item.type !== "git" || !/^[A-Za-z][A-Za-z0-9_-]*$/.test(item.name) || names.has(item.name) || !/^[a-f0-9]{40}$/.test(item.rev) || !/^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(?:\.git)?$/.test(item.url) || item.subDir) throw new Error(`Invalid fixed Lean dependency: ${library.id}`);
-        names.add(item.name);
-      }
-      for (const dependency of manifest.require ?? []) {
-        const locked = lock.packages.find(item => item.name === dependency.name);
-        if (!locked || locked.url !== dependency.git || locked.rev !== dependency.rev) throw new Error(`Manifest differs from fixed Lean lock: ${library.id}`);
-      }
-    }
-    if (native && (manifest.schemaVersion !== 1 || lock.schemaVersion !== 1 || !Array.isArray(lock.sources))) throw new Error(`Unsupported native SDK lock: ${library.id}`);
-    if (native && (!/^[a-z][a-z0-9-]*$/.test(manifest.executable) || !/^[a-z][a-z0-9-]*$/.test(manifest.target))) throw new Error(`Invalid native executable: ${library.id}`);
-    const capability = byId.get(library.id);
-    if (!capability) throw new Error(`SDK has no capability: ${library.id}`);
-    const providers = capability.execution?.mcpServers ?? [];
-    return {
-      ...library,
-      project: directory,
-      manifest: { path: manifestPath, sha256: sha256(manifestBytes) },
-      lock: { path: lockPath, sha256: sha256(lockBytes) },
-      ...(lean ? { toolchain: { path: `${directory}/lean-toolchain`, value: toolchainBytes.toString().trim(), sha256: sha256(toolchainBytes) } } : {}),
-      ...(native ? { nativeExecutable: manifest.executable } : {}),
-      requiresPython: manifest.project?.["requires-python"] ?? null,
-      dependencies: native ? lock.sources.map(item => `${item.name}@${item.revision}`) : lean ? lock.packages.map(item => `${item.name}@${item.rev}`) : julia ? manifest.deps : manifest.project.dependencies,
-      dependencyGroups: manifest["dependency-groups"] ?? {},
-      lockedPackages: native ? lock.sources.map(item => ({ name: item.name, version: item.revision, source: { git: item.repository } }))
-        : lean ? lock.packages.map(item => ({ name: item.name, version: item.rev, source: { git: item.url } }))
-        : julia ? Object.entries(lock.deps).flatMap(([name, versions]) => versions.map((item) => ({ name, version: item.version ?? null })))
-        : lock.package.map((item) => ({ name: item.name, version: item.version ?? null, source: item.source })),
-      convenienceTools: [...(capability.execution?.nativeTools ?? []).filter(tool => !["bash", "pwsh"].includes(tool.name)).map((tool) => tool.name), ...providers.flatMap((server) => server.tools.map((tool) => tool.name))],
-      hostWorkflow: "quantum-sdk-workbench",
-      providers: providers.map((server) => ({ name: server.name, activation: server.activation })),
-      apiAccess: library.language === "native" ? "native-source" : "host-code",
-      executionVerified: "not_checked",
-      scientificValidation: "not_evaluated",
-    };
-  }));
+  const entries = await Promise.all(libraries.map((library) => buildSdkInventoryEntry(root, library, byId.get(library.id))));
   return {
     schemaVersion: 1,
     libraries: entries,
@@ -109,9 +119,7 @@ async function preparedState(command, marker, lockSha256) {
 
 export async function describeSdk(root, id, { environment = process.env, selection = [] } = {}) {
   // Resolve only reviewed catalog IDs, never arbitrary caller paths or modules.
-  const inventory = await sdkInventory(root);
-  const entry = inventory.libraries.find((library) => library.id === id);
-  if (!entry) throw new Error(`Unknown SDK id: ${id}`);
+  const entry = await readSingleSdkEntry(root, id);
   if (selection.length && id !== "quantum-algorithms") throw new Error("Dependency groups apply only to quantum-algorithms");
   const groups = id === "quantum-algorithms" ? algorithmSelection(selection) : null;
   const project = path.join(root, entry.project);
