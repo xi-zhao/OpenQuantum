@@ -3,10 +3,6 @@ import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import requestSchema from "../../../../.agents/skills/qec-memory-experiment/inputs/request.schema.json" with { type: "json" };
 import resultSchema from "../../../../.agents/skills/qec-memory-experiment/artifacts/qec-memory-result.schema.json" with { type: "json" };
-import {
-  experimentDigest,
-  statistics,
-} from "../../../../.agents/skills/qec-memory-experiment/validators/validate-result.mjs";
 import { validateJsonWithSchema } from "../../../../.agents/skill-contracts/src/shared.mjs";
 import { localComputeEnvironment, localComputeProcessOptions } from "../../../lib/local-compute-policy.mjs";
 import { runLocalJsonProcess } from "../../../lib/local-json-process.mjs";
@@ -17,6 +13,37 @@ import { buildVerifyOutput } from "../evidence.mjs";
 const MAX_ERROR_RATE = 1;
 const MAX_SEED = 2 ** 32 - 1;
 const TOLERANCE = 1e-15;
+
+export function experimentDigest(request) {
+  const p = Buffer.alloc(8);
+  p.writeDoubleBE(request.physicalErrorRate === 0 ? 0 : request.physicalErrorRate);
+  return createHash("sha256")
+    .update(JSON.stringify([
+      request.basis,
+      String(request.distance),
+      String(request.rounds),
+      String(request.shots),
+      p.toString("hex"),
+      String(request.seed),
+    ]))
+    .digest("hex");
+}
+
+export function statistics(errors, shots) {
+  const rate = errors / shots;
+  const z = 1.959963984540054;
+  const denominator = shots + z * z;
+  const center = (errors + z * z / 2) / denominator;
+  const radius = z * Math.sqrt(errors * (shots - errors) / shots + z * z / 4) / denominator;
+  return {
+    logicalErrorRate: rate,
+    standardError: Math.sqrt(rate * (1 - rate) / shots),
+    wilson95: {
+      low: errors === 0 ? 0 : Math.max(0, center - radius),
+      high: errors === shots ? 1 : Math.min(1, center + radius),
+    },
+  };
+}
 
 const ALLOWED_ENV = Object.freeze([
   "HOME",

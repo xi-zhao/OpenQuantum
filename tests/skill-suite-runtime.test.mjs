@@ -55,7 +55,7 @@ test("skill-suite source strictly obeys host-agnostic dependency boundaries", as
         assert.equal(pattern.test(specifier), false, `${path.relative(REPO_ROOT, file)} must not import ${specifier}`);
       }
       if (file.includes(`${path.sep}runtime${path.sep}`)) {
-        assert.equal(/\/build\//.test(specifier), false, `runtime file ${file} must not import build module ${specifier}`);
+        assert.equal(/\/packager\//.test(specifier), false, `runtime file ${file} must not import packager module ${specifier}`);
       }
     }
   }

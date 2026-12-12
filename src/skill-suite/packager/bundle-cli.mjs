@@ -1,0 +1,82 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import { build } from "esbuild";
+
+const CJS_SHIM_BANNER = [
+  'import { createRequire as __oqCreateRequire } from "node:module";',
+  "const require = __oqCreateRequire(import.meta.url);",
+].join("\n");
+
+function stripSubmoduleMainGuards(entryPoint) {
+  const canonicalEntry = path.resolve(entryPoint);
+  return {
+    name: "openquantum-strip-submodule-main-guards",
+    setup(buildApi) {
+      buildApi.onLoad({ filter: /\.mjs$/ }, async (args) => {
+        if (path.resolve(args.path) === canonicalEntry) return null;
+        const source = await fs.readFile(args.path, "utf8");
+        if (!source.includes("isMainModule(")) return null;
+        return {
+          contents: source.replaceAll(/isMainModule\(\s*import\.meta\.url\s*\)/g, "false"),
+          loader: "js",
+        };
+      });
+    },
+  };
+}
+
+export async function bundleCli({ root, modeOutputDir }) {
+  const entryPoint = path.join(root, "src/skill-suite/runtime/cli.mjs");
+  const outfile = path.join(modeOutputDir, "scripts/oq.mjs");
+  await fs.mkdir(path.dirname(outfile), { recursive: true });
+
+  const result = await build({
+    entryPoints: [entryPoint],
+    outfile,
+    bundle: true,
+    format: "esm",
+    platform: "node",
+    target: "node24",
+    metafile: true,
+    legalComments: "inline",
+    banner: { js: CJS_SHIM_BANNER },
+    plugins: [stripSubmoduleMainGuards(entryPoint)],
+  });
+
+  if (process.platform !== "win32") {
+    await fs.chmod(outfile, 0o755);
+  }
+
+  const packageNames = new Set(
+    Object.keys(result.metafile.inputs).flatMap((file) => {
+      const normalized = file.replaceAll("\\", "/");
+      const match = normalized.match(/(?:^|\/)node_modules\/(@[^/]+\/[^/]+|[^/]+)/);
+      return match ? [match[1]] : [];
+    }),
+  );
+
+  const notices = [];
+  const bundledPackages = [...packageNames].sort();
+  for (const name of bundledPackages) {
+    const pkgRoot = path.join(root, "node_modules", name);
+    const pkgInfo = JSON.parse(await fs.readFile(path.join(pkgRoot, "package.json"), "utf8"));
+    const entries = await fs.readdir(pkgRoot);
+    const licenseFile = entries.find((item) => /^licen[cs]e(?:\.(?:md|txt))?$/i.test(item));
+    if (!licenseFile) {
+      throw new Error(`Missing LICENSE file for bundled dependency: ${name}`);
+    }
+    const licenseText = await fs.readFile(path.join(pkgRoot, licenseFile), "utf8");
+    notices.push(`## ${name} ${pkgInfo.version}\n\n${licenseText.trim()}`);
+  }
+
+  const noticeDocument = [
+    "# Third-Party Notices",
+    "",
+    "This file lists all third-party npm packages bundled into `scripts/oq.mjs`.",
+    "",
+    ...notices.flatMap((section) => [section, "", "---", ""]),
+  ].join("\n");
+  await fs.writeFile(path.join(modeOutputDir, "THIRD_PARTY_NOTICES.md"), `${noticeDocument.trimEnd()}\n`, "utf8");
+
+  return { outfile, bundledPackages };
+}
