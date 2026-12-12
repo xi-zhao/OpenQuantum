@@ -1,0 +1,164 @@
+import path from "node:path";
+import {
+  normalizeAuditRequest,
+  normalizeVerificationRequest,
+} from "../../../../.agents/skills/quantum-circuit-verification/core/request-contract.mjs";
+import { independentReference } from "../../../../.agents/skills/quantum-circuit-verification/validators/independent-reference.mjs";
+import {
+  auditQcecAnalysis,
+  prepareQcecAnalysis,
+} from "../../../../.agents/skills/quantum-circuit-verification/validators/validate-qcec-analysis.mjs";
+import requestSchema from "../../../../.agents/skills/quantum-circuit-verification/inputs/request.schema.json" with { type: "json" };
+import { localComputeEnvironment, localComputeProcessOptions } from "../../../lib/local-compute-policy.mjs";
+import { runLocalJsonProcess } from "../../../lib/local-json-process.mjs";
+import { findEnvSpec } from "../catalog.mjs";
+import { inspectEnvironment, resolvePythonLaunch } from "../env-store.mjs";
+import { buildVerifyOutput } from "../evidence.mjs";
+
+const ALLOWED_ENV = Object.freeze([
+  "HOME",
+  "HTTP_PROXY",
+  "HTTPS_PROXY",
+  "NO_PROXY",
+  "PATH",
+  "REQUESTS_CA_BUNDLE",
+  "SSL_CERT_DIR",
+  "SSL_CERT_FILE",
+  "SYSTEMROOT",
+  "TEMP",
+  "TMP",
+  "TMPDIR",
+  "UV_CACHE_DIR",
+  "UV_PYTHON_INSTALL_DIR",
+  "WINDIR",
+]);
+
+const LIMITATIONS = Object.freeze([
+  "Accepts unitary OpenQASM 2 only; measurements, resets, classical control, and non-qelib1 includes are rejected.",
+  "Independent Qiskit dense unitary replay is bounded to 8 qubits; larger non-identical circuits retain inconclusive reference warnings.",
+  "Global phase equivalence is not interchangeable inside controlled subroutines without checking relative phase.",
+]);
+
+function sanitizedEnv(env = process.env) {
+  return Object.fromEntries(ALLOWED_ENV.filter((name) => env[name]).map((name) => [name, env[name]]));
+}
+
+export const qcecExperiment = Object.freeze({
+  id: "qcec",
+  aliases: ["quantum-circuit-verification"],
+  capabilityId: "quantum-circuit-verification",
+  envId: "quantum-circuit-verification",
+  inputSchema: requestSchema,
+
+  normalizeRequest(raw) {
+    const normalized = normalizeVerificationRequest(raw);
+    return {
+      circuitAOpenQasm2: normalized.circuitAOpenQasm2,
+      circuitBOpenQasm2: normalized.circuitBOpenQasm2,
+    };
+  },
+
+  async execute({ request, paths, signal, runProcess = runLocalJsonProcess }) {
+    const normalized = normalizeVerificationRequest(request);
+    const envSpec = await findEnvSpec(paths, "quantum-circuit-verification");
+    if (!envSpec) throw new Error("Missing bundled environment specification for quantum-circuit-verification");
+    const launch = await resolvePythonLaunch(paths, envSpec, "bridge");
+    const envStatus = await inspectEnvironment(paths, envSpec);
+    const projectDir = path.join(paths.assetsRoot, envSpec.projectDir);
+    const result = await runProcess({
+      ...launch,
+      cwd: projectDir,
+      env: localComputeEnvironment({
+        ...sanitizedEnv(),
+        UV_PROJECT_ENVIRONMENT: envStatus.cacheDir,
+      }),
+      input: {
+        action: "verify",
+        circuitA: normalized.circuitAOpenQasm2,
+        circuitB: normalized.circuitBOpenQasm2,
+      },
+      signal,
+      ...localComputeProcessOptions(),
+      label: "MQT QCEC runtime",
+    });
+    const analysis = prepareQcecAnalysis(request, {
+      schemaVersion: "1.0",
+      packageVersion: result.packageVersion,
+      inputs: normalized.summaries,
+      result,
+      scientificValidation: "observations_available",
+    });
+    return {
+      facts: analysis,
+      environment: {
+        runtime: "python",
+        interpreter: envStatus.interpreter,
+        cacheDir: envStatus.cacheDir,
+        lockSha256: envSpec.lockSha256,
+        packageVersion: result.packageVersion,
+        platform: process.platform,
+        arch: process.arch,
+      },
+      summary: {
+        equivalence: result.equivalence,
+        packageVersion: result.packageVersion,
+        qubits: normalized.summaries.circuitA.qubits,
+        checkSeconds: result.statistics?.checkSeconds ?? null,
+        inputDigests: result.inputDigests,
+      },
+    };
+  },
+
+  async verify({
+    request,
+    facts,
+    paths,
+    requestSha256,
+    factsSha256,
+    signal,
+    offline = false,
+    runProcess = runLocalJsonProcess,
+    referenceImplementation,
+  }) {
+    normalizeAuditRequest(request);
+    let reference;
+    if (referenceImplementation) {
+      reference = await referenceImplementation(request, signal);
+    } else if (offline) {
+      reference = { mode: "unavailable", reason: "offline_mode" };
+    } else {
+      const envSpec = await findEnvSpec(paths, "quantum-circuit-verification");
+      if (!envSpec) {
+        reference = { mode: "unavailable", reason: "missing_env_manifest" };
+      } else {
+        const envStatus = await inspectEnvironment(paths, envSpec);
+        if (envStatus.state !== "prepared") {
+          reference = { mode: "unavailable", reason: `environment_${envStatus.state}` };
+        } else {
+          try {
+            const launch = await resolvePythonLaunch(paths, envSpec, "reference");
+            const cwd = path.join(paths.assetsRoot, envSpec.projectDir);
+            reference = await independentReference(request, signal, { runProcess, launch, cwd });
+          } catch (error) {
+            if (signal?.aborted) throw error;
+            reference = { mode: "unavailable", reason: "reference_process_failed" };
+          }
+        }
+      }
+    }
+    const audit = auditQcecAnalysis({ request, analysis: facts, reference });
+    const independentReferenceUsed = Boolean(reference && reference.mode !== "unavailable");
+    return buildVerifyOutput({
+      experiment: "qcec",
+      requestSha256,
+      factsSha256,
+      claim: {
+        type: "circuit-equivalence",
+        verdict: facts?.result?.equivalence ?? "unknown",
+      },
+      observations: audit.observations,
+      independentReferenceUsed,
+      limitations: [...LIMITATIONS],
+    });
+  },
+});
