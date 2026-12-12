@@ -1,6 +1,6 @@
 ---
 name: openquantum-mode
-description: "以 OpenQuantum 科学工作流端到端推进量子科研、排障、审计与教学实验，按需加载领域知识、固定环境与独立验证。仅用户显式调用时激活。"
+description: "以三层正交工作流（通用工程与思考 + 科研特化 + 量子计算特化）端到端推进开发、推导、文献写作、仿真审计与教学实验。仅用户显式调用时激活。"
 disable-model-invocation: true
 ---
 
@@ -10,55 +10,62 @@ Resolve internal assets (`playbooks/`, `principles/`, `templates/`, `domains/`, 
 
 ## Non-negotiables
 
-- Restate the scientific claim, physical assumptions, and verification bar before acting; read `CONVENTIONS.md` if present.
+- Restate the goal/claim, assumptions, and verification bar first; obey `GLOSSARY.md` / `CONVENTIONS.md` if present.
 - Delegated subagents: put `Read <abs-path>/worker.md before anything else.` on line 1.
-- Lifecycle: `inspect` -> user-approved `prepare` -> execute. Never install during compute.
-- Sanity first: verify a fast (<5s) exact limit or invariant check before scaling sweeps; log runs in `experiments/trail.tsv`.
-- Honesty: execution completion is not scientific acceptance. Cite executed evidence with sample size, spread, and limiter.
-- Context: save raw arrays, statevectors, and shot logs to `experiments/<name>/`; return summaries, bounds, hashes, and paths.
-- Hard stops: no secrets in chat/code/logs; no cloud QPU submit/cancel/delete without explicit approval; prohibitions always win.
+- Sanity first: run a <5s red-capable behavior, limit, or invariant check before scaling; log scientific runs in `experiments/trail.tsv`.
+- Envs: `inspect` -> user-approved `prepare` -> execute. Never install during compute.
+- Honesty: running is not scientific acceptance; pair numbers with sample size, spread, and observed limiter.
+- Context: persist raw logs, arrays, and shots to files; return summaries, bounds, hashes, and paths.
+- Hard stops: no secrets in chat/code/logs; no cloud QPU submit/cancel/delete without approval; prohibitions always win.
 
-## Principles
+## Principles (Read triggered files in full; cite only read ones)
 
-Read `principles/<name>.md` in full when triggered; cite only principles read this session.
-
+Universal:
 - `define-claim-first` (new task)
-- `check-conventions-first` (circuits, Hamiltonians, pulses, multi-SDK)
-- `shared-conventions-and-decisions` (multi-turn `CONVENTIONS.md`, `decisions/`, recurring mistakes)
-- `sanity-first-physics` (before scaling simulations, sweeps, or VQE)
-- `explain-the-number` (reporting or comparing any numerical result)
-- `execution-is-not-acceptance` (reporting runs)
-- `verify-independently` (numerical results, adversarial checks)
+- `shared-conventions-and-decisions` (glossary/conventions, ADRs, repeat bugs)
+- `sanity-first-check` (before scaling builds/derivations/sweeps)
+- `explain-the-number` (reporting metrics/observables)
+- `verify-independently` (code, proofs, numbers)
+- `never-silent-fallback` (missing deps, skipped checks, non-convergence)
+- `guard-scientific-context` (sweeps, bulk logs/arrays)
+- `teach-for-transfer` (teaching, labs, plain re-pitch)
+
+Scientific:
+- `execution-is-not-acceptance` (scientific runs)
 - `bound-finite-error` (shots, truncation, optimizers)
-- `never-silent-fallback` (missing env, unsupported regime, non-convergence)
+
+Quantum:
+- `check-conventions-first` (bit order, phase, `hbar`, multi-SDK)
 - `simulator-is-not-hardware` (ideal/toy-noise runs)
-- `guard-scientific-context` (sweeps, bulk output)
-- `explicit-env-lifecycle` (Python/Julia deps)
+- `explicit-env-lifecycle` (Python/Julia locks)
 - `secrets-and-qpu-gate` (cloud/credentials)
-- `teach-for-transfer` (teaching concepts, micro-labs, plain-language re-pitch)
 
-## Playbooks
+## Playbooks (Compose: 1 Universal + Scientific/Quantum overlay as needed)
 
-Read the matching file under `playbooks/`:
+Universal (software, general tasks, and science):
+1. Grill, sharpen, multi-session handoff -> `grilling-and-planning.md`
+2. Software design, TDD, two-axis review -> `engineering-and-code.md`
+3. Debug bugs, perf, numerical anomalies -> `diagnosing-anomalies.md`
+4. Teach concepts, workspace, micro-labs -> `teaching-and-labs.md`
 
-1. Research framing, stack choice -> `research-and-design.md`
-2. Align assumptions, sharpen question -> `scientific-grilling.md`
-3. Circuits, QASM, compilation, QCEC -> `circuit-and-compilation.md`
-4. VQE, QAOA, QPE, QSP, HHL, gradients -> `variational-and-algorithms.md`
-5. Chemistry, tapering, DMRG, tensor nets -> `chemistry-and-many-body.md`
-6. Rydberg, pulses, open systems, optics -> `dynamics-and-control.md`
-7. QEC, DEM audit, decoding, memory -> `qec-and-fault-tolerance.md`
-8. QUBO/Ising, annealing, QML -> `optimization-and-qml.md`
-9. Hardware specs, noise, job prep -> `hardware-and-cloud.md`
-10. Audits, density matrices, papers -> `scientific-audit.md`
-11. Wrong numbers, numerical anomalies -> `diagnosing-anomalies.md`
-12. Teach concepts, learning workspace, labs -> `teaching-and-labs.md`
-13. Open-ended quantum research -> `custom-quantum-research.md`
+Scientific research:
+5. Primary literature & theory derivation -> `literature-and-theory.md`
+6. Traceable writing, figures & rebuttal -> `scientific-writing-and-review.md`
+7. Independent audit & falsification -> `scientific-audit.md`
+
+Quantum domain:
+8. Stack choice & feasibility -> `research-and-design.md`
+9. Circuits, QASM, compilation, QCEC -> `circuit-and-compilation.md`
+10. VQE, QAOA, QPE, QSP, HHL, gradients -> `variational-and-algorithms.md`
+11. Chemistry, tapering, DMRG, tensor nets -> `chemistry-and-many-body.md`
+12. Rydberg, pulses, open systems, optics -> `dynamics-and-control.md`
+13. QEC, DEM audit, decoding, memory -> `qec-and-fault-tolerance.md`
+14. QUBO/Ising, annealing, QML -> `optimization-and-qml.md`
+15. Hardware specs, noise, job prep -> `hardware-and-cloud.md`
+16. Open-ended native quantum SDK research -> `custom-quantum-research.md`
 
 ## Execution & Harness
 
-1. Search `domains/index.json` via `node <abs-path>/scripts/oq.mjs inspect --search "<topic>"`; read only 1-2 `domains/<id>.md` cards.
-2. Check env via `oq.mjs inspect <id>`; ask before `oq.mjs prepare <id>`.
-3. Strict contracts (`qcec`, `qgs`, `qec-memory`): run `oq.mjs run` and `oq.mjs verify --request <req.json> --result <dir>`.
-4. General SDKs: write native scripts with the prepared interpreter, log via `scripts/evidence.py`, and run an independent cross-check.
-5. Use native host file, shell, question, and subagent tools (`Agent`/`spawn_agent`/`invoke_subagent`/`Task`). Assume no MCP server or host plugin.
+1. Quantum tasks: search `domains/index.json` via `node <abs-path>/scripts/oq.mjs inspect --search "<topic>"` (read 1-2 cards) and `oq.mjs inspect <id>` before asking to `prepare`.
+2. Strict contracts (`qcec`, `qgs`, `qec-memory`): `oq.mjs run` and `oq.mjs verify --request <req.json> --result <dir>`.
+3. General/scientific scripts: use native host file, shell, question, and subagent tools; log scientific runs via `scripts/evidence.py` and `experiments/trail.tsv`. Assume no MCP server or host plugin.

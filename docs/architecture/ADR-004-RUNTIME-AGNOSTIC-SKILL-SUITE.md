@@ -21,7 +21,7 @@
 OpenQuantum Skill 套件（dist/skills-suite/skills/ → ~/.agents/skills/）
   ├── 5 个顶层显式 Skill（disable-model-invocation: true + agents/openai.yaml）
   │     openquantum-mode / openquantum-help / setup-openquantum / q-advisor / q-verify
-  ├── openquantum-mode 内部按需资产（worker.md、14 条 principles、13 套 playbooks、templates/、domains/）
+  ├── openquantum-mode 内部按需资产（worker.md、14 条 principles、16 套三层正交 playbooks、7 份 templates/、domains/）
   └── 零外部依赖单文件 CLI（scripts/oq.mjs：inspect / prepare / run / verify）
             │
             ▼

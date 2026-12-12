@@ -1,50 +1,50 @@
-# Playbook: Diagnosing Numerical and Physical Anomalies
+# Playbook: Diagnosing Bugs, Performance Regressions, and Scientific Anomalies
 
-Use when a simulation gives wrong energies, broken symmetries, non-converging optimization, unexpected error rates, diverging dynamics, or cross-backend mismatches. Skip a phase only when explicitly justified.
+Use when code breaks, tests flake, performance regresses, or a simulation/derivation gives wrong energies, broken symmetries, non-converging optimization, unexpected error rates, or cross-backend mismatches. Skip a phase only when explicitly justified.
 
 ## Principles to Load
 
-- `principles/sanity-first-physics.md`
+- `principles/sanity-first-check.md`
 - `principles/explain-the-number.md`
-- `principles/check-conventions-first.md`
+- `principles/shared-conventions-and-decisions.md`
 - `principles/never-silent-fallback.md`
 
 ## Phase 1: Build a Tight Red-Capable Loop
 
-Never theorize from staring at code before a runnable failure loop exists.
+Never theorize from staring at code or equations before a runnable failure loop exists.
 
-1. Construct **one deterministic command** (fixed seed, seconds not minutes) that drives the real physics code path and fails specifically on the reported anomaly (for example: non-unitary operator, energy below exact ED lower bound, symmetry violation, or cross-backend probability mismatch).
-2. Tighten the loop until it runs in seconds and asserts the exact physical symptom rather than "did not crash".
-3. If the anomaly is statistical (shot noise / Monte Carlo), fix RNG seeds or raise trial counts until the failure reproduces reliably.
+1. Construct **one deterministic command** (fixed seed, seconds not minutes) that drives the real failing code path and asserts the exact reported symptom (test failure, latency threshold, broken invariant, energy below exact ED bound, or cross-backend mismatch).
+2. Tighten the loop until it runs fast and deterministically; for flaky or statistical bugs, fix RNG seeds or raise trial counts until reproduction is reliable.
+3. Redact secrets before quoting any captured logs or traces.
 
 ## Phase 2: Reproduce and Minimise
 
-1. Run the Phase 1 command and capture the exact observed value vs expected physical bound.
-2. Shrink the system one dimension at a time (fewer qubits, 1 Trotter step, 1 gate layer, zero noise, single Hamiltonian term, smaller cutoff) while re-running the loop after each cut.
-3. Stop shrinking only when every remaining term is load-bearing (removing any one makes the anomaly vanish).
+1. Run the Phase 1 command and capture the exact observed value vs expected behavior or physical bound.
+2. Shrink inputs one dimension at a time (fewer callers/config flags for software; fewer qubits, 1 Trotter step, zero noise, single term, or smaller cutoff for science) while re-running after each cut.
+3. Stop shrinking only when every remaining piece is load-bearing (removing any one makes the failure vanish).
 
 ## Phase 3: Rank 3-5 Falsifiable Hypotheses
 
-Generate 3-5 distinct physical or numerical hypotheses before testing any of them. Each hypothesis must state an explicit prediction:
+Generate 3-5 distinct hypotheses before testing any of them. Each must state an explicit prediction:
 
-> "If `<X>` is the cause, then changing `<Y>` will eliminate the anomaly (or changing `<Z>` will amplify it predictably)."
+> "If `<X>` is the cause, then changing `<Y>` will eliminate the failure (or changing `<Z>` will amplify it predictably)."
 
-Common quantum root classes to rank explicitly: convention mismatch (bit order, `Rz` factor `1/2`, `hbar`), truncation/Trotter/step discretization, optimizer local trap or gradient sign error, global phase promoted to relative phase under control, dropped/misplaced noise channel, or stale cached file. Show the ranked list to the user before probing when interactive.
+For scientific tasks, rank standard root classes explicitly: convention mismatch (units, bit order, gate signs), discretization/truncation/Trotter step, optimizer local trap or gradient sign error, global phase under control, dropped noise channel, or stale cached outputs. Show the ranked list to the user before probing when interactive.
 
 ## Phase 4: Single-Variable Probes
 
 1. Change **one variable at a time** mapped to a specific Phase 3 prediction.
-2. Prefer exact analytical limits, small dense matrices (`<= 8` qubits), or differential runs against a second backend over dumping huge logs.
-3. Tag any temporary debug print with `[OQ-DEBUG]` so cleanup is a single grep.
+2. Prefer debugger/REPL inspection, timing profiles, analytical limits, small exact matrices (`<= 8` qubits), or differential checks against a second implementation over dumping huge logs.
+3. Tag any temporary debug output with `[OQ-DEBUG]` so cleanup is a single grep.
 
-## Phase 5: Fix and Lock Down with a Physics Regression Check
+## Phase 5: Fix and Lock Down with a Regression Check
 
-1. Convert the minimised repro into a permanent deterministic physics assertion before applying the fix; watch it fail (red).
-2. Apply the root fix; watch the assertion pass (green).
-3. Re-run the full original (un-minimised) scenario and confirm the anomaly is gone with full uncertainty bounds.
+1. Convert the minimised repro into a permanent test or physics assertion at the real seam before applying the fix; watch it fail (red).
+2. Apply the root fix; watch it pass (green).
+3. Re-run the full original (un-minimised) scenario and confirm the failure is gone with full bounds/metrics.
 
 ## Phase 6: Cleanup and Structural Prevention
 
 1. Remove all `[OQ-DEBUG]` prints and throwaway scripts.
-2. Append the root cause, evidence, and verdict to `experiments/trail.tsv` (using `templates/TRAIL.tsv`).
-3. If this mistake class has happened before, record the convention in `CONVENTIONS.md` and encode an automated assertion so future runs cannot silently repeat it.
+2. Record root cause, evidence, and verdict in `experiments/trail.tsv` (for research runs) or commit/handoff notes (for software tasks).
+3. If this mistake class has occurred before, update `GLOSSARY.md` / `CONVENTIONS.md` and encode a structural check or assertion so future work cannot silently repeat it.

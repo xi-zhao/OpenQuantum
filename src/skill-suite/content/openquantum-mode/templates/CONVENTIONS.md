@@ -1,26 +1,20 @@
-# Physical Conventions & Glossary
+# Conventions & Domain Glossary
 
-Keep this file strictly about shared symbols, units, sign conventions, and canonical terms. Do not put logs, TODOs, or implementation notes here.
+Keep this file strictly about shared canonical terms, interfaces, notation, units, and sign conventions. Do not put logs, TODOs, or implementation scratchpad notes here.
 
-## Units & Constants
-
-- Energy / frequency: `<e.g. hbar = 1, or angular rad/us vs linear MHz>`
-- Time / length: `<e.g. ns, um>`
-
-## Qubit & Operator Conventions
-
-- Bit ordering: `<e.g. little-endian (q0 is rightmost bit in |q_{n-1}...q_0>) or big-endian>`
-- Single-qubit rotations: `<e.g. Rz(theta) = exp(-i * theta * Z / 2)>`
-- Two-qubit gates: `<e.g. CNOT(control, target)>`
-- Hamiltonian sign & boundary conditions: `<e.g. H = -J sum Z_i Z_{i+1} - h sum X_i, open boundary>`
-
-## Metrics & Noise Definitions
-
-- Error rate denominator: `<e.g. logical error per shot vs per QEC round>`
-- Noise model parameters: `<e.g. depolarizing probability p_1, p_2, readout p_m>`
-
-## Domain Terms
+## Domain Terms (All Projects)
 
 | Term | Canonical Meaning | Not To Be Confused With |
 |---|---|---|
-| `<term>` | `<exact definition>` | `<common overloaded meaning>` |
+| `<term>` | `<exact meaning>` | `<common overloaded meaning>` |
+
+## Scientific & Quantitative Conventions (Add Only When Applicable)
+
+- Units & constants: `<e.g. hbar = 1, or SI / angular rad/us vs linear MHz>`
+- Coordinates, signs & boundary conditions: `<e.g. metric signature, open vs periodic boundary>`
+- Metric denominators & error bars: `<e.g. per-shot vs per-round error rate, 95% Wilson CI>`
+
+## Quantum-Specific Conventions (Add Only for Quantum Tasks)
+
+- Bit ordering: `<e.g. little-endian (q0 is rightmost bit) vs big-endian>`
+- Gate phases: `<e.g. Rz(theta) = exp(-i * theta * Z / 2), CNOT(control, target)>`

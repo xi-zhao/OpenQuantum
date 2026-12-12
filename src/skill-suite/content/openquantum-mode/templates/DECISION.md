@@ -5,17 +5,17 @@
 
 ## Context
 
-What physical question, regime constraint, or numerical trade-off forced this decision?
+What design constraint, physical regime, or system requirement forced this decision?
 
 ## Alternatives Considered
 
-1. `<Option A>`: strengths, scaling cost, failure modes.
-2. `<Option B>`: strengths, scaling cost, failure modes.
+1. `<Option A>`: strengths, scaling/maintenance cost, failure modes.
+2. `<Option B>`: strengths, scaling/maintenance cost, failure modes.
 
 ## Choice & Rationale
 
-Which option was chosen and why it fits the stated physical regime and verification bar.
+Which option was chosen and why it fits the stated constraints and verification bar.
 
-## Falsification / Revisit Condition
+## Revisit / Falsification Condition
 
-What concrete experimental or numerical observation would invalidate this choice and require switching?
+What concrete observation, benchmark, or experimental result would invalidate this choice?

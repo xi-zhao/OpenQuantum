@@ -11,7 +11,7 @@ Use for theory framing, algorithm comparison, SDK/hardware selection, or feasibi
 
 ## Steps
 
-1. Restate the scientific question, target observable, physical system size, and decision/accuracy bar. If premises or conventions are still fuzzy, run `playbooks/scientific-grilling.md` first before committing to a plan.
+1. Restate the scientific question, target observable, physical system size, and decision/accuracy bar. If premises or conventions are still fuzzy, run `playbooks/grilling-and-planning.md` first before committing to a plan.
 2. Search domain references read-only:
    `node <abs-path>/scripts/oq.mjs inspect --search "<topic>"`
    Read only the 1-3 matching cards in `domains/<id>.md`.

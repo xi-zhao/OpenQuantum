@@ -22,8 +22,8 @@ test("buildSkillSuite produces a self-contained 5-skill release passing all 7 ga
   const playbooks = await fs.readdir(path.join(built.skillsOut, "openquantum-mode/playbooks"));
   const templates = await fs.readdir(path.join(built.skillsOut, "openquantum-mode/templates"));
   assert.ok(principles.length >= 14, `Expected >= 14 principles, got ${principles.length}`);
-  assert.ok(playbooks.length >= 13, `Expected >= 13 playbooks, got ${playbooks.length}`);
-  for (const requiredTemplate of ["CONVENTIONS.md", "DECISION.md", "MISSION.md", "LEARNING-RECORD.md", "LAB-SCAFFOLD.md", "TRAIL.tsv"]) {
+  assert.ok(playbooks.length >= 16, `Expected >= 16 playbooks, got ${playbooks.length}`);
+  for (const requiredTemplate of ["CONVENTIONS.md", "DECISION.md", "HANDOFF.md", "MISSION.md", "LEARNING-RECORD.md", "LAB-SCAFFOLD.md", "TRAIL.tsv"]) {
     assert.ok(templates.includes(requiredTemplate), `Missing template ${requiredTemplate}`);
   }
 

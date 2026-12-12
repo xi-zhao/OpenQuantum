@@ -1,8 +1,8 @@
-# Shared Conventions and Scientific Decisions
+# Shared Conventions, Glossary, and Decisions
 
-Quantum projects fail silently when notation, units, or approximations drift between conversation, code, plots, and papers.
+Both software systems and research projects fail silently when terminology, interfaces, notation, or assumptions drift across sessions, code, plots, and documents.
 
-- **Maintain `CONVENTIONS.md` lazily and inline.** The moment a workspace settles a physical symbol, unit system (`hbar = 1` vs SI, `MHz` vs `rad/us`), qubit ordering (LSB vs MSB), gate phase (`Rz(theta) = exp(-i theta Z / 2)`), or error denominator (per-round vs per-shot), write it into `CONVENTIONS.md` immediately. Keep it strictly a glossary of conventions, not a scratchpad.
-- **Challenge drift immediately.** If new code or user phrasing contradicts `CONVENTIONS.md`, stop and surface the conflict before computing.
-- **Record modeling trade-offs sparingly in `decisions/`.** Create `decisions/0001-<slug>.md` only when a scientific choice is hard to reverse, surprising without context, and reflects a genuine modeling trade-off.
-- **Encode recurring mistakes in structure.** When the same convention or numerical bug happens twice, prevent it at the highest level that works: structure/assertion -> automated check -> test -> prose rule last.
+- **Maintain a shared glossary lazily and inline.** Use `GLOSSARY.md` (general software projects) or `CONVENTIONS.md` (scientific/research projects, from `templates/CONVENTIONS.md`). Write down canonical terms, units, sign conventions, or domain boundaries the moment they settle. Keep it strictly a glossary, not a scratchpad.
+- **Challenge drift immediately.** When new code, specs, or phrasing contradict the glossary or conventions, stop and resolve the conflict before proceeding.
+- **Record durable decisions sparingly in `decisions/`.** Add `decisions/0001-<slug>.md` (from `templates/DECISION.md`) only when a choice is hard to reverse, surprising without context, and reflects a genuine trade-off.
+- **Encode recurring mistakes in structure.** Once the same mistake class happens twice, fix it at the highest level that works: architecture/types -> automated lint or physics assertion -> regression test -> prose rule last.

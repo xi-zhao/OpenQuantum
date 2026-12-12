@@ -6,7 +6,7 @@ Fallback general playbook for novel, cross-domain, or open-ended quantum researc
 
 - `principles/define-claim-first.md`
 - `principles/shared-conventions-and-decisions.md`
-- `principles/sanity-first-physics.md`
+- `principles/sanity-first-check.md`
 - `principles/explain-the-number.md`
 - `principles/explicit-env-lifecycle.md`
 - `principles/verify-independently.md`
@@ -14,7 +14,7 @@ Fallback general playbook for novel, cross-domain, or open-ended quantum researc
 
 ## Steps
 
-1. Align assumptions and conventions first (run `playbooks/scientific-grilling.md` if fuzzy) and record settled notation/units in `CONVENTIONS.md`.
+1. Align assumptions and conventions first (run `playbooks/grilling-and-planning.md` if fuzzy) and record settled notation/units in `CONVENTIONS.md`.
 2. Read `domains/native-sdk.md` and search 1-2 relevant SDK cards via `oq.mjs inspect --search "<sdk-or-topic>"`.
 3. Inspect environment status (`oq.mjs inspect <sdk-id>`). Ask the user before installing dependencies into isolated `~/.openquantum/cache/envs/` (or an explicit temporary `uv` venv for non-bundled SDKs).
 4. Create an experiment folder `experiments/<name>/` containing:
