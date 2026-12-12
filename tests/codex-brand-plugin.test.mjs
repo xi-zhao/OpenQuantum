@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs/promises";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import vm from "node:vm";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -28,6 +30,110 @@ function makeMemoryKeyring() {
   };
 }
 
+function makeFakeDom({ hash, fetchImpl, windowOpenImpl = () => null }) {
+  class FakeNode {
+    constructor(tag) {
+      this.tagName = tag.toUpperCase();
+      this.attributes = new Map();
+      this.children = [];
+      this.dataset = {};
+      this.listeners = new Map();
+      this.className = "";
+      this.textContent = "";
+      this.value = "";
+      this.disabled = false;
+      this.selected = false;
+      this.validity = { badInput: false };
+      this.classList = {
+        toggle: (name, force) => {
+          const set = new Set(this.className.split(/\s+/).filter(Boolean));
+          if (force) set.add(name);
+          else set.delete(name);
+          this.className = [...set].join(" ");
+        },
+      };
+    }
+    setAttribute(k, v) {
+      if (k === "disabled") this.disabled = true;
+      this.attributes.set(k, String(v));
+    }
+    getAttribute(k) { return this.attributes.get(k) ?? null; }
+    addEventListener(type, fn) {
+      const list = this.listeners.get(type) ?? [];
+      list.push(fn);
+      this.listeners.set(type, list);
+    }
+    dispatch(type, event = {}) {
+      for (const fn of this.listeners.get(type) ?? []) {
+        fn({ target: this, preventDefault() {}, ...event });
+      }
+    }
+    append(...nodes) { this.children.push(...nodes); }
+    replaceChildren(...nodes) { this.children = [...nodes]; }
+    findAll(pred, out = []) {
+      if (pred(this)) out.push(this);
+      for (const child of this.children) {
+        if (child instanceof FakeNode) child.findAll(pred, out);
+      }
+      return out;
+    }
+  }
+
+  const appRoot = new FakeNode("div");
+  appRoot.setAttribute("id", "app");
+  const content = new FakeNode("main");
+  content.setAttribute("id", "content");
+  const notice = new FakeNode("div");
+  notice.setAttribute("id", "notice");
+  const refresh = new FakeNode("button");
+  refresh.setAttribute("id", "refresh");
+  const githubLink = new FakeNode("a");
+  githubLink.setAttribute("id", "github-link");
+  const navButtons = ["overview", "capabilities", "policy"].map((tab) => {
+    const btn = new FakeNode("button");
+    btn.dataset.tab = tab;
+    return btn;
+  });
+
+  const byId = new Map([
+    ["#app", appRoot],
+    ["#content", content],
+    ["#notice", notice],
+    ["#refresh", refresh],
+    ["#github-link", githubLink],
+  ]);
+
+  const doc = {
+    createElement: (tag) => new FakeNode(tag),
+    createTextNode: (text) => ({ nodeType: 3, textContent: String(text) }),
+    querySelector: (sel) => byId.get(sel) ?? null,
+    querySelectorAll: (sel) => (sel === "nav button" ? navButtons : []),
+  };
+
+  const loc = { hostname: "127.0.0.1", pathname: "/", hash };
+  const win = {
+    location: loc,
+    history: { replaceState: (_s, _t, url) => { loc.hash = ""; loc.pathname = url; } },
+    open: windowOpenImpl,
+    document: doc,
+    navigator: { clipboard: { writeText: async () => {} } },
+    fetch: fetchImpl,
+    setTimeout,
+    clearTimeout,
+    URL,
+    console,
+  };
+  win.window = win;
+  win.parent = win;
+  return { win, doc, content, notice, navButtons, refresh };
+}
+
+async function flushMicrotasks(rounds = 8) {
+  for (let i = 0; i < rounds; i++) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+}
+
 test("Layer 2 Codex Brand MCP exposes 0 model-visible tools, shares ~/.openquantum/ state with Layer 1 oq.mjs, and isolates secrets", async (t) => {
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "oq-codex-brand-test-"));
   t.after(() => fs.rm(tmp, { recursive: true, force: true }));
@@ -36,10 +142,15 @@ test("Layer 2 Codex Brand MCP exposes 0 model-visible tools, shares ~/.openquant
   const installedPlugin = path.join(tmp, "installed-plugin");
   await fs.cp(built.pluginRoot, installedPlugin, { recursive: true });
 
-  // 1. Plugin skills pass all 7 Layer 1 release gates (5 explicit-only skills).
+  // 1. Plugin skills pass all 7 Layer 1 release gates (5 explicit-only skills) and notices cover oq.mjs packages (incl. yaml).
   const suiteCheck = await verifySkillSuiteRelease(path.join(installedPlugin, "skills"));
   assert.equal(suiteCheck.verified, true);
   assert.deepEqual(suiteCheck.topLevelSkills, [...EXPECTED_TOP_LEVEL_SKILLS]);
+  assert.ok(built.release.bundledPackages.includes("yaml"), "Root release.json must include yaml bundled in oq.mjs");
+  const rootNotices = await fs.readFile(path.join(installedPlugin, "THIRD_PARTY_NOTICES.md"), "utf8");
+  assert.match(rootNotices, /^## yaml /m, "Root THIRD_PARTY_NOTICES.md must include yaml");
+  const serverPkg = JSON.parse(await fs.readFile(path.join(installedPlugin, "server/package.json"), "utf8"));
+  assert.ok(serverPkg.optionalDependencies["@napi-rs/keyring"]);
 
   const userHome = path.join(tmp, "home");
   await fs.mkdir(userHome, { recursive: true });
@@ -52,7 +163,7 @@ test("Layer 2 Codex Brand MCP exposes 0 model-visible tools, shares ~/.openquant
 
   const realFs = await import("node:fs");
   let fakePrepareCalls = 0;
-  const fakeSpawn = (_cmd, _args, options) => {
+  const fakeSpawn = async (_cmd, _args, options) => {
     fakePrepareCalls += 1;
     const target = options.env.UV_PROJECT_ENVIRONMENT;
     const binDir = path.join(target, process.platform === "win32" ? "Scripts" : "bin");
@@ -72,8 +183,9 @@ test("Layer 2 Codex Brand MCP exposes 0 model-visible tools, shares ~/.openquant
     cwd: tmp,
     env: { PATH: process.env.PATH, HOME: userHome },
     spawn: fakeSpawn,
-    verifyPython: () => {},
+    verifyPython: async () => {},
   });
+  t.after(() => state.close());
   const server = createBrandMcpServer({ state, html, release: built.release });
   const client = new Client({ name: "brand-test-client", version: "1" });
   const [serverTransport, clientTransport] = InMemoryTransport.createLinkedPair();
@@ -105,30 +217,73 @@ test("Layer 2 Codex Brand MCP exposes 0 model-visible tools, shares ~/.openquant
   // 3. Reject any plaintext credential passed over MCP tool arguments.
   const rejectedSecret = await client.callTool({
     name: SETTINGS_TOOL,
-    arguments: { action: "credential.open", field: "IBM_QUANTUM_TOKEN", value: "sk-must-be-rejected" },
+    arguments: { action: "credential.open", field: "QISKIT_IBM_TOKEN", value: "sk-must-be-rejected" },
   });
   assert.equal(rejectedSecret.isError, true);
   assert.match(rejectedSecret.content[0].text, /不允许的设置字段/);
 
-  // 4. Loopback credential entry saves to Keyring without plaintext traversing MCP.
+  // 4. Loopback credential entry uses #fragment, strict CSP (no unsafe-inline), single-use atomic consume, and keeps plaintext off MCP.
   const openCred = await client.callTool({
     name: SETTINGS_TOOL,
-    arguments: { action: "credential.open", field: "IBM_QUANTUM_TOKEN" },
+    arguments: { action: "credential.open", field: "QISKIT_IBM_TOKEN" },
   });
   const credUrl = openCred._meta.openquantumBrand.url;
-  const credOrigin = new URL(credUrl).origin;
-  const saveResp = await fetch(credUrl, {
+  const parsedCredUrl = new URL(credUrl);
+  assert.equal(parsedCredUrl.search, "", "Token must never appear in query string");
+  assert.ok(parsedCredUrl.hash.length > 16, "Token must be carried in URL fragment");
+  const credToken = parsedCredUrl.hash.slice(1);
+  const credOrigin = parsedCredUrl.origin;
+
+  const pageResp = await fetch(`${credOrigin}/credential`);
+  assert.equal(pageResp.status, 200);
+  const csp = pageResp.headers.get("content-security-policy") ?? "";
+  assert.match(csp, /frame-ancestors 'none'/);
+  assert.match(csp, /base-uri 'none'/);
+  assert.match(csp, /form-action 'self'/);
+  assert.equal(csp.includes("unsafe-inline"), false, "Credential page CSP must forbid unsafe-inline");
+
+  const infoResp = await fetch(`${credOrigin}/credential-info`, {
     method: "POST",
     headers: { "content-type": "application/json", origin: credOrigin },
-    body: JSON.stringify({ value: "real-secret-stored-in-keyring" }),
+    body: JSON.stringify({ token: credToken }),
   });
-  assert.equal(saveResp.status, 200);
+  assert.equal(infoResp.status, 200);
+  assert.equal((await infoResp.json()).ref, "QISKIT_IBM_TOKEN");
+
+  // Concurrent double-submit race: strictly 1 succeeds, 2nd fails with 403.
+  const [raceA, raceB] = await Promise.all([
+    fetch(`${credOrigin}/credential`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: credOrigin },
+      body: JSON.stringify({ token: credToken, value: "real-secret-中文-stored-in-keyring" }),
+    }),
+    fetch(`${credOrigin}/credential`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: credOrigin },
+      body: JSON.stringify({ token: credToken, value: "second-replay-must-fail" }),
+    }),
+  ]);
+  assert.deepEqual([raceA.status, raceB.status].sort((a, b) => a - b), [200, 403]);
+
+  // Malformed raw HTTP request target must not crash credential server.
+  const port = Number(parsedCredUrl.port);
+  const rawStatus = await new Promise((resolve, reject) => {
+    const sock = net.connect(port, "127.0.0.1", () => {
+      sock.write(`GET http://[ HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nConnection: close\r\n\r\n`);
+    });
+    let resp = "";
+    sock.on("data", (chunk) => { resp += chunk.toString("utf8"); });
+    sock.on("end", () => resolve(resp.split("\r\n")[0]));
+    sock.on("error", reject);
+  });
+  assert.match(rawStatus, /^HTTP\/1\.1 400 /);
+
   const snapAfterCred = (await client.callTool({ name: OPENER, arguments: {} }))._meta.openquantumBrand;
   const ibmService = snapAfterCred.services.find((s) => s.id === "ibm_quantum");
   assert.equal(ibmService.configuredCount, 1);
-  assert.equal(JSON.stringify(snapAfterCred).includes("real-secret-stored-in-keyring"), false);
+  assert.equal(JSON.stringify(snapAfterCred).includes("real-secret-中文-stored-in-keyring"), false);
 
-  // 5. Cross-layer shared state roundtrip: Brand sidebar prohibition -> Layer 1 oq.mjs exits 4!
+  // 5. Cross-layer shared state roundtrip: Brand sidebar prohibition -> Layer 1 oq.mjs exits 4, alias unblock restores!
   const oqEnv = { PATH: process.env.PATH, HOME: userHome };
   await client.callTool({
     name: SETTINGS_TOOL,
@@ -154,7 +309,20 @@ test("Layer 2 Codex Brand MCP exposes 0 model-visible tools, shares ~/.openquant
   assert.ok(snapConcurrent.config.prohibited.includes("qec-memory"));
   await client.callTool({ name: SETTINGS_TOOL, arguments: { action: "prohibition.set", id: "qec-memory-experiment", prohibited: false } });
 
-  // 6. Cross-layer config update + env prepare -> Layer 1 oq.mjs immediately sees prepared env!
+  // 6. Strict cacheDir validation rejects relative paths and bare "~", resets on whitespace, and shares absolute paths with oq.mjs.
+  const relCache = await client.callTool({
+    name: SETTINGS_TOOL,
+    arguments: { action: "config.update", cacheDir: "relative-cache" },
+  });
+  assert.equal(relCache.isError, true);
+  assert.match(relCache.content[0].text, /绝对路径/);
+
+  const bareTilde = await client.callTool({
+    name: SETTINGS_TOOL,
+    arguments: { action: "config.update", cacheDir: "~" },
+  });
+  assert.equal(bareTilde.isError, true);
+
   const customCache = path.join(tmp, "shared-cache");
   await client.callTool({
     name: SETTINGS_TOOL,
@@ -175,7 +343,7 @@ test("Layer 2 Codex Brand MCP exposes 0 model-visible tools, shares ~/.openquant
   assert.equal(oqInspectQcec.status, 0, oqInspectQcec.stderr);
   assert.equal(JSON.parse(oqInspectQcec.stdout).environment.state, "prepared");
 
-  // 7. Preview HTTP server security: blocks missing bearer token and accepts authorized POST.
+  // 7. Preview HTTP server security + real UI script DOM verification!
   const preview = await startBrandPreview({ state, html });
   t.after(() => preview.close());
   const unauth = await fetch(`${preview.origin}/brand`, { method: "POST", body: JSON.stringify({ action: "snapshot" }) });
@@ -193,7 +361,95 @@ test("Layer 2 Codex Brand MCP exposes 0 model-visible tools, shares ~/.openquant
   const previewSnap = await auth.json();
   assert.equal(previewSnap.domains.length, built.release.domainsCount);
 
-  // 8. Real detached stdio MCP handshake against bundled server/brand-mcp.mjs (outside repo!).
+  // Execute the real bundled UI script from server/app.html in a DOM harness!
+  const scriptMatch = html.match(/<script type="module">([\s\S]*?)<\/script>/);
+  assert.ok(scriptMatch, "Bundled app.html must contain inline module script");
+  const dom = makeFakeDom({
+    hash: `#preview=${preview.token}`,
+    fetchImpl: (url, opts) => fetch(`${preview.origin}${url}`, {
+      ...opts,
+      headers: { ...(opts?.headers ?? {}), origin: preview.origin },
+    }),
+    windowOpenImpl: () => null, // Simulate popup blocked!
+  });
+  vm.runInNewContext(scriptMatch[1], dom.win);
+  await flushMicrotasks(20);
+
+  // Switch to Capabilities tab: verify env buttons are clickable (disabled === false, NO disabled="false" attribute) and pagination expands all 194 domains!
+  dom.navButtons[1].dispatch("click");
+  const envButtons = dom.content.findAll((n) => n.tagName === "BUTTON" && (n.textContent === "准备环境" || n.textContent === "复核环境"));
+  assert.equal(envButtons.length, 2);
+  for (const btn of envButtons) {
+    assert.equal(btn.disabled, false, `Environment button "${btn.textContent}" must not be disabled`);
+    assert.equal(btn.getAttribute("disabled"), null, "Must never set disabled='false' attribute");
+  }
+  const initialRows = dom.content.findAll((n) => n.className === "domain-row");
+  assert.equal(initialRows.length, 60);
+  const showAllBtn = dom.content.findAll((n) => n.tagName === "BUTTON" && n.textContent.startsWith("显示全部"))[0];
+  assert.ok(showAllBtn, "Domain list must expose pagination button for remaining 134 domains");
+  showAllBtn.dispatch("click");
+  assert.equal(dom.content.findAll((n) => n.className === "domain-row").length, built.release.domainsCount);
+
+  // Switch to Policy tab: verify credential buttons are enabled, badInput refuses save, and blocked popup shows error notice!
+  dom.navButtons[2].dispatch("click");
+  const credBtns = dom.content.findAll((n) => n.tagName === "BUTTON" && (n.textContent === "安全录入" || n.textContent === "更新"));
+  assert.ok(credBtns.length > 0);
+  assert.equal(credBtns.every((btn) => btn.disabled === false && btn.getAttribute("disabled") === null), true);
+
+  const numberInputs = dom.content.findAll((n) => n.tagName === "INPUT" && n.getAttribute("type") === "number");
+  numberInputs[0].value = "";
+  numberInputs[0].validity.badInput = true;
+  const saveBtn = dom.content.findAll((n) => n.tagName === "BUTTON" && n.textContent === "保存并回读核对")[0];
+  saveBtn.dispatch("click");
+  assert.equal(dom.notice.className, "error");
+  assert.match(dom.notice.textContent, /格式无效/);
+
+  // Clicking credential button when window.open returns null must report error instead of false success.
+  credBtns[0].dispatch("click");
+  await flushMicrotasks(20);
+  assert.equal(dom.notice.className, "error");
+  assert.match(dom.notice.textContent, /未允许直接打开外部页面/);
+
+  // 8. Non-blocking async env.prepare returns "preparing" without blocking snapshot, then finishes cleanly.
+  let releaseSlowSpawn;
+  const slowState = createBrandState({
+    skillRoot,
+    release: built.release,
+    credentials: null,
+    credentialServer: null,
+    homeDir: path.join(tmp, "slow-home"),
+    cwd: tmp,
+    env: { PATH: process.env.PATH, HOME: path.join(tmp, "slow-home") },
+    prepareWaitMs: 30,
+    spawn: (_cmd, _args, options) => new Promise((resolve) => {
+      releaseSlowSpawn = () => {
+        const target = options.env.UV_PROJECT_ENVIRONMENT;
+        const binDir = path.join(target, process.platform === "win32" ? "Scripts" : "bin");
+        const py = path.join(binDir, process.platform === "win32" ? "python.exe" : "python");
+        realFs.mkdirSync(binDir, { recursive: true });
+        realFs.writeFileSync(py, "#!/bin/sh\nexit 0\n");
+        if (process.platform !== "win32") realFs.chmodSync(py, 0o755);
+        resolve({ status: 0, stdout: "", stderr: "" });
+      };
+    }),
+    verifyPython: async () => {},
+  });
+  t.after(() => slowState.close());
+  const pendingPrep = await slowState.handleAction({ action: "env.prepare", id: "quantum-circuit-verification" });
+  assert.equal(pendingPrep.preparation.status, "preparing");
+  assert.equal(
+    pendingPrep.snapshot.environments.find((e) => e.id === "quantum-circuit-verification").state,
+    "preparing",
+  );
+  releaseSlowSpawn();
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  const settledSnap = await slowState.snapshot();
+  assert.equal(
+    settledSnap.environments.find((e) => e.id === "quantum-circuit-verification").state,
+    "prepared",
+  );
+
+  // 9. Real detached stdio MCP handshake against bundled server/brand-mcp.mjs (outside repo!).
   const stdioClient = new Client({ name: "detached-stdio-test", version: "1" });
   const stdioTransport = new StdioClientTransport({
     command: process.execPath,

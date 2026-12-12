@@ -141,9 +141,25 @@ export async function buildCodexBrandPlugin({
     });
     if (process.platform !== "win32") await fs.chmod(serverOutfile, 0o755);
 
-    const notices = await collectNotices(root, [uiBuild.metafile, serverBuild.metafile]);
+    const notices = await collectNotices(root, [uiBuild.metafile, serverBuild.metafile, suite.cliMetafile]);
     await fs.writeFile(path.join(pluginRoot, "THIRD_PARTY_NOTICES.md"), notices.text, "utf8");
     await fs.copyFile(path.join(root, "LICENSE"), path.join(pluginRoot, "LICENSE"));
+
+    // Optional manifest enabling installers/users to install OS Keyring support cleanly
+    // while keeping brand-mcp.mjs runnable standalone with zero node_modules.
+    const rootPkg = JSON.parse(await fs.readFile(path.join(root, "package.json"), "utf8"));
+    const keyringVersion = rootPkg.dependencies?.["@napi-rs/keyring"];
+    await fs.writeFile(
+      path.join(serverRoot, "package.json"),
+      `${JSON.stringify({
+        name: "openquantum-codex-brand-server",
+        version,
+        private: true,
+        type: "module",
+        optionalDependencies: keyringVersion ? { "@napi-rs/keyring": keyringVersion } : {},
+      }, null, 2)}\n`,
+      "utf8",
+    );
 
     const presentation = {
       displayName: "OpenQuantum",

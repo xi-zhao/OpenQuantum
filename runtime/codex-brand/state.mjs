@@ -1,3 +1,4 @@
+import { spawn as spawnChild } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { findDomainEntry, loadDomainIndex, loadEnvManifest } from "../../src/skill-suite/runtime/catalog.mjs";
@@ -14,6 +15,90 @@ const TOP_LEVEL_SKILLS = Object.freeze([
   { id: "q-verify", command: "$q-verify", title: "独立科学复核", summary: "对已有电路、结果或论文主张执行独立反篡改审计。" },
 ]);
 
+const MAX_STDIO_BYTES = 1024 * 1024;
+
+function createAsyncSpawner(activeChildren) {
+  return (command, args, options = {}) => new Promise((resolve) => {
+    const child = spawnChild(command, args, {
+      cwd: options.cwd,
+      env: options.env,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    activeChildren.add(child);
+    const stdoutChunks = [];
+    const stderrChunks = [];
+    let stdoutBytes = 0;
+    let stderrBytes = 0;
+    let settled = false;
+    let timedOut = false;
+
+    const append = (chunks, getBytes, setBytes, chunk) => {
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      const current = getBytes();
+      if (current >= MAX_STDIO_BYTES) return;
+      const slice = current + buf.length > MAX_STDIO_BYTES
+        ? buf.subarray(0, MAX_STDIO_BYTES - current)
+        : buf;
+      chunks.push(slice);
+      setBytes(current + slice.length);
+    };
+
+    child.stdout?.on("data", (chunk) => append(stdoutChunks, () => stdoutBytes, (n) => { stdoutBytes = n; }, chunk));
+    child.stderr?.on("data", (chunk) => append(stderrChunks, () => stderrBytes, (n) => { stderrBytes = n; }, chunk));
+
+    let timer = null;
+    if (Number.isFinite(options.timeout) && options.timeout > 0) {
+      timer = setTimeout(() => {
+        timedOut = true;
+        child.kill("SIGTERM");
+        setTimeout(() => {
+          if (!settled) child.kill("SIGKILL");
+        }, 2000).unref();
+      }, options.timeout);
+      timer.unref();
+    }
+
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      activeChildren.delete(child);
+      resolve(result);
+    };
+
+    child.once("error", (error) => finish({
+      status: null,
+      stdout: Buffer.concat(stdoutChunks).toString("utf8"),
+      stderr: Buffer.concat(stderrChunks).toString("utf8"),
+      error,
+    }));
+
+    child.once("close", (status) => finish({
+      status,
+      stdout: Buffer.concat(stdoutChunks).toString("utf8"),
+      stderr: Buffer.concat(stderrChunks).toString("utf8"),
+      error: timedOut ? new Error(`Process timed out after ${options.timeout}ms`) : undefined,
+    }));
+  });
+}
+
+function createAsyncPythonVerifier(runAsync) {
+  return async (python, { checkerScript, cwd, env } = {}) => {
+    const check = await runAsync(python, ["-I", "-B", checkerScript], {
+      cwd,
+      env,
+      timeout: 120_000,
+    });
+    if (check.error || check.status !== 0) {
+      throw new Error(`Python installation is incomplete; repair with frozen uv sync --reinstall. ${check.error?.message ?? (check.stdout || check.stderr || `exit ${check.status}`)}`);
+    }
+    const result = JSON.parse(check.stdout);
+    if (!Array.isArray(result.incomplete) || result.incomplete.length) {
+      throw new Error("Python installed-file check did not succeed");
+    }
+  };
+}
+
 export function createBrandState({
   skillRoot,
   release,
@@ -26,8 +111,15 @@ export function createBrandState({
   arch = process.arch,
   spawn,
   verifyPython,
+  prepareWaitMs = 2000,
 }) {
   const paths = () => resolveRuntimePaths({ skillRoot, env, cwd, homeDir });
+  const activeChildren = new Set();
+  const asyncSpawn = spawn ?? createAsyncSpawner(activeChildren);
+  const asyncVerifyPython = verifyPython ?? createAsyncPythonVerifier(asyncSpawn);
+  const preparingJobs = new Map();
+  const prepareErrors = new Map();
+
   let writeQueue = Promise.resolve();
   const serialized = (fn) => {
     const run = writeQueue.then(fn, fn);
@@ -80,16 +172,18 @@ export function createBrandState({
     for (const [id, spec] of Object.entries(envManifest.environments)) {
       const status = await inspectEnvironment(currentPaths, spec, { env, platform, arch });
       const domainEntry = domainById.get(id);
+      const isPreparing = preparingJobs.has(id);
       environments.push({
         id,
         language: spec.language,
         pythonVersion: spec.pythonVersion ?? null,
         modules: spec.modules ?? [],
         lockSha256: spec.lockSha256,
-        state: status.state,
+        state: isPreparing ? "preparing" : status.state,
         cacheDir: status.cacheDir,
         interpreter: status.interpreter,
-        reason: status.reason ?? null,
+        reason: isPreparing ? "正在按锁定依赖后台准备环境…" : (status.reason ?? null),
+        prepareError: prepareErrors.get(id) ?? null,
         prohibited: currentPaths.prohibited.has(id)
           || Boolean(domainEntry?.experimentId && currentPaths.prohibited.has(domainEntry.experimentId)),
       });
@@ -110,6 +204,11 @@ export function createBrandState({
         || Boolean(entry.sdkId && currentPaths.prohibited.has(entry.sdkId)),
     }));
 
+    const configuredCacheDir = typeof currentPaths.userConfig.cacheDir === "string"
+      && currentPaths.userConfig.cacheDir.trim()
+      ? currentPaths.userConfig.cacheDir.trim()
+      : "~/.openquantum/cache";
+
     return {
       schemaVersion: 1,
       release: {
@@ -123,7 +222,7 @@ export function createBrandState({
         cacheRoot: currentPaths.cacheRoot,
       },
       config: {
-        cacheDir: currentPaths.userConfig.cacheDir ?? "~/.openquantum/cache",
+        cacheDir: configuredCacheDir,
         prohibited: [...currentPaths.prohibited].sort(),
         computeThreads: currentPaths.executionDefaults.threads ?? null,
         computeTimeoutMs: currentPaths.executionDefaults.timeoutMs ?? null,
@@ -173,10 +272,14 @@ export function createBrandState({
       ...currentPaths.userConfig,
     };
     if (cacheDir !== undefined) {
-      if (cacheDir === null || cacheDir === "") {
+      if (cacheDir === null || (typeof cacheDir === "string" && !cacheDir.trim())) {
         delete nextConfig.cacheDir;
       } else if (typeof cacheDir === "string" && !cacheDir.includes("\0") && cacheDir.length <= 2048) {
-        nextConfig.cacheDir = cacheDir.trim();
+        const trimmed = cacheDir.trim();
+        if (!path.isAbsolute(trimmed) && !trimmed.startsWith("~/")) {
+          throw new Error("cacheDir 必须为绝对路径或以 ~/ 开头，以确保侧边栏与命令行共享同一缓存目录");
+        }
+        nextConfig.cacheDir = trimmed;
       } else {
         throw new Error("cacheDir 路径无效");
       }
@@ -211,16 +314,58 @@ export function createBrandState({
     if (!spec) throw new Error(`未找到内置环境锁: ${id}`);
     const entry = await findDomainEntry(currentPaths, id);
     assertNotProhibited(currentPaths, [id, entry?.id, entry?.experimentId, entry?.sdkId]);
-    const preparation = await prepareEnvironment(currentPaths, spec, {
-      env,
-      platform,
-      arch,
-      spawn,
-      verifyPython,
-    });
+
+    let job = preparingJobs.get(id);
+    if (!job) {
+      prepareErrors.delete(id);
+      const promise = prepareEnvironment(currentPaths, spec, {
+        env,
+        platform,
+        arch,
+        spawn: asyncSpawn,
+        verifyPython: asyncVerifyPython,
+      }).then(
+        (preparation) => {
+          preparingJobs.delete(id);
+          prepareErrors.delete(id);
+          return { ok: true, preparation };
+        },
+        (error) => {
+          preparingJobs.delete(id);
+          const message = error instanceof Error ? error.message : String(error);
+          prepareErrors.set(id, message);
+          return { ok: false, error };
+        },
+      );
+      job = { promise };
+      preparingJobs.set(id, job);
+    }
+
+    // Race against a short settle window so fast/cached prepares return immediately
+    // while cold installs never block the event loop or exceed MCP's 60s timeout.
+    const PENDING = Symbol("pending");
+    let timer = null;
+    const outcome = await Promise.race([
+      job.promise,
+      new Promise((resolve) => {
+        timer = setTimeout(() => resolve(PENDING), prepareWaitMs);
+        timer.unref?.();
+      }),
+    ]);
+    if (timer) clearTimeout(timer);
+
+    if (outcome === PENDING) {
+      return {
+        snapshot: await snapshot(),
+        preparation: { id, status: "preparing" },
+      };
+    }
+    if (!outcome.ok) {
+      throw outcome.error;
+    }
     return {
       snapshot: await snapshot(),
-      preparation,
+      preparation: outcome.preparation,
     };
   }
 
@@ -255,5 +400,14 @@ export function createBrandState({
     }
   }
 
-  return { snapshot, handleAction };
+  function close() {
+    for (const child of activeChildren) {
+      try {
+        child.kill("SIGTERM");
+      } catch { /* Ignore already-exited child. */ }
+    }
+    activeChildren.clear();
+  }
+
+  return { snapshot, handleAction, close };
 }

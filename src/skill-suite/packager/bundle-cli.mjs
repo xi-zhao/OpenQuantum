@@ -82,5 +82,5 @@ export async function bundleCli({ root, modeOutputDir }) {
   ].join("\n");
   await fs.writeFile(path.join(modeOutputDir, "THIRD_PARTY_NOTICES.md"), `${noticeDocument.trimEnd()}\n`, "utf8");
 
-  return { outfile, bundledPackages };
+  return { outfile, bundledPackages, metafile: result.metafile };
 }

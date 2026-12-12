@@ -195,7 +195,7 @@ export async function prepareEnvironment(
     }
     const modules = envSpec.modules ?? [];
     const juliaProgram = `using Pkg; VERSION == v"${juliaVersion}" || error("Use Julia ${juliaVersion} for this lock"); Pkg.instantiate(;allow_autoprecomp=false); Pkg.precompile(${JSON.stringify(modules)}); ${modules.map((name) => `Base.require(Main, Symbol(${JSON.stringify(name)}))`).join("; ")}`;
-    const run = spawn(juliaCommand, ["--startup-file=no", `--project=${projectDir}`, "-e", juliaProgram], {
+    const run = await spawn(juliaCommand, ["--startup-file=no", `--project=${projectDir}`, "-e", juliaProgram], {
       cwd: projectDir,
       stdio: ["ignore", "pipe", "pipe"],
       encoding: "utf8",
@@ -251,7 +251,7 @@ export async function prepareEnvironment(
       "--python",
       envSpec.pythonVersion || "3.12",
     ];
-    const run = spawn("uv", uvArgs, {
+    const run = await spawn("uv", uvArgs, {
       cwd: projectDir,
       stdio: ["ignore", "pipe", "pipe"],
       encoding: "utf8",
@@ -274,7 +274,7 @@ export async function prepareEnvironment(
     const finalPython = pythonExecutableFor(finalDir, platform);
     await fs.access(finalPython, platform === "win32" ? constants.F_OK : constants.X_OK);
     const checkerScript = path.join(paths.assetsRoot, "python", "check_python_install.py");
-    verifyPython(finalPython, { cwd: projectDir, env: baseEnv, checkerScript });
+    await verifyPython(finalPython, { cwd: projectDir, env: baseEnv, checkerScript });
 
     const pendingMarker = `${markerPath}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
     await fs.writeFile(pendingMarker, `${envSpec.lockSha256}\n`, "utf8");

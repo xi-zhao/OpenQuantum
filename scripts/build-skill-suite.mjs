@@ -91,7 +91,7 @@ export async function buildSkillSuite({
   );
 
   const verification = verify ? await verifySkillSuiteRelease(skillsOut) : null;
-  return { outputRoot, skillsOut, release, verification };
+  return { outputRoot, skillsOut, release, verification, cliMetafile: cli.metafile };
 }
 
 if (isMainModule(import.meta.url)) {
