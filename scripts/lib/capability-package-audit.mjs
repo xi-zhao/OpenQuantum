@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -655,7 +656,22 @@ function validateExecution(definition, projectRoot, surface, issues) {
   };
 }
 
-async function validateAudit(definition, projectRoot, packageRoot, issues) {
+const HISTORICAL_UNPINNED_PYTHON_LOCK_ALLOWLIST = new Set([
+  "quantum-information-audit@0.2.0",
+]);
+
+const REVIEWED_L3_CLOUD_NETWORK_EXCEPTIONS = Object.freeze({});
+
+function pathEntryExists(filePath) {
+  try {
+    fs.lstatSync(filePath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function validateAudit(definition, projectRoot, packageRoot, execution, issues) {
   const levelIndex = LEVELS.indexOf(definition.level);
   const label = `${definition.id}.audit`;
   const capabilityPath = path.join(packageRoot, "capability.yaml");
@@ -683,6 +699,79 @@ async function validateAudit(definition, projectRoot, packageRoot, issues) {
     const capability = await loadCapability(packageRoot);
     if (definition.level === "L3" && capability.manifest.acceptanceProfiles.length === 0) {
       issues.push(`${definition.id}: L3 requires at least one Acceptance Profile`);
+    }
+    const lockPath = path.join(packageRoot, "uv.lock");
+    if (pathEntryExists(lockPath)) {
+      const resolvedLock = inspectFile(
+        projectRoot,
+        `.agents/skills/${definition.id}/uv.lock`,
+        `${definition.id}.pythonLock`,
+        issues,
+      );
+      if (resolvedLock) {
+        const actualLockDigest = createHash("sha256")
+          .update(fs.readFileSync(resolvedLock))
+          .digest("hex");
+        const dependencies = Array.isArray(capability.manifest.dependencies)
+          ? capability.manifest.dependencies
+          : [];
+        const backendDependencies = dependencies.filter(
+          (dependency) => dependency.kind === "scientific-backend",
+        );
+        const manifestKey = `${definition.id}@${capability.manifest.version}`;
+        if (
+          definition.level === "L3" &&
+          backendDependencies.length === 0 &&
+          !HISTORICAL_UNPINNED_PYTHON_LOCK_ALLOWLIST.has(manifestKey)
+        ) {
+          issues.push(
+            `${definition.id}: L3 capability with uv.lock must declare at least one scientific-backend dependency matching uv.lock`,
+          );
+        }
+        for (const dependency of backendDependencies) {
+          if (dependency.digest !== actualLockDigest) {
+            issues.push(
+              `${definition.id}: dependency ${dependency.id} digest does not match uv.lock`,
+            );
+          }
+        }
+      }
+    }
+    const hasExternalMcp = execution.mcpServers.some((server) => server.source !== "package");
+    const externalTransfer = capability.manifest.permissions?.data?.externalTransfer;
+    const cloudProviders = Array.isArray(capability.manifest.permissions?.cloudCompute?.providers)
+      ? capability.manifest.permissions.cloudCompute.providers.filter((item) => typeof item === "string" && item.length > 0)
+      : [];
+    const networkDestinations = Array.isArray(capability.manifest.permissions?.network?.destinations)
+      ? capability.manifest.permissions.network.destinations
+      : [];
+    const reviewedException = Object.hasOwn(REVIEWED_L3_CLOUD_NETWORK_EXCEPTIONS, definition.id)
+      ? REVIEWED_L3_CLOUD_NETWORK_EXCEPTIONS[definition.id]
+      : null;
+    const hasAuditedCloudNetworkBasis =
+      reviewedException !== null &&
+      capability.manifest.permissions?.cloudCompute?.allowed === true &&
+      cloudProviders.length > 0 &&
+      cloudProviders.every((provider) => reviewedException.providers.includes(provider)) &&
+      networkDestinations.length > 0 &&
+      networkDestinations.every((dest) => reviewedException.destinations.includes(dest)) &&
+      (externalTransfer === "allowlisted" || externalTransfer === "allowed") &&
+      execution.mcpServers.some(
+        (server) =>
+          server.effectEvidence === "reviewed-source" &&
+          typeof server.effectEvidenceRef === "string" &&
+          server.effectEvidenceRef.replaceAll("\\", "/") === reviewedException.effectEvidenceRef &&
+          fs.existsSync(path.resolve(projectRoot, reviewedException.effectEvidenceRef)),
+      );
+    if (
+      definition.level === "L3" &&
+      !hasExternalMcp &&
+      !hasAuditedCloudNetworkBasis &&
+      capability.manifest.permissions?.network?.mode !== "none"
+    ) {
+      issues.push(
+        `${definition.id}: offline L3 capability must declare permissions.network.mode: none`,
+      );
     }
     return {
       manifest: path.relative(projectRoot, capability.manifestPath),
@@ -734,23 +823,26 @@ function validateMaterialization(definition, projectRoot, issues) {
     inspectFile(projectRoot, check, `${label}.checks[${index}]`, issues);
   }
   const { resultRoot, replayChecks } = definition.materialization;
-  if (resultRoot !== undefined && (typeof resultRoot !== "string"
-    || !/^results\/openquantum\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(resultRoot)
-    || resultRoot !== `results/openquantum/${definition.id}`)) {
+  if (
+    typeof resultRoot !== "string" ||
+    !/^results\/openquantum\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(resultRoot) ||
+    resultRoot !== `results/openquantum/${definition.id}`
+  ) {
     issues.push(`${label}.resultRoot must be the capability's canonical workspace results directory`);
   }
-  if (replayChecks !== undefined) {
-    if (!Array.isArray(replayChecks) || replayChecks.length === 0
-      || new Set(replayChecks).size !== replayChecks.length
-      || !replayChecks.every(check => definition.materialization.checks.includes(check))) {
-      issues.push(`${label}.replayChecks must be a non-empty unique subset of checks`);
-    }
+  if (
+    !Array.isArray(replayChecks) ||
+    replayChecks.length === 0 ||
+    new Set(replayChecks).size !== replayChecks.length ||
+    !replayChecks.every(check => definition.materialization.checks.includes(check))
+  ) {
+    issues.push(`${label}.replayChecks must be a non-empty unique subset of checks`);
   }
   return {
     adapter: definition.materialization.adapter,
     checks: definition.materialization.checks,
-    ...(resultRoot === undefined ? {} : { resultRoot }),
-    ...(replayChecks === undefined ? {} : { replayChecks }),
+    resultRoot,
+    replayChecks,
   };
 }
 
@@ -791,6 +883,7 @@ async function inspectPackage(definition, projectRoot, executionSurface) {
     definition,
     projectRoot,
     packageRoot,
+    execution,
     issues,
   );
   const materialization = validateMaterialization(
