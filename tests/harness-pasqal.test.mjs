@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -30,7 +30,7 @@ test("Harness discovers Pasqal, executes the real offline pipeline and Pulser To
   const root = process.cwd();
   const sdk = await describeSdk(root, "pulser-dynamics");
   assert.equal(sdk.environmentState, "prepared");
-  const sandbox = await mkdtemp(path.join(tmpdir(), "oq-pasqal-harness-"));
+  const sandbox = await mkdtemp(path.join(await realpath(tmpdir()), "oq-pasqal-harness-"));
   const harnessHome = path.join(sandbox, "dsh");
   const skill = path.join(root, ".agents/skills/pasqal-experiments");
   const plan = path.join(sandbox, "plan.json"), raw = path.join(sandbox, "raw.json"), report = path.join(sandbox, "report.json");

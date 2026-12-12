@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -41,7 +41,7 @@ async function waitFor(probe, description, timeoutMs = 30_000) {
 
 test("Harness discovers all 66 open workflows and executes SDK examples through its existing shell Tool", { skip: process.env.OPENQUANTUM_REAL_ALGORITHMS !== "1", timeout: 120_000 }, async (t) => {
   const root = process.cwd();
-  const sandbox = await mkdtemp(path.join(tmpdir(), "oq-open-algorithms-harness-"));
+  const sandbox = await mkdtemp(path.join(await realpath(tmpdir()), "oq-open-algorithms-harness-"));
   const harnessHome = path.join(sandbox, "dsh");
   const python = path.join(root, "examples/quantum-algorithms/.venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
   const runner = path.join(root, "examples/quantum-algorithms/run.py");
