@@ -195,6 +195,7 @@ Skill 与 Tool 在概念和发行版 policy 中都相互独立：Skill-only、To
 - [扩展治理清单（2026-11-26 快照）](architecture/EXTENSION_GOVERNANCE.md)：记录 2026-11-26 成熟度与边界加固快照及 2026-09-24 历史逐项决定；当前主线为 202 个 Capability、194 个 Skill、91 个 MCP 连接与 122 个 SDK 环境，实时数量运行 `npm run governance:audit`。
 - [ADR-002：Harness 原生扩展优先](architecture/ADR-002-HARNESS-NATIVE-EXTENSIONS-FIRST.md)：当前有效。
 - [ADR-003：Desktop 作为 Host Adapter](architecture/ADR-003-DESKTOP-AS-HARNESS-HOST-ADAPTER.md)：当前有效。
+- [ADR-004：跨宿主纯 Agent Skills 套件与双层品牌壳](architecture/ADR-004-RUNTIME-AGNOSTIC-SKILL-SUITE.md)：当前有效。
 - [ADR-001：知情审批默认拒绝](architecture/ADR-001-INFORMED-APPROVAL-FAIL-CLOSED.md)：历史记录，已由 Harness 原生审批机制取代，不是当前实现契约。
 - [MVP 历史开发计划](roadmap/DEVELOPMENT_PLAN.md)：历史路线；当前事实以配置、测试和架构审计为准。
 
