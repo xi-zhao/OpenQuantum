@@ -17,7 +17,9 @@ export async function apply(ctx, { root, nodeExecutable, directory = path.join(p
   new CapabilityInterface();
   ctx.effect(() => () => application.close(), "openquantum: drain preparations and calls");
   ctx.on("credentials/reference-updated", () => application.settings.changed());
-  const source = await fs.readFile(path.join(root, "dist/chatgpt/app.html"), "utf8");
+  const desktopHtmlPath = path.join(root, "dist/desktop/app.html");
+  const htmlPath = await fs.access(desktopHtmlPath).then(() => desktopHtmlPath, () => path.join(root, "dist/chatgpt/app.html"));
+  const source = await fs.readFile(htmlPath, "utf8");
   const html = source.replace("<head>", '<head><meta name="openquantum-host" content="Desktop">');
   ctx.effect(() => ctx.webServer.tapIndex(value => value.replace("</head>", '<meta name="openquantum-on-demand" content="true"></head>')));
   ctx.effect(() => ctx.webServer.register({ kind: "exact", path: "/openquantum/settings", handler(request, response) {

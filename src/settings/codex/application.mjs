@@ -67,7 +67,13 @@ export class Settings {
   }
   skills(codex) {
     return this.backend.sourceCapabilities.filter(item => item.status === "available" && item.skill).map(item => {
-      return { id: item.id, title: item.title, description: item.summary ?? item.description, category: capabilityCategory(item.id), tools: item.tools, enabled: this.skillPolicy.enabled(codex, item.id) };
+      const enabled = this.skillPolicy.enabled(codex, item.id);
+      return {
+        id: item.id, title: item.title, description: item.summary ?? item.description,
+        category: capabilityCategory(item.id), tools: item.tools, enabled,
+        modelInvocable: enabled && item.modelInvocable !== false,
+        userInvocable: enabled && item.userInvocable !== false,
+      };
     });
   }
   async operationOverrides(config) {

@@ -24,9 +24,10 @@ if (args[0] === "--version") {
   const source = args[0] === "--source";
   if (!source && !existsSync(native)) throw new Error(`Install the original DSH Desktop ${DESKTOP_SOURCE.version}: https://github.com/anywhere-labs/dsh-desktop/releases/tag/v${DESKTOP_SOURCE.version}`);
   if (!source) await verifyNativeDesktop(native);
-  if (!existsSync(path.join(projectRoot, "dist/chatgpt/app.html")) || !existsSync(path.join(projectRoot, "dist/chatgpt/capabilities.json"))) {
+  const desktopArtifacts = path.join(projectRoot, "dist/desktop");
+  if (!existsSync(path.join(desktopArtifacts, "app.html")) || !existsSync(path.join(desktopArtifacts, "capabilities.json"))) {
     const { buildChatgpt } = await import("./build-chatgpt.mjs");
-    await buildChatgpt({ root: projectRoot });
+    await buildChatgpt({ root: projectRoot, output: desktopArtifacts, host: "desktop" });
   }
   const executable = source ? process.execPath : native;
   const argv = source ? [path.join(await requireDesktopBuild(projectRoot), "lib/bin.js")] : [];

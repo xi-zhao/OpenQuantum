@@ -18,6 +18,9 @@ export function boundedSchema(schema, limits = DEFAULT_BACKEND_LIMITS) {
     execution.timeoutMs = { type: "integer", minimum: 1, maximum: limits.timeoutMs, default: limits.timeoutMs };
     execution.maxOutputBytes = { type: "integer", minimum: 1, maximum: limits.maxOutputBytes, default: limits.maxOutputBytes };
     execution.threads = { type: "integer", minimum: 1, maximum: limits.threads, default: 1 };
+    if (Array.isArray(projected.required)) {
+      projected.required = projected.required.filter(key => key !== "execution");
+    }
   }
   return projected;
 }
@@ -91,7 +94,7 @@ export function createToolBackend({ catalog, limits, connect, createExternal }) 
         if (route.provider.kind === "external") {
           const result = await external.call(route.provider.key, args, { signal: combined, authorize,
             values: lifecycle.values ?? (async () => values), acquire: lifecycle.acquire ?? (async () => ({ release: async () => {} })) });
-          if (Buffer.byteLength(JSON.stringify(result)) > limits.maxOutputBytes) throw new Error("Tool output exceeds the ChatGPT result budget");
+          if (Buffer.byteLength(JSON.stringify(result)) > limits.maxOutputBytes) throw new Error("Tool output exceeds the configured result budget");
           // The external adapter redacts credentials read during this call,
           // including a newer generation than the initial values snapshot.
           return result;
@@ -105,7 +108,7 @@ export function createToolBackend({ catalog, limits, connect, createExternal }) 
         if (!await authorize()) throw new Error("Tool 已停用");
         combined.throwIfAborted();
         const result = await client.callTool({ name, arguments: args }, undefined, { timeout: limits.timeoutMs, signal: combined });
-        if (Buffer.byteLength(JSON.stringify(result)) > limits.maxOutputBytes) throw new Error("Tool output exceeds the ChatGPT result budget");
+        if (Buffer.byteLength(JSON.stringify(result)) > limits.maxOutputBytes) throw new Error("Tool output exceeds the configured result budget");
         const secrets = (secretFields[route.provider.key] ?? []).map(field => values[field]).filter(Boolean);
         return redactToolResult(result, secrets);
       } catch (error) {

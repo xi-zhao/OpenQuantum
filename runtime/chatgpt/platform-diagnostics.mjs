@@ -3,6 +3,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { parse } from "yaml";
 import { createBackend } from "./backend.mjs";
 import { Settings, skillEnabled } from "../../src/settings/codex/application.mjs";
 
@@ -44,8 +45,10 @@ export async function diagnoseCodex({ root, pluginRoot, environment = process.en
       ["model.tool-calling", "model", "本机 MCP 探针不等于模型在同一聊天成功调用。", "在同一聊天完成选择、准备与 Tool 调用，核对真实结果。"],
     ]) add(id, layer, "not_checked", reason, next);
     const counts = checks.reduce((sum, item) => { sum[item.status === "not_checked" ? "notChecked" : item.status]++; return sum; }, { pass: 0, warn: 0, fail: 0, notChecked: 0 });
-    const report = { schemaVersion: "1.0", capability: { id: "platform-diagnostics", version: release.version }, generatedAt: new Date().toISOString(),
-      status: counts.fail ? "blocked" : "degraded", checks, summary: { statement: "Codex 本机插件诊断；宿主界面、当前模型与科学验收分别保留未检查状态。", counts } };
+    const manifest = parse(await fs.readFile(path.join(root, ".agents/skills/platform-diagnostics/capability.yaml"), "utf8"));
+    const capabilityVersion = String(manifest?.version ?? "");
+    const report = { schemaVersion: "1.0", capability: { id: "platform-diagnostics", version: capabilityVersion }, generatedAt: new Date().toISOString(),
+      status: counts.fail ? "blocked" : "degraded", checks, summary: { statement: `Codex 本机插件诊断（产品版本 ${release.version}）；宿主界面、当前模型与科学验收分别保留未检查状态。`, counts } };
     const { validateReport } = await import(pathToFileURL(path.join(root, ".agents/skills/platform-diagnostics/validators/validate-report.mjs")));
     const errors = validateReport(report);
     if (errors.length) throw new Error(`诊断报告校验失败：${errors.join("; ")}`);

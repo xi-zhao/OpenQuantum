@@ -26,8 +26,10 @@ export function localComputeEnvironment(environment, execution = {}) {
     delete value[key];
     if (process.env[key]) value[key] = process.env[key];
   }
-  if (execution.threads !== undefined) {
-    for (const key of ["OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMBA_NUM_THREADS", "JULIA_NUM_THREADS"]) value[key] = String(execution.threads);
+  const defaultThreads = configuredInteger("OPENQUANTUM_COMPUTE_THREADS");
+  const threads = execution.threads ?? (defaultThreads > 0 ? defaultThreads : undefined);
+  if (threads !== undefined) {
+    for (const key of ["OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMBA_NUM_THREADS", "JULIA_NUM_THREADS"]) value[key] = String(threads);
   }
   return value;
 }
