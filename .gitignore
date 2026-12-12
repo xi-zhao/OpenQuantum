@@ -19,6 +19,11 @@ results/
 .env
 .env.*
 !.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.keystore
 
 # Test and coverage output
 coverage/
@@ -36,6 +41,7 @@ Thumbs.db
 
 # Tool-local settings
 .claude/settings.local.json
+.claude/launch.json
 temp/
 
 # Retain the original logs referenced by versioned SDK verification receipts.
