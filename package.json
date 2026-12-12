@@ -125,6 +125,7 @@
     "skill-suite:build": "node scripts/build-skill-suite.mjs",
     "skill-suite:check": "node scripts/build-skill-suite.mjs --verify-only",
     "skill-suite:test": "node --test tests/skill-suite-runtime.test.mjs tests/skill-suite-build.test.mjs",
+    "skill-suite:live": "OPENQUANTUM_REAL_SKILL_SUITE=1 node --test tests/skill-suite-live.test.mjs",
     "sdk:list": "node scripts/sdk-access.mjs list",
     "sdk:inventory": "node scripts/sdk-access.mjs inventory",
     "sdk:inventory:check": "node scripts/audit-sdk-integration.mjs --check",
