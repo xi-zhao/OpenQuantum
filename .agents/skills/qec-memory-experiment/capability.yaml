@@ -9,7 +9,7 @@ maturity:
     - id: local-observations-2026-11-25
       kind: eval-report
       path: evals/evidence-phase5.json
-      sha256: 600cc2e33cee90f19a85bd017c525c525f6bed8e81daa69d0ac4cb474a324a16
+      sha256: 844a76aec362f0c35051776e9df263c9e822cd05866186a8b87755a11c41018b
 skill:
   name: qec-memory-experiment
   entrypoint: SKILL.md

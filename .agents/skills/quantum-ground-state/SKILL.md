@@ -22,10 +22,10 @@ description: 求解并科学验收用户提供的二量子位实 Pauli Hamiltoni
 3. 普通用户请求调用原生 Tool `solve_and_validate_ground_state`；它在一次确定性调用内生成六类事实并运行独立 Validator。
 4. facts-only 求解和已物化 Result Package 重验是内部 solver/Validator 接口，不增加到模型可见 Tool surface。
 5. 组合 Tool 自己的 `provenance.complete` 必须保持 `not_checked`；不得伪造 Session、路径或摘要让它通过。
-6. OpenQuantum 的可信 Host Plugin 从真实 Session/Tool 身份进入内部 Scientific Result Adapter；
+6. DSH 中，OpenQuantum 的可信 Host Plugin 从真实 Session/Tool 身份进入内部 Scientific Result Adapter；
    Materializer 使用 `ctx.fs` 物化、重读和校验 Result Package，Validator 只对重读后的结构化
    证据产生 observations，central Acceptance Builder 再汇聚 Acceptance Profile、observations 和
-   provenance 推导科学结论。
+   provenance 推导科学结论。Codex 目前复用共享计算与独立 observations（`provenance.complete=not_checked`），不具备这条 Harness 会话物化与 central Acceptance 链，不得宣称已生成 Acceptance Report。
 7. 需要评分或复现时，分别生成 Score Report 或 Reproduction Report；不得从运行完成推导它们。
 
 本地事实求解命令：

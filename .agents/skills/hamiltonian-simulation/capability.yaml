@@ -9,7 +9,7 @@ maturity:
     - id: local-observations-2026-11-25
       kind: eval-report
       path: evals/evidence-phase5.json
-      sha256: 3841016a4ad6cd5d2ca1841fa03b69ce5fd570bcd81d93142ab2cd9c41dfe132
+      sha256: 7b01afbf131156e72dcd14a8dccd38aa5b6beec099b9ca4b099131f16e24c2eb
 skill:
   name: hamiltonian-simulation
   entrypoint: SKILL.md

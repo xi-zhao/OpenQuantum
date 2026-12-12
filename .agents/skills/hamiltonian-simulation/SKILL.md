@@ -60,3 +60,4 @@ Harness Materializer 原子保存并重读证据后再次调用独立 Validator�
 中央 Acceptance Report 和确定性可读报告；Session 日志保存可回放的 Result Commit。
 缺失或不兼容的独立参考产生 conditional，数值不一致产生 failed，证据字节篡改阻止发布验收。
 `reproductionProfiles: []`，不宣称另行完成独立科学复现。
+DSH 具备上述 Harness 会话物化与 central Acceptance 链；Codex 目前仅复用计算与执行期独立 observations（`provenance.complete=not_checked`），不具备该会话验收链，不得宣称已生成 Acceptance Report。
