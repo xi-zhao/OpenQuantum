@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs/promises";
+import { isBuiltin } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { parse } from "yaml";
@@ -21,6 +22,10 @@ const FORBIDDEN_HOST_PATTERNS = Object.freeze([
   /\bexecute_openquantum_tool\b/,
   /\bopen_openquantum_settings\b/,
   /Desktop\s*执行约定/,
+  /``oq\.mjs``/,
+  /\bnode\s+scripts\/(?:setup-[a-z0-9-]+|sdk-access)\.mjs\b/,
+  /\bnpm\s+run\s+capability:[a-z0-9:-]+\b/,
+  /Harness\s+MCP\s+Client/,
 ]);
 
 async function listFilesRecursive(dir) {
@@ -73,12 +78,18 @@ export async function verifySkillSuiteRelease(skillsRoot) {
   const playbookFiles = new Set(await fs.readdir(path.join(modeDir, "playbooks")));
   assert.ok(principleFiles.size >= 10, "Gate 3 failed: expected >= 10 principle files");
   assert.ok(playbookFiles.size >= 10, "Gate 3 failed: expected >= 10 playbook files");
+  let matchedPrinciples = 0;
   for (const match of modeMd.matchAll(/^- `([a-z0-9-]+)` \(/gm)) {
     assert.ok(principleFiles.has(`${match[1]}.md`), `Gate 3 failed: missing principle ${match[1]}.md`);
+    matchedPrinciples += 1;
   }
+  assert.ok(matchedPrinciples >= 10, `Gate 3 failed: expected >= 10 principle references in SKILL.md, matched ${matchedPrinciples}`);
+  let matchedPlaybooks = 0;
   for (const match of modeMd.matchAll(/-> `([a-z0-9-]+\.md)`/g)) {
     assert.ok(playbookFiles.has(match[1]), `Gate 3 failed: missing playbook ${match[1]}`);
+    matchedPlaybooks += 1;
   }
+  assert.ok(matchedPlaybooks >= 10, `Gate 3 failed: expected >= 10 playbook references in SKILL.md, matched ${matchedPlaybooks}`);
   await fs.access(path.join(modeDir, "worker.md"));
 
   // Gate 4 & Gate 5: zero escaped relative links & zero forbidden host strings across all markdown files.
@@ -104,12 +115,15 @@ export async function verifySkillSuiteRelease(skillsRoot) {
     }
   }
 
-  // Gate 6: scripts/oq.mjs has zero non-node:* external imports and THIRD_PARTY_NOTICES covers metafile packages.
+  // Gate 6: scripts/oq.mjs has zero non-node:* static/dynamic/require external imports and THIRD_PARTY_NOTICES covers metafile packages.
   const cliSource = await fs.readFile(path.join(modeDir, "scripts/oq.mjs"), "utf8");
-  const imports = [...cliSource.matchAll(/^\s*import\s+[^"'\n]*["']([^"']+)["']/gm)].map((m) => m[1]);
-  assert.ok(imports.length > 0, "Gate 6 failed: expected node:* imports in oq.mjs");
-  for (const specifier of imports) {
-    assert.ok(specifier.startsWith("node:"), `Gate 6 failed: non-node import "${specifier}" in bundled oq.mjs`);
+  const staticImports = [...cliSource.matchAll(/(?:^|\n)\s*import\s+(?:[\s\S]*?\s+from\s+)?["']([^"']+)["']/g)].map((m) => m[1]);
+  const dynamicImports = [...cliSource.matchAll(/\bimport\(\s*["']([^"']+)["']\s*\)/g)].map((m) => m[1]);
+  const cjsRequires = [...cliSource.matchAll(/\b__require\(\s*["']([^"']+)["']\s*\)/g)].map((m) => m[1]);
+  const allSpecifiers = [...staticImports, ...dynamicImports, ...cjsRequires];
+  assert.ok(staticImports.length > 0, "Gate 6 failed: expected node:* imports in oq.mjs");
+  for (const specifier of allSpecifiers) {
+    assert.ok(isBuiltin(specifier), `Gate 6 failed: non-builtin import "${specifier}" in bundled oq.mjs`);
   }
   const releaseJson = JSON.parse(await fs.readFile(path.join(modeDir, "assets/release.json"), "utf8"));
   const noticesText = await fs.readFile(path.join(modeDir, "THIRD_PARTY_NOTICES.md"), "utf8");

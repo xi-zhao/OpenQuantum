@@ -63,9 +63,13 @@ export function resolveRuntimePaths({
   const cacheRoot = path.resolve(rawCacheRoot.startsWith("~/") ? path.join(homeDir, rawCacheRoot.slice(2)) : rawCacheRoot);
   const prohibited = new Set(
     Array.isArray(userConfig.prohibited)
-      ? userConfig.prohibited.filter((item) => typeof item === "string" && item.trim())
+      ? userConfig.prohibited.filter((item) => typeof item === "string" && item.trim()).map((item) => item.trim())
       : [],
   );
+  const executionDefaults = {
+    ...(Number.isSafeInteger(userConfig.computeThreads) && userConfig.computeThreads > 0 ? { threads: userConfig.computeThreads } : {}),
+    ...(Number.isSafeInteger(userConfig.computeTimeoutMs) && userConfig.computeTimeoutMs >= 0 ? { timeoutMs: userConfig.computeTimeoutMs } : {}),
+  };
   return Object.freeze({
     skillRoot: resolvedSkillRoot,
     assetsRoot: path.join(resolvedSkillRoot, "assets"),
@@ -74,6 +78,7 @@ export function resolveRuntimePaths({
     cacheRoot,
     workspaceRoot: path.resolve(cwd),
     userConfig: Object.freeze({ ...userConfig }),
+    executionDefaults: Object.freeze(executionDefaults),
     prohibited,
   });
 }

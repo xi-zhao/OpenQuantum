@@ -118,6 +118,23 @@ export function verificationExitCode(verifyOutput) {
 export function boundedStdoutJson(payload, maxBytes = MAX_STDOUT_BYTES) {
   const text = `${JSON.stringify(payload, null, 2)}\n`;
   if (Buffer.byteLength(text, "utf8") <= maxBytes) return text;
+
+  if (Array.isArray(payload.matches)) {
+    const trimmed = [...payload.matches];
+    while (trimmed.length > 0) {
+      trimmed.pop();
+      const candidate = `${JSON.stringify({
+        schemaVersion: payload.schemaVersion ?? 1,
+        query: payload.query ?? "",
+        matches: trimmed,
+        totalMatches: payload.matches.length,
+        truncatedForStdout: true,
+        note: "Matches trimmed to stay within the 16 KiB stdout budget; narrow --search or pass a smaller --limit.",
+      }, null, 2)}\n`;
+      if (Buffer.byteLength(candidate, "utf8") <= maxBytes) return candidate;
+    }
+  }
+
   const compact = {
     schemaVersion: payload.schemaVersion ?? 1,
     experiment: payload.experiment ?? null,
@@ -125,7 +142,7 @@ export function boundedStdoutJson(payload, maxBytes = MAX_STDOUT_BYTES) {
     outDir: payload.outDir ?? null,
     requestSha256: payload.requestSha256 ?? null,
     factsSha256: payload.factsSha256 ?? null,
-    claim: payload.claim ?? null,
+    claim: payload.claim ? { type: payload.claim.type ?? null, verdict: payload.claim.verdict ?? null } : undefined,
     verification: payload.verification ? {
       status: payload.verification.status,
       independentReferenceUsed: payload.verification.independentReferenceUsed,
@@ -135,9 +152,22 @@ export function boundedStdoutJson(payload, maxBytes = MAX_STDOUT_BYTES) {
       })),
     } : undefined,
     files: payload.files ?? undefined,
+    observationsPath: payload.observationsPath ?? undefined,
     scientificAcceptance: payload.scientificAcceptance ?? "not_evaluated",
     truncatedForStdout: true,
-    note: "Full evidence was written to disk; stdout was truncated to stay within the 16 KiB context budget.",
+    note: payload.outDir || payload.observationsPath
+      ? "Full evidence was written to disk; stdout was truncated to stay within the 16 KiB context budget."
+      : "Output was truncated to stay within the 16 KiB context budget.",
   };
-  return `${JSON.stringify(compact, null, 2)}\n`;
+  const compactText = `${JSON.stringify(compact, null, 2)}\n`;
+  if (Buffer.byteLength(compactText, "utf8") <= maxBytes) return compactText;
+
+  const minimal = `${JSON.stringify({
+    schemaVersion: payload.schemaVersion ?? 1,
+    experiment: payload.experiment ?? null,
+    verificationStatus: payload.verification?.status ?? null,
+    scientificAcceptance: payload.scientificAcceptance ?? "not_evaluated",
+    truncatedForStdout: true,
+  }, null, 2)}\n`;
+  return minimal;
 }

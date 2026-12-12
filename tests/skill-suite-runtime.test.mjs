@@ -338,11 +338,12 @@ test("EnvStore prepare is idempotent, strips secrets, cleans failed staging, and
   assert.match(cloudIo.err, /CLOUD_SUBMISSION_DISABLED/);
 });
 
-test("boundedStdoutJson caps oversized payloads within 16 KiB", () => {
+test("boundedStdoutJson caps oversized payloads within 16 KiB including search matches", () => {
   const huge = {
     schemaVersion: 1,
     experiment: "qec-memory",
     execution: "completed",
+    claim: { type: "x", verdict: "v", giant: "x".repeat(MAX_STDOUT_BYTES * 2) },
     summary: { giantArray: "x".repeat(MAX_STDOUT_BYTES * 3) },
     files: { facts: "/tmp/facts.json" },
     scientificAcceptance: "not_evaluated",
@@ -352,4 +353,139 @@ test("boundedStdoutJson caps oversized payloads within 16 KiB", () => {
   const parsed = JSON.parse(rendered);
   assert.equal(parsed.truncatedForStdout, true);
   assert.equal(parsed.files.facts, "/tmp/facts.json");
+
+  const hugeSearch = {
+    schemaVersion: 1,
+    query: "quantum",
+    matches: Array.from({ length: 120 }, (_, i) => ({
+      id: `sdk-${i}`,
+      summary: "s".repeat(220),
+    })),
+  };
+  const searchRendered = boundedStdoutJson(hugeSearch);
+  assert.ok(Buffer.byteLength(searchRendered, "utf8") <= MAX_STDOUT_BYTES);
+  const searchParsed = JSON.parse(searchRendered);
+  assert.equal(searchParsed.truncatedForStdout, true);
+  assert.equal(searchParsed.query, "quantum");
+  assert.ok(Array.isArray(searchParsed.matches));
+  assert.doesNotMatch(searchParsed.note, /written to disk/);
+});
+
+test("hardening regressions: prototype keys, flag validation, malformed QEC verdict, canonical requestSha256, and lock recovery", async (t) => {
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "oq-runtime-harden-"));
+  t.after(() => fs.rm(tmp, { recursive: true, force: true }));
+  const skillRoot = path.join(tmp, "skill");
+  await fs.mkdir(path.join(skillRoot, "domains"), { recursive: true });
+  await fs.mkdir(path.join(skillRoot, "assets/envs/demo-sdk"), { recursive: true });
+  await fs.mkdir(path.join(skillRoot, "assets/python"), { recursive: true });
+  await fs.writeFile(path.join(skillRoot, "assets/python/check_python_install.py"), "# stub\n");
+  await fs.writeFile(path.join(skillRoot, "assets/envs/manifest.json"), JSON.stringify({ schemaVersion: 1, environments: {} }));
+
+  // Prototype keys must not hit Object.prototype methods.
+  for (const key of ["constructor", "toString", "__proto__"]) {
+    const io = makeBuffers();
+    const code = await runCli(["inspect", key], { skillRoot, homeDir: tmp, cwd: tmp, stdout: io.stdout, stderr: io.stderr });
+    assert.equal(code, 1);
+    assert.match(io.err, /Unknown capability/);
+  }
+
+  // Unknown flags and invalid --limit fail explicitly; --flag=value works.
+  const badFlagIo = makeBuffers();
+  assert.equal(await runCli(["inspect", "--bogus", "x"], { skillRoot, homeDir: tmp, cwd: tmp, stdout: badFlagIo.stdout, stderr: badFlagIo.stderr }), 1);
+  assert.match(badFlagIo.err, /Unknown flag/);
+
+  const badLimitIo = makeBuffers();
+  assert.equal(await runCli(["inspect", "--search=q", "--limit=-5"], { skillRoot, homeDir: tmp, cwd: tmp, stdout: badLimitIo.stdout, stderr: badLimitIo.stderr }), 1);
+  assert.match(badLimitIo.err, /--limit must be an integer/);
+
+  // Malformed QEC facts report verdict "unknown" and invalid requests never invoke replay.
+  const badReqFile = path.join(tmp, "bad-qec-req.json");
+  const badFactsFile = path.join(tmp, "bad-qec-facts.json");
+  await fs.writeFile(badReqFile, JSON.stringify({ basis: "x", distance: 4, rounds: 1, shots: 1, physicalErrorRate: 0, seed: 1 }));
+  await fs.writeFile(badFactsFile, JSON.stringify({ malformed: true }));
+  let replayCalled = false;
+  const qecIo = makeBuffers();
+  const qecCode = await runCli(
+    ["verify", "qec-memory", `--request=${badReqFile}`, `--result=${badFactsFile}`],
+    {
+      skillRoot,
+      homeDir: tmp,
+      cwd: tmp,
+      replayImplementation: async () => { replayCalled = true; return {}; },
+      stdout: qecIo.stdout,
+      stderr: qecIo.stderr,
+    },
+  );
+  assert.equal(qecCode, 2);
+  assert.equal(replayCalled, false);
+  assert.equal(JSON.parse(qecIo.out).claim.verdict, "unknown");
+
+  // Minified request produces identical requestSha256 across run and verify.
+  const fixturePath = path.join(REPO_ROOT, ".agents/skills/quantum-ground-state/evals/fixtures/requests/protocol-fixture.json");
+  const minReqPath = path.join(tmp, "min-qgs.json");
+  await fs.writeFile(minReqPath, JSON.stringify(JSON.parse(await fs.readFile(fixturePath, "utf8"))));
+  const runOut = path.join(tmp, "exp-min");
+  const rIo = makeBuffers();
+  assert.equal(await runCli(["run", "qgs", "--input", "min-qgs.json", "--out", "exp-min"], { skillRoot, homeDir: tmp, cwd: tmp, stdout: rIo.stdout, stderr: rIo.stderr }), 0);
+  const vIo = makeBuffers();
+  assert.equal(await runCli(["verify", "qgs", "--request", "min-qgs.json", "--result", "exp-min"], { skillRoot, homeDir: tmp, cwd: tmp, stdout: vIo.stdout, stderr: vIo.stderr }), 0);
+  assert.equal(JSON.parse(rIo.out).requestSha256, JSON.parse(vIo.out).requestSha256);
+  assert.ok(await fs.stat(path.join(runOut, "evidence/observations.json")));
+
+  // Invalid Julia version injection fails closed before spawning.
+  const juliaLock = path.join(skillRoot, "assets/envs/demo-sdk/Manifest.toml");
+  await fs.writeFile(juliaLock, "julia = 1\n");
+  const juliaSha = createHash("sha256").update("julia = 1\n").digest("hex");
+  const paths = resolveRuntimePaths({ skillRoot, homeDir: tmp, cwd: tmp });
+  await assert.rejects(
+    prepareEnvironment(paths, {
+      id: "demo-sdk",
+      language: "julia",
+      juliaVersion: '1.12.7"); run(`id`)',
+      projectDir: "envs/demo-sdk",
+      lockFile: "Manifest.toml",
+      lockSha256: juliaSha,
+      manifestSha256: juliaSha,
+      modules: [],
+      platforms: null,
+      scripts: {},
+    }, { spawn: () => { throw new Error("must not spawn"); } }),
+    /Invalid Julia version/,
+  );
+
+  // Stale dead-PID prepare lock is recovered and uv builds directly in finalDir (no staging relocation).
+  const uvLock = path.join(skillRoot, "assets/envs/demo-sdk/uv.lock");
+  await fs.writeFile(uvLock, "version = 2\n");
+  const uvSha = createHash("sha256").update("version = 2\n").digest("hex");
+  const pySpec = {
+    id: "demo-sdk",
+    language: "python",
+    pythonVersion: "3.12",
+    projectDir: "envs/demo-sdk",
+    lockFile: "uv.lock",
+    lockSha256: uvSha,
+    manifestSha256: uvSha,
+    modules: [],
+    platforms: null,
+    scripts: {},
+  };
+  const finalDir = envCacheDir(paths, pySpec);
+  await fs.mkdir(path.dirname(finalDir), { recursive: true });
+  await fs.writeFile(`${finalDir}.lock`, JSON.stringify({ pid: 999999999, createdAt: "2020-01-01T00:00:00Z" }));
+  const realFs = await import("node:fs");
+  let uvEnvTarget = null;
+  const res = await prepareEnvironment(paths, pySpec, {
+    spawn: (_cmd, _args, options) => {
+      uvEnvTarget = options.env.UV_PROJECT_ENVIRONMENT;
+      const binDir = path.join(uvEnvTarget, process.platform === "win32" ? "Scripts" : "bin");
+      const pyPath = path.join(binDir, process.platform === "win32" ? "python.exe" : "python");
+      realFs.mkdirSync(binDir, { recursive: true });
+      realFs.writeFileSync(pyPath, "#!/bin/sh\nexit 0\n");
+      if (process.platform !== "win32") realFs.chmodSync(pyPath, 0o755);
+      return { status: 0, stdout: "", stderr: "" };
+    },
+    verifyPython: () => {},
+  });
+  assert.equal(res.status, "prepared");
+  assert.equal(uvEnvTarget, finalDir);
 });

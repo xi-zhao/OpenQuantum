@@ -17,14 +17,26 @@ function git(root, args) {
   return execFileSync("git", ["-C", root, ...args], { encoding: "utf8" }).trim();
 }
 
+function gitOptional(root, args) {
+  try {
+    return execFileSync("git", ["-C", root, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    return null;
+  }
+}
+
 export async function buildSkillSuite({
   root = REPO_ROOT,
   outputRoot = path.join(root, "dist/skills-suite"),
   verify = true,
+  sourceRef,
 } = {}) {
   const pkg = JSON.parse(await fs.readFile(path.join(root, "package.json"), "utf8"));
   const commit = git(root, ["rev-parse", "HEAD"]);
   const dirty = Boolean(git(root, ["status", "--porcelain"]));
+  // Pin external GitHub source links to a published remote ref (origin/main)
+  // rather than an unpushed local branch commit that would 404.
+  const publishedRef = sourceRef || gitOptional(root, ["rev-parse", "--verify", "origin/main"]) || "main";
   const skillsOut = path.join(outputRoot, "skills");
   const contentRoot = path.join(root, "src/skill-suite/content");
 
@@ -50,7 +62,7 @@ export async function buildSkillSuite({
     root,
     contentDomainsDir: path.join(contentRoot, "domains"),
     outputDomainsDir: path.join(modeOut, "domains"),
-    commit,
+    commit: publishedRef,
   });
   const envAssets = await buildEnvAssets({ root, modeOutputDir: modeOut });
   const cli = await bundleCli({ root, modeOutputDir: modeOut });

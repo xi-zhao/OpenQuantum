@@ -12,13 +12,17 @@ const EXPERIMENT_FOR_CAPABILITY = Object.freeze({
 
 const EXCLUDED_LEGACY_SKILLS = new Set(["platform-diagnostics"]);
 
-const FORBIDDEN_HOST_TOKENS = [
-  /mcp__[a-z0-9_]+/gi,
-  /\bfind_openquantum_skills\b/g,
-  /\bprepare_openquantum_skill\b/g,
-  /\bexecute_openquantum_tool\b/g,
-  /\bopen_openquantum_settings\b/g,
-  /Desktop\s*执行约定/g,
+const FORBIDDEN_HOST_REPLACEMENTS = [
+  [/`mcp__[a-z0-9_]+`/gi, "`oq.mjs`"],
+  [/\bmcp__[a-z0-9_]+\b/gi, "`oq.mjs`"],
+  [/`(?:find_openquantum_skills|prepare_openquantum_skill|execute_openquantum_tool|open_openquantum_settings)`/g, "`oq.mjs`"],
+  [/\b(?:find_openquantum_skills|prepare_openquantum_skill|execute_openquantum_tool|open_openquantum_settings)\b/g, "`oq.mjs`"],
+  [/Desktop\s*执行约定/g, "OpenQuantum mode 执行约定"],
+  [/`node\s+scripts\/(?:setup-[a-z0-9-]+|sdk-access)\.mjs[^`]*`/g, "`oq.mjs prepare` / `oq.mjs inspect`"],
+  [/\bnode\s+scripts\/(?:setup-[a-z0-9-]+|sdk-access)\.mjs\b/g, "`oq.mjs`"],
+  [/`npm\s+run\s+capability:[a-z0-9:-]+`/g, "`oq.mjs prepare`"],
+  [/\bnpm\s+run\s+capability:[a-z0-9:-]+\b/g, "`oq.mjs prepare`"],
+  [/Harness\s+MCP\s+Client/g, "独立本地 CLI（`oq.mjs`）"],
 ];
 
 function classifyDomain(id, description = "") {
@@ -50,8 +54,8 @@ function sanitizeDomainBody(rawBody, capabilityId, commit) {
     }
     return `](https://github.com/xi-zhao/OpenQuantum/blob/${commit}/${normalized})`;
   });
-  for (const pattern of FORBIDDEN_HOST_TOKENS) {
-    body = body.replace(pattern, "`oq.mjs`");
+  for (const [pattern, replacement] of FORBIDDEN_HOST_REPLACEMENTS) {
+    body = body.replace(pattern, replacement);
   }
   return body.trim();
 }

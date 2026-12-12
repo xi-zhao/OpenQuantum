@@ -95,9 +95,18 @@ test(
     assert.equal(lowJson.verification.observations.find((item) => item.id === "vqe.energy-accuracy").status, "pass");
     assert.equal(lowJson.verification.observations.find((item) => item.id === "vqe.converged").status, "fail");
 
-    // 3. QEC memory prepare + 0/1000 Wilson interval + independent replay + tamper catch.
+    // 3. QEC memory prepare + permanent venv console-script & activate check + 0/1000 Wilson interval + independent replay + tamper catch.
     const prepQec = runNode([oqBin, "prepare", "qec-memory"], { cwd: workspace, env, timeout: 600_000 });
     assert.equal(prepQec.status, 0, `prepare qec-memory failed: ${prepQec.stderr}`);
+    const prepQecJson = JSON.parse(prepQec.stdout);
+    if (process.platform !== "win32") {
+      const stimBin = path.join(prepQecJson.cacheDir, "bin/stim");
+      const stimHead = (await fs.readFile(stimBin, "utf8")).slice(0, 400);
+      assert.equal(stimHead.includes(".staging-"), false);
+      assert.ok(stimHead.includes(prepQecJson.cacheDir), `bin/stim launcher must reference finalDir, got: ${stimHead}`);
+      const stimRun = spawnSync(stimBin, ["help"], { cwd: workspace, env, encoding: "utf8", timeout: 15_000 });
+      assert.equal(stimRun.status, 0, `bin/stim help failed: ${stimRun.stderr}`);
+    }
 
     const qecReq = path.join(installedMode, "assets/examples/qec-zero-noise.json");
     const qecOut = path.join(workspace, "experiments/qec-zero-noise");

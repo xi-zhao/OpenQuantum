@@ -47,18 +47,22 @@ export async function bundleCli({ root, modeOutputDir }) {
     await fs.chmod(outfile, 0o755);
   }
 
-  const packageNames = new Set(
-    Object.keys(result.metafile.inputs).flatMap((file) => {
-      const normalized = file.replaceAll("\\", "/");
-      const match = normalized.match(/(?:^|\/)node_modules\/(@[^/]+\/[^/]+|[^/]+)/);
-      return match ? [match[1]] : [];
-    }),
-  );
+  const packageRoots = new Map();
+  for (const file of Object.keys(result.metafile.inputs)) {
+    const normalized = file.replaceAll("\\", "/");
+    const matches = [...normalized.matchAll(/(?:^|\/)node_modules\/(@[^/]+\/[^/]+|[^/]+)/g)];
+    if (!matches.length) continue;
+    const last = matches[matches.length - 1];
+    const pkgName = last[1];
+    const pkgDirRel = normalized.slice(0, last.index + last[0].length);
+    const pkgDirAbs = path.resolve(root, pkgDirRel.replace(/^\//, ""));
+    if (!packageRoots.has(pkgName)) packageRoots.set(pkgName, pkgDirAbs);
+  }
 
   const notices = [];
-  const bundledPackages = [...packageNames].sort();
+  const bundledPackages = [...packageRoots.keys()].sort();
   for (const name of bundledPackages) {
-    const pkgRoot = path.join(root, "node_modules", name);
+    const pkgRoot = packageRoots.get(name);
     const pkgInfo = JSON.parse(await fs.readFile(path.join(pkgRoot, "package.json"), "utf8"));
     const entries = await fs.readdir(pkgRoot);
     const licenseFile = entries.find((item) => /^licen[cs]e(?:\.(?:md|txt))?$/i.test(item));

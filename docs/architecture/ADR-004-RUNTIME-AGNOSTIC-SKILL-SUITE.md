@@ -6,7 +6,7 @@
 
 ## 背景
 
-既有 OpenQuantum 产品形态将 194 个 Skill（其中 181 个自动注入）与 124 个工具（Desktop 原生启动全量注册约 195 KB schema）绑定到 DSH 或 Codex 宿主适配器中。这种形态带来两个结构性问题：
+既有 OpenQuantum 产品形态将 194 个 Skill（其中 181 个自动注入）与 124 个工具（`dist/chatgpt/capabilities.json` 中 124 项工具全量合同约 563 KB，其中模型输入 `name` + `description` + `inputSchema` 约 195 KB）绑定到 DSH 或 Codex 宿主适配器中。这种形态带来两个结构性问题：
 
 1. **默认上下文腐败**。用户在通用编程宿主中尚未开展量子任务前，就要长期承担大量无关的 Skill 描述、MCP 指令或工具 schema。
 2. **宿主耦合过重**。194 个 Skill 平铺进入斜杠补全菜单，且其中 191 份包含跨目录相对链接，难以通过标准 `npx skills add` 方式安装到 Claude Code、Codex、Cursor、Antigravity、Pi、OpenCode 或 DSH 等任意宿主。

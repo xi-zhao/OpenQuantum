@@ -72,5 +72,5 @@ export async function searchDomains(paths, query, limit = 8) {
 
 export async function findEnvSpec(paths, id) {
   const manifest = await loadEnvManifest(paths);
-  return manifest.environments[id] ?? null;
+  return Object.hasOwn(manifest.environments, id) ? manifest.environments[id] : null;
 }

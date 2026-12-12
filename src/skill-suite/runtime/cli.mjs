@@ -7,6 +7,7 @@ import { findDomainEntry, findEnvSpec, loadDomainIndex, searchDomains } from "./
 import { inspectEnvironment, prepareEnvironment } from "./env-store.mjs";
 import {
   boundedStdoutJson,
+  canonicalJson,
   sha256Hex,
   verificationExitCode,
   writeExperimentRun,
@@ -15,30 +16,54 @@ import {
 import { assertNotProhibited, PolicyError, resolveRuntimePaths } from "./paths.mjs";
 import { getExperiment, listExperiments } from "./registry.mjs";
 
+const BOOLEAN_FLAGS = new Set(["offline", "list", "help"]);
+const VALUE_FLAGS = new Set(["search", "limit", "input", "out", "request", "result"]);
+
 function parseFlags(args) {
   const positionals = [];
   const flags = {};
   for (let index = 0; index < args.length; index++) {
     const token = args[index];
-    if (token === "--offline" || token === "--list" || token === "--help" || token === "-h") {
-      flags[token.replace(/^-+/, "")] = true;
-    } else if (token.startsWith("--")) {
-      const key = token.slice(2);
-      const next = args[index + 1];
-      if (next === undefined || next.startsWith("--")) {
-        throw new Error(`Flag --${key} requires a value`);
-      }
-      flags[key] = next;
-      index += 1;
-    } else {
-      positionals.push(token);
+    if (token === "-h") {
+      flags.help = true;
+      continue;
     }
+    if (!token.startsWith("--")) {
+      positionals.push(token);
+      continue;
+    }
+    const eqIndex = token.indexOf("=");
+    const key = eqIndex >= 0 ? token.slice(2, eqIndex) : token.slice(2);
+    if (BOOLEAN_FLAGS.has(key)) {
+      if (eqIndex >= 0) throw new Error(`Flag --${key} does not accept a value`);
+      flags[key] = true;
+      continue;
+    }
+    if (!VALUE_FLAGS.has(key)) {
+      throw new Error(`Unknown flag --${key}`);
+    }
+    if (eqIndex >= 0) {
+      const value = token.slice(eqIndex + 1);
+      if (!value) throw new Error(`Flag --${key} requires a non-empty value`);
+      flags[key] = value;
+      continue;
+    }
+    const next = args[index + 1];
+    if (next === undefined || next.startsWith("--")) {
+      throw new Error(`Flag --${key} requires a value`);
+    }
+    flags[key] = next;
+    index += 1;
   }
   return { positionals, flags };
 }
 
-async function readJsonFile(filePath, label) {
-  const resolved = path.resolve(filePath);
+function resolveWorkspacePath(paths, targetPath) {
+  return path.resolve(paths.workspaceRoot, targetPath);
+}
+
+async function readJsonFile(paths, filePath, label) {
+  const resolved = resolveWorkspacePath(paths, filePath);
   const raw = await fs.readFile(resolved, "utf8");
   try {
     return { value: JSON.parse(raw), raw, path: resolved };
@@ -47,15 +72,15 @@ async function readJsonFile(filePath, label) {
   }
 }
 
-async function loadFactsFromResultArg(resultArg) {
-  const resolved = path.resolve(resultArg);
+async function loadFactsFromResultArg(paths, resultArg) {
+  const resolved = resolveWorkspacePath(paths, resultArg);
   const stat = await fs.stat(resolved);
   if (stat.isDirectory()) {
     const factsPath = path.join(resolved, "results", "facts.json");
-    const loaded = await readJsonFile(factsPath, "results/facts.json");
+    const loaded = await readJsonFile(paths, factsPath, "results/facts.json");
     return { ...loaded, outDir: resolved };
   }
-  const loaded = await readJsonFile(resolved, "result");
+  const loaded = await readJsonFile(paths, resolved, "result");
   return { ...loaded, outDir: null };
 }
 
@@ -88,7 +113,11 @@ async function handleInspect(paths, positionals, flags, { env, platform, arch })
     };
   }
   if (flags.search) {
-    const matches = await searchDomains(paths, flags.search, Number(flags.limit || 8));
+    const limit = flags.limit === undefined ? 8 : Number(flags.limit);
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 50) {
+      throw new Error("--limit must be an integer between 1 and 50");
+    }
+    const matches = await searchDomains(paths, flags.search, limit);
     return {
       exitCode: 0,
       payload: {
@@ -173,11 +202,11 @@ async function handlePrepare(paths, positionals, { env, platform, arch, spawn, v
   return { exitCode: 0, payload: result };
 }
 
-async function handleRun(paths, positionals, flags, { signal, runProcess }) {
+async function handleRun(paths, positionals, flags, { env, platform, arch, signal, runProcess }) {
   const id = positionals[0];
   if (!id) throw new Error("run requires <experiment> --input <request.json> --out <dir>");
   if (!flags.input || !flags.out) throw new Error("run requires both --input <request.json> and --out <dir>");
-  if (["cloud", "submit", "qpu"].includes(id)) {
+  if (["cloud", "submit", "qpu"].includes(id) || /(?:^|-)cloud$/.test(id)) {
     throw new PolicyError("Real cloud QPU submission is disabled in OpenQuantum Skill Suite v0.", "CLOUD_SUBMISSION_DISABLED");
   }
   const experiment = getExperiment(id);
@@ -185,11 +214,11 @@ async function handleRun(paths, positionals, flags, { signal, runProcess }) {
     throw new Error(`Unknown deterministic experiment "${id}". Available: ${listExperiments().map((item) => item.id).join(", ")}`);
   }
   assertNotProhibited(paths, [id, experiment.id, experiment.capabilityId, experiment.envId]);
-  const loaded = await readJsonFile(flags.input, "input request");
+  const loaded = await readJsonFile(paths, flags.input, "input request");
   const request = experiment.normalizeRequest(loaded.value);
-  const outcome = await experiment.execute({ request, paths, signal, runProcess });
+  const outcome = await experiment.execute({ request, paths, env, platform, arch, signal, runProcess });
   const summary = await writeExperimentRun({
-    outDir: flags.out,
+    outDir: resolveWorkspacePath(paths, flags.out),
     experimentId: experiment.id,
     request,
     environment: outcome.environment,
@@ -199,7 +228,7 @@ async function handleRun(paths, positionals, flags, { signal, runProcess }) {
   return { exitCode: 0, payload: summary };
 }
 
-async function handleVerify(paths, positionals, flags, { signal, runProcess, referenceImplementation, replayImplementation }) {
+async function handleVerify(paths, positionals, flags, { env, platform, arch, signal, runProcess, referenceImplementation, replayImplementation }) {
   const id = positionals[0];
   if (!id) throw new Error("verify requires <experiment> --request <request.json> --result <dir|facts.json>");
   if (!flags.request || !flags.result) {
@@ -210,14 +239,17 @@ async function handleVerify(paths, positionals, flags, { signal, runProcess, ref
     throw new Error(`Unknown deterministic experiment "${id}". Available: ${listExperiments().map((item) => item.id).join(", ")}`);
   }
   assertNotProhibited(paths, [id, experiment.id, experiment.capabilityId, experiment.envId]);
-  const reqLoaded = await readJsonFile(flags.request, "independent request");
-  const factsLoaded = await loadFactsFromResultArg(flags.result);
+  const reqLoaded = await readJsonFile(paths, flags.request, "independent request");
+  const factsLoaded = await loadFactsFromResultArg(paths, flags.result);
   const verifyOutput = await experiment.verify({
     request: reqLoaded.value,
     facts: factsLoaded.value,
     paths,
-    requestSha256: sha256Hex(reqLoaded.raw),
-    factsSha256: sha256Hex(factsLoaded.raw),
+    env,
+    platform,
+    arch,
+    requestSha256: sha256Hex(canonicalJson(reqLoaded.value)),
+    factsSha256: sha256Hex(canonicalJson(factsLoaded.value)),
     signal,
     offline: Boolean(flags.offline),
     runProcess,
@@ -271,9 +303,12 @@ export async function runCli(
     } else if (command === "prepare") {
       result = await handlePrepare(paths, positionals, { env, platform, arch, spawn, verifyPython });
     } else if (command === "run") {
-      result = await handleRun(paths, positionals, flags, { signal, runProcess });
+      result = await handleRun(paths, positionals, flags, { env, platform, arch, signal, runProcess });
     } else if (command === "verify") {
       result = await handleVerify(paths, positionals, flags, {
+        env,
+        platform,
+        arch,
         signal,
         runProcess,
         referenceImplementation,

@@ -41,6 +41,42 @@ function allowlistedEnv(env) {
   );
 }
 
+function isProcessAlive(pid) {
+  if (!Number.isSafeInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === "EPERM";
+  }
+}
+
+async function acquirePrepareLock(lockFile) {
+  await fs.mkdir(path.dirname(lockFile), { recursive: true });
+  const payload = JSON.stringify({ pid: process.pid, createdAt: new Date().toISOString() }) + "\n";
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const handle = await fs.open(lockFile, "wx");
+      try {
+        await handle.writeFile(payload, "utf8");
+      } finally {
+        await handle.close();
+      }
+      return async () => {
+        await fs.rm(lockFile, { force: true }).catch(() => {});
+      };
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+      const existing = await fs.readFile(lockFile, "utf8").then(JSON.parse).catch(() => null);
+      if (existing && isProcessAlive(existing.pid)) {
+        throw new Error(`Another prepare process (pid ${existing.pid}) holds ${lockFile}; wait for it to finish and retry.`);
+      }
+      await fs.rm(lockFile, { force: true }).catch(() => {});
+    }
+  }
+  throw new Error(`Could not acquire prepare lock ${lockFile}`);
+}
+
 export function platformKey(platform = process.platform, arch = process.arch) {
   return `${platform}-${arch}`;
 }
@@ -154,6 +190,9 @@ export async function prepareEnvironment(
   if (envSpec.language === "julia") {
     const juliaCommand = env.OPENQUANTUM_JULIA || "julia";
     const juliaVersion = envSpec.juliaVersion || "1.12.7";
+    if (!/^\d+\.\d+\.\d+$/.test(juliaVersion)) {
+      throw new Error(`Invalid Julia version specification for ${envSpec.id}: ${juliaVersion}`);
+    }
     const modules = envSpec.modules ?? [];
     const juliaProgram = `using Pkg; VERSION == v"${juliaVersion}" || error("Use Julia ${juliaVersion} for this lock"); Pkg.instantiate(;allow_autoprecomp=false); Pkg.precompile(${JSON.stringify(modules)}); ${modules.map((name) => `Base.require(Main, Symbol(${JSON.stringify(name)}))`).join("; ")}`;
     const run = spawn(juliaCommand, ["--startup-file=no", `--project=${projectDir}`, "-e", juliaProgram], {
@@ -182,11 +221,27 @@ export async function prepareEnvironment(
     };
   }
 
+  // Build directly in finalDir under an exclusive lock so uv bakes permanent
+  // finalDir shebangs into venv console scripts (bin/stim, bin/activate, etc.).
   const finalDir = initial.cacheDir;
-  const parentDir = path.dirname(finalDir);
-  await fs.mkdir(parentDir, { recursive: true });
-  const stagingDir = `${finalDir}.staging-${process.pid}-${randomBytes(6).toString("hex")}`;
+  const releaseLock = await acquirePrepareLock(`${finalDir}.lock`);
   try {
+    const afterLock = await inspectEnvironment(paths, envSpec, { env, platform, arch });
+    if (afterLock.state === "prepared") {
+      return {
+        schemaVersion: 1,
+        id: envSpec.id,
+        status: "already_prepared",
+        cacheDir: afterLock.cacheDir,
+        interpreter: afterLock.interpreter,
+        lockSha256: envSpec.lockSha256,
+        durationMs: Date.now() - started,
+      };
+    }
+    const markerPath = path.join(finalDir, "openquantum-lock.sha256");
+    await fs.rm(markerPath, { force: true });
+    await fs.rm(finalDir, { recursive: true, force: true });
+
     const uvArgs = [
       "sync",
       "--frozen",
@@ -203,48 +258,31 @@ export async function prepareEnvironment(
       timeout: 1_800_000,
       env: {
         ...baseEnv,
-        UV_PROJECT_ENVIRONMENT: stagingDir,
+        UV_PROJECT_ENVIRONMENT: finalDir,
         CARGO_HOME: env.OPENQUANTUM_CARGO_HOME || path.join(paths.cacheRoot, "cargo-cache"),
       },
     });
     if (run.error || run.status !== 0) {
+      await fs.rm(finalDir, { recursive: true, force: true }).catch(() => {});
       throw new Error(`uv sync failed for ${envSpec.id}: ${run.error?.message || run.stderr || run.stdout || `exit ${run.status}`}`);
     }
     const lockBytesAfter = await fs.readFile(lockPath);
     if (sha256Buffer(lockBytesAfter) !== envSpec.lockSha256) {
+      await fs.rm(finalDir, { recursive: true, force: true }).catch(() => {});
       throw new Error(`Lock file changed during prepare for ${envSpec.id}`);
     }
-    const stagingPython = pythonExecutableFor(stagingDir, platform);
-    await fs.access(stagingPython, platform === "win32" ? constants.F_OK : constants.X_OK);
+    const finalPython = pythonExecutableFor(finalDir, platform);
+    await fs.access(finalPython, platform === "win32" ? constants.F_OK : constants.X_OK);
     const checkerScript = path.join(paths.assetsRoot, "python", "check_python_install.py");
-    verifyPython(stagingPython, { cwd: projectDir, env: baseEnv, checkerScript });
-    await fs.writeFile(path.join(stagingDir, "openquantum-lock.sha256"), `${envSpec.lockSha256}\n`, "utf8");
-    try {
-      await fs.rename(stagingDir, finalDir);
-    } catch (renameError) {
-      const winner = await inspectEnvironment(paths, envSpec, { env, platform, arch });
-      if (winner.state === "prepared") {
-        await fs.rm(stagingDir, { recursive: true, force: true });
-        return {
-          schemaVersion: 1,
-          id: envSpec.id,
-          status: "already_prepared",
-          cacheDir: winner.cacheDir,
-          interpreter: winner.interpreter,
-          lockSha256: envSpec.lockSha256,
-          durationMs: Date.now() - started,
-        };
-      }
-      if (winner.state === "stale" || winner.state === "not_prepared") {
-        await fs.rm(finalDir, { recursive: true, force: true });
-        await fs.rename(stagingDir, finalDir);
-      } else {
-        throw renameError;
-      }
-    }
+    verifyPython(finalPython, { cwd: projectDir, env: baseEnv, checkerScript });
+
+    const pendingMarker = `${markerPath}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
+    await fs.writeFile(pendingMarker, `${envSpec.lockSha256}\n`, "utf8");
+    await fs.rename(pendingMarker, markerPath);
+
     const ready = await inspectEnvironment(paths, envSpec, { env, platform, arch });
     if (ready.state !== "prepared") {
-      throw new Error(`Prepared environment verification failed after rename for ${envSpec.id}: state=${ready.state}`);
+      throw new Error(`Prepared environment verification failed for ${envSpec.id}: state=${ready.state}`);
     }
     return {
       schemaVersion: 1,
@@ -255,9 +293,8 @@ export async function prepareEnvironment(
       lockSha256: envSpec.lockSha256,
       durationMs: Date.now() - started,
     };
-  } catch (error) {
-    await fs.rm(stagingDir, { recursive: true, force: true }).catch(() => {});
-    throw error;
+  } finally {
+    await releaseLock();
   }
 }
 

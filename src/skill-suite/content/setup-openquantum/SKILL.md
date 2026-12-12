@@ -26,7 +26,8 @@ Inspect local prerequisites and write or update `~/.openquantum/config.json` wit
   "schemaVersion": 1,
   "cacheDir": "~/.openquantum/cache",
   "prohibited": [],
-  "cloudSubmission": "disabled"
+  "computeThreads": 2,
+  "computeTimeoutMs": 180000
 }
 ```
 

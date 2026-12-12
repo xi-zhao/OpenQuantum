@@ -4,10 +4,7 @@ import {
   normalizeVerificationRequest,
 } from "../../../../.agents/skills/quantum-circuit-verification/core/request-contract.mjs";
 import { independentReference } from "../../../../.agents/skills/quantum-circuit-verification/validators/independent-reference.mjs";
-import {
-  auditQcecAnalysis,
-  prepareQcecAnalysis,
-} from "../../../../.agents/skills/quantum-circuit-verification/validators/validate-qcec-analysis.mjs";
+import { auditQcecAnalysis } from "../../../../.agents/skills/quantum-circuit-verification/validators/validate-qcec-analysis.mjs";
 import requestSchema from "../../../../.agents/skills/quantum-circuit-verification/inputs/request.schema.json" with { type: "json" };
 import { localComputeEnvironment, localComputeProcessOptions } from "../../../lib/local-compute-policy.mjs";
 import { runLocalJsonProcess } from "../../../lib/local-json-process.mjs";
@@ -58,36 +55,41 @@ export const qcecExperiment = Object.freeze({
     };
   },
 
-  async execute({ request, paths, signal, runProcess = runLocalJsonProcess }) {
+  async execute({ request, paths, env = process.env, platform = process.platform, arch = process.arch, signal, runProcess = runLocalJsonProcess }) {
     const normalized = normalizeVerificationRequest(request);
     const envSpec = await findEnvSpec(paths, "quantum-circuit-verification");
     if (!envSpec) throw new Error("Missing bundled environment specification for quantum-circuit-verification");
-    const launch = await resolvePythonLaunch(paths, envSpec, "bridge");
-    const envStatus = await inspectEnvironment(paths, envSpec);
+    const launch = await resolvePythonLaunch(paths, envSpec, "bridge", { env, platform, arch });
+    const envStatus = await inspectEnvironment(paths, envSpec, { env, platform, arch });
     const projectDir = path.join(paths.assetsRoot, envSpec.projectDir);
     const result = await runProcess({
       ...launch,
       cwd: projectDir,
       env: localComputeEnvironment({
-        ...sanitizedEnv(),
+        ...sanitizedEnv(env),
         UV_PROJECT_ENVIRONMENT: envStatus.cacheDir,
-      }),
+      }, paths.executionDefaults),
       input: {
         action: "verify",
         circuitA: normalized.circuitAOpenQasm2,
         circuitB: normalized.circuitBOpenQasm2,
       },
       signal,
-      ...localComputeProcessOptions(),
+      ...localComputeProcessOptions(paths.executionDefaults),
       label: "MQT QCEC runtime",
     });
-    const analysis = prepareQcecAnalysis(request, {
+    const analysis = {
       schemaVersion: "1.0",
+      artifactType: "qcec-analysis",
       packageVersion: result.packageVersion,
-      inputs: normalized.summaries,
-      result,
-      scientificValidation: "observations_available",
-    });
+      inputs: structuredClone(normalized.summaries),
+      result: {
+        equivalence: result.equivalence,
+        inputDigests: structuredClone(result.inputDigests),
+        statistics: structuredClone(result.statistics),
+        timeoutSeconds: result.timeoutSeconds,
+      },
+    };
     return {
       facts: analysis,
       environment: {
@@ -96,8 +98,8 @@ export const qcecExperiment = Object.freeze({
         cacheDir: envStatus.cacheDir,
         lockSha256: envSpec.lockSha256,
         packageVersion: result.packageVersion,
-        platform: process.platform,
-        arch: process.arch,
+        platform,
+        arch,
       },
       summary: {
         equivalence: result.equivalence,
@@ -113,6 +115,9 @@ export const qcecExperiment = Object.freeze({
     request,
     facts,
     paths,
+    env = process.env,
+    platform = process.platform,
+    arch = process.arch,
     requestSha256,
     factsSha256,
     signal,
@@ -131,12 +136,12 @@ export const qcecExperiment = Object.freeze({
       if (!envSpec) {
         reference = { mode: "unavailable", reason: "missing_env_manifest" };
       } else {
-        const envStatus = await inspectEnvironment(paths, envSpec);
+        const envStatus = await inspectEnvironment(paths, envSpec, { env, platform, arch });
         if (envStatus.state !== "prepared") {
           reference = { mode: "unavailable", reason: `environment_${envStatus.state}` };
         } else {
           try {
-            const launch = await resolvePythonLaunch(paths, envSpec, "reference");
+            const launch = await resolvePythonLaunch(paths, envSpec, "reference", { env, platform, arch });
             const cwd = path.join(paths.assetsRoot, envSpec.projectDir);
             reference = await independentReference(request, signal, { runProcess, launch, cwd });
           } catch (error) {

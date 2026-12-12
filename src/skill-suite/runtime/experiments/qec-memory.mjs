@@ -196,6 +196,12 @@ export function validateQecExperiment({ request, facts, reference }) {
   return { schemaVersion: "1.0", observations };
 }
 
+const REPLAY_ENV = Object.freeze(["HOME", "PATH", "SYSTEMROOT", "TEMP", "TMP", "TMPDIR", "WINDIR"]);
+
+function replayEnv(env = process.env) {
+  return Object.fromEntries(REPLAY_ENV.filter((name) => env[name]).map((name) => [name, env[name]]));
+}
+
 export const qecMemoryExperiment = Object.freeze({
   id: "qec-memory",
   aliases: ["qec-memory-experiment"],
@@ -205,23 +211,23 @@ export const qecMemoryExperiment = Object.freeze({
 
   normalizeRequest: normalizeQecRequest,
 
-  async execute({ request, paths, signal, runProcess = runLocalJsonProcess }) {
+  async execute({ request, paths, env = process.env, platform = process.platform, arch = process.arch, signal, runProcess = runLocalJsonProcess }) {
     const normalized = normalizeQecRequest(request);
     const envSpec = await findEnvSpec(paths, "qec-memory-experiment");
     if (!envSpec) throw new Error("Missing bundled environment specification for qec-memory-experiment");
-    const launch = await resolvePythonLaunch(paths, envSpec, "bridge");
-    const envStatus = await inspectEnvironment(paths, envSpec);
+    const launch = await resolvePythonLaunch(paths, envSpec, "bridge", { env, platform, arch });
+    const envStatus = await inspectEnvironment(paths, envSpec, { env, platform, arch });
     const projectDir = path.join(paths.assetsRoot, envSpec.projectDir);
     const facts = await runProcess({
       ...launch,
       cwd: projectDir,
       env: localComputeEnvironment({
-        ...sanitizedEnv(),
+        ...sanitizedEnv(env),
         UV_PROJECT_ENVIRONMENT: envStatus.cacheDir,
-      }),
+      }, paths.executionDefaults),
       input: { action: "experiment", request: normalized },
       signal,
-      ...localComputeProcessOptions(),
+      ...localComputeProcessOptions(paths.executionDefaults),
       label: "Stim/PyMatching runtime",
     });
     return {
@@ -232,8 +238,8 @@ export const qecMemoryExperiment = Object.freeze({
         cacheDir: envStatus.cacheDir,
         lockSha256: envSpec.lockSha256,
         packages: facts.packages,
-        platform: process.platform,
-        arch: process.arch,
+        platform,
+        arch,
       },
       summary: {
         codeTask: facts.codeTask,
@@ -254,6 +260,9 @@ export const qecMemoryExperiment = Object.freeze({
     request,
     facts,
     paths,
+    env = process.env,
+    platform = process.platform,
+    arch = process.arch,
     requestSha256,
     factsSha256,
     signal,
@@ -263,7 +272,10 @@ export const qecMemoryExperiment = Object.freeze({
   }) {
     let reference;
     let replayUnavailableReason = null;
-    if (replayImplementation) {
+    const requestIssues = validateJsonWithSchema(request, requestSchema);
+    if (requestIssues.length > 0) {
+      replayUnavailableReason = "invalid_request";
+    } else if (replayImplementation) {
       reference = await replayImplementation(request, signal);
     } else if (offline) {
       replayUnavailableReason = "offline_mode";
@@ -272,20 +284,20 @@ export const qecMemoryExperiment = Object.freeze({
       if (!envSpec) {
         replayUnavailableReason = "missing_env_manifest";
       } else {
-        const envStatus = await inspectEnvironment(paths, envSpec);
+        const envStatus = await inspectEnvironment(paths, envSpec, { env, platform, arch });
         if (envStatus.state !== "prepared") {
           replayUnavailableReason = `environment_${envStatus.state}`;
         } else {
           try {
-            const launch = await resolvePythonLaunch(paths, envSpec, "replay");
+            const launch = await resolvePythonLaunch(paths, envSpec, "replay", { env, platform, arch });
             const cwd = path.join(paths.assetsRoot, envSpec.projectDir);
             reference = await runProcess({
               ...launch,
               cwd,
-              env: localComputeEnvironment(sanitizedEnv()),
+              env: localComputeEnvironment(replayEnv(env), paths.executionDefaults),
               input: request,
               signal,
-              ...localComputeProcessOptions(),
+              ...localComputeProcessOptions(paths.executionDefaults),
               label: "Independent QEC replay",
             });
           } catch (error) {
@@ -299,15 +311,21 @@ export const qecMemoryExperiment = Object.freeze({
     if (replayUnavailableReason) {
       validation.observations.push(observe("replay.available", "not_checked", replayUnavailableReason));
     }
+    const logicalErrors = facts?.result?.logicalErrors;
+    const verdict = typeof logicalErrors !== "number"
+      ? "unknown"
+      : logicalErrors === 0
+        ? "zero_observed_logical_errors"
+        : "nonzero_observed_logical_errors";
     return buildVerifyOutput({
       experiment: "qec-memory",
       requestSha256,
       factsSha256,
       claim: {
         type: "rotated-surface-code-memory",
-        verdict: facts?.result?.logicalErrors === 0 ? "zero_observed_logical_errors" : "nonzero_observed_logical_errors",
-        logicalErrors: facts?.result?.logicalErrors ?? null,
-        shots: facts?.result?.shots ?? null,
+        verdict,
+        logicalErrors: typeof logicalErrors === "number" ? logicalErrors : null,
+        shots: typeof facts?.result?.shots === "number" ? facts.result.shots : null,
         wilson95: facts?.result?.wilson95 ?? null,
       },
       observations: validation.observations,
