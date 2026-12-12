@@ -18,6 +18,15 @@ test("buildSkillSuite produces a self-contained 5-skill release passing all 7 ga
   assert.ok(built.release.curatedDomainsCount >= 5);
   assert.deepEqual(built.release.bundledEnvIds.sort(), ["qec-memory-experiment", "quantum-circuit-verification"]);
 
+  const principles = await fs.readdir(path.join(built.skillsOut, "openquantum-mode/principles"));
+  const playbooks = await fs.readdir(path.join(built.skillsOut, "openquantum-mode/playbooks"));
+  const templates = await fs.readdir(path.join(built.skillsOut, "openquantum-mode/templates"));
+  assert.ok(principles.length >= 14, `Expected >= 14 principles, got ${principles.length}`);
+  assert.ok(playbooks.length >= 13, `Expected >= 13 playbooks, got ${playbooks.length}`);
+  for (const requiredTemplate of ["CONVENTIONS.md", "DECISION.md", "MISSION.md", "LEARNING-RECORD.md", "LAB-SCAFFOLD.md", "TRAIL.tsv"]) {
+    assert.ok(templates.includes(requiredTemplate), `Missing template ${requiredTemplate}`);
+  }
+
   // Verify bundled oq.mjs --search locates curated & projected domain cards cleanly.
   const oqBin = path.join(built.skillsOut, "openquantum-mode/scripts/oq.mjs");
   const search = spawnSync(process.execPath, [oqBin, "inspect", "--search", "pulser"], {
