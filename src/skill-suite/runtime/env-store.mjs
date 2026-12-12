@@ -54,27 +54,28 @@ function isProcessAlive(pid) {
 async function acquirePrepareLock(lockFile) {
   await fs.mkdir(path.dirname(lockFile), { recursive: true });
   const payload = JSON.stringify({ pid: process.pid, createdAt: new Date().toISOString() }) + "\n";
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const handle = await fs.open(lockFile, "wx");
+  const tempLock = `${lockFile}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
+  await fs.writeFile(tempLock, payload, { encoding: "utf8", mode: 0o600 });
+  try {
+    for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        await handle.writeFile(payload, "utf8");
-      } finally {
-        await handle.close();
-      }
-      return async () => {
+        await fs.link(tempLock, lockFile);
+        return async () => {
+          await fs.rm(lockFile, { force: true }).catch(() => {});
+        };
+      } catch (error) {
+        if (error.code !== "EEXIST") throw error;
+        const existing = await fs.readFile(lockFile, "utf8").then(JSON.parse).catch(() => null);
+        if (existing && isProcessAlive(existing.pid)) {
+          throw new Error(`Another prepare process (pid ${existing.pid}) holds ${lockFile}; wait for it to finish and retry.`);
+        }
         await fs.rm(lockFile, { force: true }).catch(() => {});
-      };
-    } catch (error) {
-      if (error.code !== "EEXIST") throw error;
-      const existing = await fs.readFile(lockFile, "utf8").then(JSON.parse).catch(() => null);
-      if (existing && isProcessAlive(existing.pid)) {
-        throw new Error(`Another prepare process (pid ${existing.pid}) holds ${lockFile}; wait for it to finish and retry.`);
       }
-      await fs.rm(lockFile, { force: true }).catch(() => {});
     }
+    throw new Error(`Could not acquire prepare lock ${lockFile}`);
+  } finally {
+    await fs.rm(tempLock, { force: true }).catch(() => {});
   }
-  throw new Error(`Could not acquire prepare lock ${lockFile}`);
 }
 
 export function platformKey(platform = process.platform, arch = process.arch) {
