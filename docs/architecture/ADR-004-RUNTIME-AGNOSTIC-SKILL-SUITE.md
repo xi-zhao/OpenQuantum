@@ -19,8 +19,8 @@
 
 ```text
 OpenQuantum Skill 套件（dist/skills-suite/skills/ → ~/.agents/skills/）
-  ├── 5 个顶层显式 Skill（disable-model-invocation: true + agents/openai.yaml）
-  │     openquantum-mode / openquantum-help / setup-openquantum / q-advisor / q-verify
+  ├── 6 个顶层显式 Skill（disable-model-invocation: true + agents/openai.yaml）
+  │     openquantum-mode / madscientists / openquantum-help / setup-openquantum / q-advisor / q-verify
   ├── openquantum-mode 内部按需资产（worker.md、14 条 principles、16 套三层正交 playbooks、7 份 templates/、domains/）
   └── 零外部依赖单文件 CLI（scripts/oq.mjs：inspect / prepare / run / verify）
             │
@@ -30,7 +30,7 @@ OpenQuantum Skill 套件（dist/skills-suite/skills/ → ~/.agents/skills/）
 
 具体规则如下：
 
-1. **零默认上下文注入与零常驻进程**。5 个顶层 Skill 全部声明 `disable-model-invocation: true`，构建期自动生成 `agents/openai.yaml`（`allow_implicit_invocation: false`）。不注册 MCP Server，不启动常驻 Node 进程，不附带 Codex 侧边应用。
+1. **零默认上下文注入与零常驻进程**。6 个顶层 Skill 全部声明 `disable-model-invocation: true`，构建期自动生成 `agents/openai.yaml`（`allow_implicit_invocation: false`）。不注册 MCP Server，不启动常驻 Node 进程，不附带 Codex 侧边应用。
 2. **单一主模式覆全量工作**。用户唤起 `/openquantum-mode`（或 Codex 中的 `$openquantum-mode`）后，按任务打开 1 份 Playbook、命中的原则叶子文件与 1–2 张 `domains/` 参考卡，覆盖调研、电路、变分、化学、动力学、纠错、优化、硬件准备、独立审计与自由原生 SDK 研究。
 3. **路线 3 混合执行与独立验证**。`scripts/oq.mjs` 为有严格独立验证合同的能力（首版 `qgs`、`qcec`、`qec-memory`）提供确定性 `run` 与独立 `verify --request <orig> --result <dir>`；开放式研究与通用 SDK 默认通过隔离环境运行原生 Python/Julia 脚本，并用 `scripts/evidence.py` 记录来源。
 4. **防退化为第二套 Runtime**。`oq.mjs` 仅负责单次输入校验、内容寻址原子环境准备（`<cacheRoot>/envs/<id>/<platform>-<arch>-py<abi>-<lockSha16>`）、确定性计算、独立数值验证与 16 KiB stdout 裁剪，绝不拥有 Session、Turn、Goal、模型路由、任务队列或后台常驻进程。
@@ -42,7 +42,7 @@ OpenQuantum Skill 套件（dist/skills-suite/skills/ → ~/.agents/skills/）
 
 收益：
 
-- 未调用前在支持显式调用策略的宿主中 Skill 与 MCP 开销归零，斜杠菜单仅暴露 5 个清晰入口，且跨所有宿主使用一致名称（无插件命名空间前缀差异）；
+- 未调用前在支持显式调用策略的宿主中 Skill 与 MCP 开销归零，斜杠菜单仅暴露 6 个清晰入口，且跨所有宿主使用一致名称（无插件命名空间前缀差异）；
 - 独立 `dist/skills-suite/skills/` 仅约 2.1 MB（`scripts/oq.mjs` 约 732 KB，零外部 npm 依赖），可直接复制到 `~/.agents/skills/` 或脱离仓库安装运行；
 - `describeSdk` 单能力查询从读取 247 个文件（约 8.49 MB）降为读取 4 个文件（约 281 KB）；
 - 取消侧边应用后，无常驻本地服务、无端口占用、无宿主专属 UI 维护负担。

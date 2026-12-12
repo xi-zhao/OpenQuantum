@@ -7,7 +7,7 @@ import test from "node:test";
 import { buildSkillSuite } from "../scripts/build-skill-suite.mjs";
 import { EXPECTED_TOP_LEVEL_SKILLS } from "../src/skill-suite/packager/verify-release.mjs";
 
-test("buildSkillSuite produces a self-contained 5-skill release passing all 7 gates", async (t) => {
+test("buildSkillSuite produces a self-contained 6-skill release passing all 7 gates", async (t) => {
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "oq-build-suite-test-"));
   t.after(() => fs.rm(tmp, { recursive: true, force: true }));
 

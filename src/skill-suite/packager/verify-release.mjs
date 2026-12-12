@@ -8,6 +8,7 @@ import { parse } from "yaml";
 import { parseSkillFrontmatter } from "./openai-yaml.mjs";
 
 export const EXPECTED_TOP_LEVEL_SKILLS = Object.freeze([
+  "madscientists",
   "openquantum-help",
   "openquantum-mode",
   "q-advisor",
@@ -56,7 +57,7 @@ export async function verifySkillSuiteRelease(skillsRoot) {
     .map((entry) => entry.name)
     .sort();
 
-  // Gate 1: strictly 5 top-level skills.
+  // Gate 1: strictly 6 explicit top-level skills.
   assert.deepEqual(topEntries, [...EXPECTED_TOP_LEVEL_SKILLS], "Gate 1 failed: unexpected top-level skills");
 
   // Gate 2: every top-level skill is explicit-only in BOTH SKILL.md and agents/openai.yaml.

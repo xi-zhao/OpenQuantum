@@ -10,11 +10,12 @@ Route the user to the right OpenQuantum skill or workflow layer, suggest one con
 
 If the message asks to execute real work rather than asking how to use OpenQuantum, route to `../openquantum-mode/SKILL.md` instead.
 
-## Five Explicit Top-Level Skills
+## Six Explicit Top-Level Skills
 
 | Skill | Use when |
 |---|---|
 | `openquantum-mode` | End-to-end work across three composable layers: universal software/thinking workflows, general scientific research (literature, theory, writing, audit, labs), and deep quantum computing domains. |
+| `madscientists` | Transform a safe or vague prompt into an audacious, wishful-thinking breakthrough prompt anchored to primary material, prototypes, and a ruthless 10-minute kill-test (works for both research and general tasks). |
 | `openquantum-help` | Ask which workflow fits your situation, how OpenQuantum works, or how to phrase a prompt. |
 | `setup-openquantum` | Check local `node`/`uv`/`julia`, configure `~/.openquantum/config.json`, or initialize workspace conventions (`CONVENTIONS.md`, `decisions/`, `experiments/trail.tsv`). |
 | `q-advisor` | Read-only quantum algorithm/SDK tradeoff advice, problem sharpening, and feasibility checks before committing compute. |

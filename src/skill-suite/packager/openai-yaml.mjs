@@ -1,6 +1,7 @@
 import { parse, stringify } from "yaml";
 
 const DISPLAY_NAMES = Object.freeze({
+  madscientists: "疯狂科学家提示词改造",
   "openquantum-mode": "OpenQuantum 工作模式",
   "openquantum-help": "OpenQuantum 使用向导",
   "setup-openquantum": "OpenQuantum 环境配置",
