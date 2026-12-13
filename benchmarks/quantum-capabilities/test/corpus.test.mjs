@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { cp, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -22,6 +23,18 @@ test("fixed MQT Bench corpus validates with a denominator of three", () => {
   assert.equal(report.denominator.caseCount, 3);
   assert.deepEqual(report.denominator.caseIds, ["ghz-3", "qft-3", "bv-4"]);
   assert.ok(report.observations.every((item) => item.status === "pass"));
+});
+
+test("the corpus CLI reports the fixed cases when launched through a linked directory", async (t) => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "openquantum-corpus-cli-"));
+  t.after(() => rm(temporary, { recursive: true, force: true }));
+  const linkedRoot = path.join(temporary, "linked corpus");
+  await symlink(benchmarkRoot, linkedRoot, process.platform === "win32" ? "junction" : "dir");
+
+  const script = path.join(linkedRoot, "scripts", "validate-corpus.mjs");
+  const stdout = execFileSync(process.execPath, [script], { encoding: "utf8" });
+  assert.ok(stdout.trim(), "the CLI exited without a validation report");
+  assert.deepEqual(JSON.parse(stdout).denominator.caseIds, ["ghz-3", "qft-3", "bv-4"]);
 });
 
 test("fixture tampering fails closed", async (t) => {

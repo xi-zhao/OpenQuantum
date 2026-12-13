@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isMainModule } from "../../../src/lib/cli-entrypoint.mjs";
 
 const benchmarkRoot = fileURLToPath(new URL("..", import.meta.url));
 const SHA256 = /^[a-f0-9]{64}$/;
@@ -86,8 +87,7 @@ export function validateCorpus(root = benchmarkRoot, { version = "1.0.0", packag
   };
 }
 
-const currentFile = fileURLToPath(import.meta.url);
-if (process.argv[1] && path.resolve(process.argv[1]) === currentFile) {
+if (isMainModule(import.meta.url)) {
   try {
     process.stdout.write(`${JSON.stringify(validateCorpus(), null, 2)}\n`);
   } catch (error) {
