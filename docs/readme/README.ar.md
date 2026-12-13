@@ -63,7 +63,7 @@
 ## أحدث المستجدات
 
 - **2026-11-26** · توسيع **القبول العلمي L3** القابل للإعادة إلى **11 وظيفة** (VQE للحالة الأرضية، تدقيق المعلومات الكمية، تكافؤ QCEC، ذاكرة QEC، محاكاة هاملتونيان، QPanda QUBO، فك ترميز LDPC، وPyZX وSymmer وPauLie وGraphix) مع عزل كامل في sandbox لجميع عمليات المرجع المستقل.
-- **2026-11** · إضافة بيئات SDK أصلية مثبتة لـ **MWPF** و**PPVM** و**tropidist** و**ST-GRAPE**، إلى جانب ترقية موثّقة إلى **PyZX 0.10.8**.
+- **2026-11** · إضافة بيئات SDK أصلية مثبتة لـ **MWPF** و**PPVM** و**tropidist** و**ST-GRAPE**، إلى جانب ترقية موثّقة إلى **PyZX 0.10.9**.
 - **2026-11-09** · الإصدار الموحّد **[OpenQuantum v0.8.11](../releases/v0.8.11.md)** ([Desktop DMG](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11) و[إضافة Codex](https://github.com/xi-zhao/OpenQuantum/releases/tag/codex-v0.8.11)) مع نواة تنفيذ مشتركة ودعم **SlowQuant** و**TNQS** و**RcmpsCore**.
 - **2026-10** · حالتان مقيسان قابلتان لإعادة الإنتاج: **تسريع 5.69× لدالة ويغنر في QuTiP** (أقصى فرق `6.52 × 10⁻¹⁶`) و**تسريع 5.09× لمبدّل باولي في PennyLane**.
 

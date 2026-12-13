@@ -1,0 +1,107 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "development-eval-evidence",
+  "date": "2026-12-06",
+  "capability": "pyzx-optimization",
+  "level": "L3",
+  "checks": [
+    {
+      "command": [
+        "node",
+        "--test",
+        "--test-concurrency=1",
+        "--test-name-pattern=live independent pyzx-optimization:",
+        "tests/unitary-independent-live.test.mjs"
+      ],
+      "exitCode": 0,
+      "passed": 5,
+      "failed": 0,
+      "logSha256": "b6aa95b400c5359b4e57935980cc1ec179b1abf5ce0004e5e06c608b672dc1c2",
+      "environment": {
+        "OPENQUANTUM_REAL_UNITARY_OBSERVATIONS": "1"
+      }
+    },
+    {
+      "command": [
+        "node",
+        "--test",
+        "--test-concurrency=1",
+        "--test-name-pattern=optimize_pyzx_circuit:",
+        "tests/unitary-scientific-materialization.test.mjs"
+      ],
+      "exitCode": 0,
+      "passed": 8,
+      "failed": 0,
+      "logSha256": "06222004ffd766c9d0ef970153a6ae6b0f6b275a0722eadae3dc0d98af43b035"
+    },
+    {
+      "command": [
+        "node",
+        "--test",
+        "--test-concurrency=1",
+        "--test-name-pattern=real confined Harness persists optimize_pyzx_circuit Acceptance",
+        "tests/harness-unitary-acceptance.test.mjs"
+      ],
+      "exitCode": 0,
+      "passed": 1,
+      "failed": 0,
+      "logSha256": "ebb46ff07448027add246f1ef36ccafb662581e522852ae5a037764355f474ad",
+      "environment": {
+        "OPENQUANTUM_REAL_UNITARY_DELIVERY": "1"
+      }
+    },
+    {
+      "command": [
+        "node",
+        "--test",
+        "tests/codex-plugin-catalog.test.mjs"
+      ],
+      "exitCode": 0,
+      "passed": 1,
+      "failed": 0,
+      "logSha256": "207b111b96ac40ebf6af83b859d1f080a7fce17021eaa12419443f8bc43434b8"
+    }
+  ],
+  "files": {
+    "SKILL.md": "d0cac83b847158bb658c4d3aa223b207c29219f8c82aee8591785c8faf1b7329",
+    "acceptance-profiles/pyzx-unitary-optimization-audit-v1.json": "42925d1dfd8519d8c08eccb9e1e01a90a62d737d6b9546bbd00da553b6613c62",
+    "artifacts/observations.schema.json": "413cbdd34f1f8f2129c98d957a8d55f34170069399151830021dcd75148ece09",
+    "artifacts/result.schema.json": "34290e9dcca41ee107ad1f891125e84ee0b23cb80773f92065e34880a101fc25",
+    "core/render-report.mjs": "1d3450b69c5ee5f86e58a552d846a18dd96622589d686b05d36a5f73451ea32b",
+    "evals/README.md": "b5a04761fdc052ccbcf84a289688e41dd3478baeb77192c94c88d332dd5bd2ae",
+    "evals/cases.json": "5c2cfb823a1f70cd2d5c3774edc1e7cd1d170f20a0d6fd9e9fd21387728f3dcc",
+    "evals/fixtures/default.json": "77533adce800266f6804af29833ad2eac783b04c519edd0d11df7b764427bdcd",
+    "evals/fixtures/identity.json": "47323fa6443ca9ef81d484e7bb51797a049bc8e05f26502e031a494b25482f72",
+    "evals/fixtures/large.json": "5b424dff4606fda0d78cdde5dde486462ff80600a81384826c62942f68031f04",
+    "evals/fixtures/phase.json": "7bff1a08c5d68f0c355706255098bdb6375352207aa72a5a15b728daacadae11",
+    "evals/fixtures/skip.json": "543966998a716163fdcb6978cf6a9bf75b4c68a27a7417e80aea3f9c515868df",
+    "evals/run-evals.mjs": "92d2d756329d5a59486c8386007f428b017443cc3fdc8c64f4dc5c742cfae2a9",
+    "evals/suite.json": "07baa5199708b9c9b704e215e44e79588a6dcbd592ee532e11a4d163be660887",
+    "inputs/request.schema.json": "327fb557fe24ab2bfac89e3ef6e90c189e981e163e9fdf5d24d159c771fc23fa",
+    "mcp/bridge.py": "ca3f0d3236cfb6023263ce1559d1e3fc0923bc3c876bcf44c427fb8fbc926202",
+    "mcp/contracts.mjs": "e91c6144b9ca7889aa50674ed3ac2ea4a01857b299790ff6e40b25051bb85976",
+    "mcp/server.mjs": "93dac4884a5af1266edd5438d823219d970c44385eef25199e88aa0c5e821ae5",
+    "pyproject.toml": "2972bf9eee8b375f54d40b72cc014992825b99305339320aee85017cd2df3173",
+    "test/validator.test.mjs": "a0410b945f9bbdcb977773ae77139346b4ff440060b54dcb67f28e3dcfa2fe2e",
+    "uv.lock": "9b67219be2a462e1ca0337b135b5a914d1561bfce585e1f5bf41e33949dcf3cd",
+    "validators/validate-materialized.mjs": "d895910666d90caf2ed9bbc8185f72bf86740cc0ee011af927e13011b7a6bef5",
+    "validators/validate-result.mjs": "fa0c9fabcb71d623e329db91983040a00860090a97cfb63514b890d928ba71ab"
+  },
+  "sharedFiles": {
+    "src/lib/independent-quantum-math.mjs": "51de52020bf825bfccfa3645b50972df800a8065d73afe570815f9b6d89895af",
+    "src/lib/independent-observations.mjs": "549c50823327e8a23d5bebbc0be4c73bce4029dfa6e7f54b4c21df162ffc8c47",
+    "src/lib/cli-entrypoint.mjs": "e9f69ad9812d8242969c96039be4c9fae46e232c131402de7609221dcec3083e"
+  },
+  "limitations": [
+    "Bounded development evidence for PyZX 0.10.9. No independent human domain review."
+  ],
+  "scope": [
+    "Five frozen Tool requests regenerated on local macOS arm64 and compared to the previous fixtures, including skipped and size-limited references. All five JSON payloads matched byte for byte.",
+    "The 17 original numerical and failure-path expectations replayed against these real outputs. The confined DSH host replay used a local protocol fixture and the real scientific Tool."
+  ],
+  "previousEvidence": {
+    "commit": "feb11c75caaa879aeed16c6bfe0512422a632dff",
+    "path": ".agents/skills/pyzx-optimization/evals/evidence-2026-11-25.json",
+    "sha256": "1b97f9c7b8082cc374a0ff3e3e232bf1ae0135b43d12eb54563d8e8f541d0955"
+  }
+}
