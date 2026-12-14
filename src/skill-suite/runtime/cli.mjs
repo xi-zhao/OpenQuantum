@@ -200,18 +200,23 @@ async function handleInspect(paths, positionals, flags, { env, platform, arch })
   if (!id) throw new Error("inspect requires <id>, --list, --config, or --search <query>");
   const experiment = getExperiment(id);
   const domainEntry = await findDomainEntry(paths, id);
-  const envId = experiment?.envId ?? domainEntry?.sdkId ?? (experiment ? null : id);
+  const envId = experiment
+    ? (experiment.envId ?? (typeof experiment.execute === "function" ? null : domainEntry?.sdkId ?? null))
+    : (domainEntry?.sdkId ?? id);
   assertNotProhibited(paths, [id, experiment?.id, experiment?.capabilityId, domainEntry?.id, domainEntry?.sdkId]);
   const envSpec = envId ? await findEnvSpec(paths, envId) : null;
   if (!experiment && !domainEntry && !envSpec) {
     throw new Error(`Unknown capability, experiment, or SDK id: ${id}`);
   }
-  const sdkMeta = domainEntry?.sdkId
+  const sdkMeta = envId && domainEntry?.sdkId
     ? { id: domainEntry.sdkId, language: domainEntry.language ?? "unknown" }
     : null;
   const environment = await inspectEnvironment(paths, envSpec, { env, platform, arch, sdkMeta });
   const exampleAbsPath = experiment?.examplePath
     ? path.join(paths.skillRoot, experiment.examplePath)
+    : null;
+  const exampleResultAbsPath = experiment?.exampleResultPath
+    ? path.join(paths.skillRoot, experiment.exampleResultPath)
     : null;
   return {
     exitCode: 0,
@@ -228,7 +233,11 @@ async function handleInspect(paths, positionals, flags, { env, platform, arch })
         sdkId: domainEntry.sdkId ?? null,
         dependencyGroups: domainEntry.dependencyGroups ?? [],
         language: domainEntry.language ?? null,
+        modules: domainEntry.modules ?? [],
         actions: domainEntry.actions ?? null,
+        requiresCredentials: Boolean(domainEntry.requiresCredentials),
+        ...(domainEntry.licenseNote ? { licenseNote: domainEntry.licenseNote } : {}),
+        ...(domainEntry.upstreamUrl ? { upstreamUrl: domainEntry.upstreamUrl } : {}),
       } : null,
       environment,
       experiment: experiment ? {
@@ -237,7 +246,11 @@ async function handleInspect(paths, positionals, flags, { env, platform, arch })
         envId: experiment.envId,
         supportsRun: typeof experiment.execute === "function",
         supportsVerify: typeof experiment.verify === "function",
+        ...(experiment.envId === null && typeof experiment.execute !== "function"
+          ? { verifyEnvironment: { state: "not_required", runtime: "node" } }
+          : {}),
         examplePath: exampleAbsPath,
+        ...(exampleResultAbsPath ? { exampleResultPath: exampleResultAbsPath } : {}),
         commands: {
           ...(typeof experiment.execute === "function"
             ? { run: `node <abs-path>/scripts/oq.mjs run ${experiment.id} --input <request.json> --out <dir>` }

@@ -1,6 +1,12 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import {
+  binary64RequestDigest,
+  computeReferenceAnalysis,
+  normalizeAuditRequest,
+  REQUEST_DIGEST_VERSION,
+} from "../../../.agents/skills/quantum-information-audit/validators/state-math.mjs";
 import { readSdkLibraries } from "../../lib/sdk-access.mjs";
 
 const BUNDLED_ENVS = Object.freeze([
@@ -110,11 +116,42 @@ export async function buildEnvAssets({ root, modeOutputDir }) {
     seed: 20261212,
   };
 
+  const bellRequest = {
+    matrixReal: [
+      [0.5, 0, 0, 0.5],
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+      [0.5, 0, 0, 0.5],
+    ],
+    subsystemDimensions: [2, 2],
+    transposeSubsystems: [1],
+  };
+  const bellNormalized = normalizeAuditRequest(bellRequest);
+  const bellRef = computeReferenceAnalysis(bellNormalized);
+  const bellFacts = {
+    schemaVersion: "1.0",
+    packageVersion: "example-bell-vector",
+    requestDigestVersion: REQUEST_DIGEST_VERSION,
+    requestDigest: binary64RequestDigest(bellNormalized),
+    state: {
+      dimension: bellRef.state.dimension,
+      trace: bellRef.state.trace,
+      hermiticityResidual: bellRef.state.hermiticityResidual,
+      hermitianPartMinimumEigenvalue: bellRef.state.hermitianPartMinimumEigenvalue,
+      purity: bellRef.state.purity,
+      numericalRank: bellRef.state.numericalRank,
+      toqitoDensity: bellRef.state.densityByReplayedCriteria,
+    },
+    partialTranspose: bellRef.partialTranspose,
+  };
+
   await fs.writeFile(path.join(assetsRoot, "examples/qgs-normal.json"), `${JSON.stringify(qgsFixture, null, 2)}\n`);
   await fs.writeFile(path.join(assetsRoot, "examples/qgs-low-budget.json"), `${JSON.stringify(qgsLowBudget, null, 2)}\n`);
   await fs.writeFile(path.join(assetsRoot, "examples/qcec-phase-trap-standalone.json"), `${JSON.stringify(qcecPhaseTrap, null, 2)}\n`);
   await fs.writeFile(path.join(assetsRoot, "examples/qcec-phase-trap-controlled.json"), `${JSON.stringify(qcecControlledPhaseTrap, null, 2)}\n`);
   await fs.writeFile(path.join(assetsRoot, "examples/qec-zero-noise.json"), `${JSON.stringify(qecZeroNoise, null, 2)}\n`);
+  await fs.writeFile(path.join(assetsRoot, "examples/density-matrix-bell-request.json"), `${JSON.stringify(bellRequest, null, 2)}\n`);
+  await fs.writeFile(path.join(assetsRoot, "examples/density-matrix-bell-facts.json"), `${JSON.stringify(bellFacts, null, 2)}\n`);
 
   return { bundledEnvIds: Object.keys(environments) };
 }

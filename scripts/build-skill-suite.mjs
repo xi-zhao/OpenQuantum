@@ -62,6 +62,7 @@ export async function buildSkillSuite({
     root,
     contentDomainsDir: path.join(contentRoot, "domains"),
     outputDomainsDir: path.join(modeOut, "domains"),
+    outputCatalogPath: path.join(modeOut, "assets/catalog.json"),
     commit: publishedRef,
   });
   const envAssets = await buildEnvAssets({ root, modeOutputDir: modeOut });
@@ -72,6 +73,7 @@ export async function buildSkillSuite({
     name: "openquantum-skill-suite",
     version: pkg.version,
     commit,
+    sourceRef: publishedRef,
     dirty,
     topLevelSkills: [...EXPECTED_TOP_LEVEL_SKILLS],
     domainsCount: domains.count,

@@ -691,3 +691,130 @@ test("Codex adversarial regressions: C1 QGS cancellation, C2 QEC missing replay,
     rawCheck.threshold = savedRawTol;
   }
 });
+
+test("zero-Python density-matrix verifier checks Bell state, catches tampered negativity, and rejects run", async (t) => {
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "oq-runtime-dm-"));
+  t.after(() => fs.rm(tmp, { recursive: true, force: true }));
+  const skillRoot = path.join(tmp, "skill");
+  await fs.mkdir(path.join(skillRoot, "assets/envs"), { recursive: true });
+  await fs.writeFile(path.join(skillRoot, "assets/envs/manifest.json"), JSON.stringify({ schemaVersion: 1, environments: {} }));
+  await fs.writeFile(path.join(skillRoot, "assets/catalog.json"), JSON.stringify({
+    schemaVersion: 1,
+    entries: [
+      {
+        id: "quantum-information-audit",
+        domain: "audit",
+        title: "Density-Matrix Audit",
+        summary: "Multipartite density matrix audit",
+        keywords: ["密度矩阵", "density-matrix", "negativity"],
+        cardPath: null,
+        sdkId: "quantum-information-audit",
+        dependencyGroups: [],
+        language: "python",
+        modules: ["toqito"],
+        experimentId: "density-matrix",
+        actions: { discover: true, prepare: "not_bundled", compute: "native_sdk", verify: "cli_verify" },
+      },
+      {
+        id: "pulser-dynamics",
+        domain: "dynamics",
+        title: "Pulser Dynamics",
+        summary: "Neutral atom Rydberg pulses",
+        keywords: ["pulser", "里德堡"],
+        cardPath: null,
+        sdkId: "pulser-dynamics",
+        dependencyGroups: [],
+        language: "python",
+        modules: ["pulser"],
+        experimentId: null,
+        actions: { discover: true, prepare: "not_bundled", compute: "native_sdk", verify: "independent_script" },
+      },
+    ],
+  }));
+
+  // Honest not_bundled reporting for unbundled SDKs and verify-only density-matrix.
+  const pulserIo = makeBuffers();
+  assert.equal(await runCli(["inspect", "pulser-dynamics"], { skillRoot, homeDir: tmp, cwd: tmp, stdout: pulserIo.stdout, stderr: pulserIo.stderr }), 0);
+  assert.equal(JSON.parse(pulserIo.out).environment.state, "not_bundled");
+
+  const dmInspectIo = makeBuffers();
+  assert.equal(await runCli(["inspect", "density-matrix", "--schema"], { skillRoot, homeDir: tmp, cwd: tmp, stdout: dmInspectIo.stdout, stderr: dmInspectIo.stderr }), 0);
+  const dmInspect = JSON.parse(dmInspectIo.out);
+  assert.equal(dmInspect.environment.state, "not_bundled");
+  assert.equal(dmInspect.experiment.supportsRun, false);
+  assert.equal(dmInspect.experiment.supportsVerify, true);
+  assert.equal(dmInspect.experiment.verifyEnvironment.state, "not_required");
+  assert.ok(dmInspect.experiment.inputSchema);
+
+  const {
+    binary64RequestDigest,
+    computeReferenceAnalysis,
+    normalizeAuditRequest,
+    REQUEST_DIGEST_VERSION,
+  } = await import("../.agents/skills/quantum-information-audit/validators/state-math.mjs");
+
+  const bellReq = {
+    matrixReal: [
+      [0.5, 0, 0, 0.5],
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+      [0.5, 0, 0, 0.5],
+    ],
+    subsystemDimensions: [2, 2],
+    transposeSubsystems: [1],
+  };
+  const norm = normalizeAuditRequest(bellReq);
+  const ref = computeReferenceAnalysis(norm);
+  const bellFacts = {
+    schemaVersion: "1.0",
+    packageVersion: "1.3.1",
+    requestDigestVersion: REQUEST_DIGEST_VERSION,
+    requestDigest: binary64RequestDigest(norm),
+    state: {
+      dimension: ref.state.dimension,
+      trace: ref.state.trace,
+      hermiticityResidual: ref.state.hermiticityResidual,
+      hermitianPartMinimumEigenvalue: ref.state.hermitianPartMinimumEigenvalue,
+      purity: ref.state.purity,
+      numericalRank: ref.state.numericalRank,
+      toqitoDensity: ref.state.densityByReplayedCriteria,
+    },
+    partialTranspose: ref.partialTranspose,
+  };
+
+  const reqFile = path.join(tmp, "bell-req.json");
+  const factsFile = path.join(tmp, "bell-facts.json");
+  await fs.writeFile(reqFile, JSON.stringify(bellReq, null, 2));
+  await fs.writeFile(factsFile, JSON.stringify(bellFacts, null, 2));
+
+  // Verify-only plugin rejects run cleanly.
+  const runIo = makeBuffers();
+  assert.equal(await runCli(["run", "density-matrix", "--input", reqFile, "--out", path.join(tmp, "dm-out")], {
+    skillRoot, homeDir: tmp, cwd: tmp, stdout: runIo.stdout, stderr: runIo.stderr,
+  }), 1);
+  assert.match(runIo.err, /independent verification only/);
+
+  // Valid Bell state passes zero-Python verification with exit 0.
+  const passIo = makeBuffers();
+  assert.equal(await runCli(["verify", "density-matrix", "--request", reqFile, "--result", factsFile], {
+    skillRoot, homeDir: tmp, cwd: tmp, stdout: passIo.stdout, stderr: passIo.stderr,
+  }), 0, passIo.err);
+  const passJson = JSON.parse(passIo.out);
+  assert.equal(passJson.verification.status, "all_checked_passed");
+  assert.equal(passJson.verification.independentReferenceUsed, true);
+  assert.equal(passJson.scientificAcceptance, "not_evaluated");
+  assert.equal(passJson.claim.negativity, 0.5);
+
+  // Tampered negativity (0.5 -> 0) fails with exit 2.
+  const badNeg = structuredClone(bellFacts);
+  badNeg.partialTranspose.negativity = 0;
+  const badNegFile = path.join(tmp, "bell-bad-neg.json");
+  await fs.writeFile(badNegFile, JSON.stringify(badNeg, null, 2));
+  const failIo = makeBuffers();
+  assert.equal(await runCli(["verify", "density-matrix", "--request", reqFile, "--result", badNegFile], {
+    skillRoot, homeDir: tmp, cwd: tmp, stdout: failIo.stdout, stderr: failIo.stderr,
+  }), 2);
+  const failJson = JSON.parse(failIo.out);
+  assert.equal(failJson.verification.status, "has_failures");
+  assert.equal(failJson.verification.observations.find((o) => o.id === "negativity.replayed").status, "fail");
+});

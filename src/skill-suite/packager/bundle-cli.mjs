@@ -73,14 +73,22 @@ export async function bundleCli({ root, modeOutputDir }) {
     notices.push(`## ${name} ${pkgInfo.version}\n\n${licenseText.trim()}`);
   }
 
+  // Include bundled first-party capability notices (H10 license hygiene).
+  const qgsNoticePath = path.join(root, ".agents/skills/quantum-ground-state/NOTICE");
+  const qgsLicensePath = path.join(root, ".agents/skills/quantum-ground-state/LICENSE");
+  const qgsNotice = (await fs.readFile(qgsNoticePath, "utf8")).trim();
+  const qgsLicense = (await fs.readFile(qgsLicensePath, "utf8")).trim();
+  notices.push(`## OpenQuantum quantum-ground-state reference capability\n\n${qgsNotice}\n\n${qgsLicense}`);
+
   const noticeDocument = [
-    "# Third-Party Notices",
+    "# Third-Party and Capability Notices",
     "",
-    "This file lists all third-party npm packages bundled into `scripts/oq.mjs`.",
+    "This file lists all third-party npm packages bundled into `scripts/oq.mjs` and required capability notices.",
     "",
     ...notices.flatMap((section) => [section, "", "---", ""]),
   ].join("\n");
   await fs.writeFile(path.join(modeOutputDir, "THIRD_PARTY_NOTICES.md"), `${noticeDocument.trimEnd()}\n`, "utf8");
+  await fs.copyFile(path.join(root, "LICENSE"), path.join(modeOutputDir, "LICENSE"));
 
   return { outfile, bundledPackages, metafile: result.metafile };
 }

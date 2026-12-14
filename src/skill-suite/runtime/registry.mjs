@@ -1,8 +1,9 @@
+import { densityMatrixExperiment } from "./experiments/density-matrix.mjs";
 import { qcecExperiment } from "./experiments/qcec.mjs";
 import { qecMemoryExperiment } from "./experiments/qec-memory.mjs";
 import { qgsExperiment } from "./experiments/qgs.mjs";
 
-const PLUGINS = Object.freeze([qgsExperiment, qcecExperiment, qecMemoryExperiment]);
+const PLUGINS = Object.freeze([qgsExperiment, qcecExperiment, qecMemoryExperiment, densityMatrixExperiment]);
 
 const BY_ID = new Map();
 for (const plugin of PLUGINS) {
