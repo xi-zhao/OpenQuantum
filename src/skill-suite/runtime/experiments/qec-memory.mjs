@@ -207,6 +207,7 @@ export const qecMemoryExperiment = Object.freeze({
   aliases: ["qec-memory-experiment"],
   capabilityId: "qec-memory-experiment",
   envId: "qec-memory-experiment",
+  examplePath: "assets/examples/qec-zero-noise.json",
   inputSchema: requestSchema,
 
   normalizeRequest: normalizeQecRequest,
@@ -317,6 +318,23 @@ export const qecMemoryExperiment = Object.freeze({
       : logicalErrors === 0
         ? "zero_observed_logical_errors"
         : "nonzero_observed_logical_errors";
+    const requiredChecks = [
+      "request.scope",
+      "artifact.schema",
+      "experiment.digest",
+      "experiment.seed-recorded",
+      "experiment.task",
+      "counts.replayed",
+      "logical-error-rate.replayed",
+      "standard-error.replayed",
+      "uncertainty.replayed",
+      "circuit.digest",
+      "circuit.replayed",
+      "detectorModel.digest",
+      "detectorModel.replayed",
+      "seed.replayed",
+      ...(request?.physicalErrorRate === 0 ? ["zero-noise.invariant"] : []),
+    ];
     return buildVerifyOutput({
       experiment: "qec-memory",
       requestSha256,
@@ -330,6 +348,7 @@ export const qecMemoryExperiment = Object.freeze({
       },
       observations: validation.observations,
       independentReferenceUsed: reference !== undefined,
+      requiredChecks,
       limitations: [...LIMITATIONS],
     });
   },

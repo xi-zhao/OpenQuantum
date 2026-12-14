@@ -284,7 +284,15 @@ const validators = Object.freeze({
   ),
 });
 
-const trustedProfile = trustedProfileJson;
+function deepFreeze(value) {
+  if (value && typeof value === "object") {
+    Object.freeze(value);
+    for (const child of Object.values(value)) deepFreeze(child);
+  }
+  return value;
+}
+
+const trustedProfile = deepFreeze(structuredClone(trustedProfileJson));
 
 function validationMessage(label, validate) {
   const details = (validate.errors ?? [])

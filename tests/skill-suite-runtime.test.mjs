@@ -8,8 +8,9 @@ import { fileURLToPath } from "node:url";
 
 import { validateExperiment as frozenValidateQec } from "../.agents/skills/qec-memory-experiment/validators/validate-result.mjs";
 import { runCli } from "../src/skill-suite/runtime/cli.mjs";
-import { envCacheDir, inspectEnvironment, prepareEnvironment } from "../src/skill-suite/runtime/env-store.mjs";
+import { acquirePrepareLock, envCacheDir, inspectEnvironment, prepareEnvironment } from "../src/skill-suite/runtime/env-store.mjs";
 import { boundedStdoutJson, MAX_STDOUT_BYTES } from "../src/skill-suite/runtime/evidence.mjs";
+import { computeExactRationalSectorGroundEnergy } from "../src/skill-suite/runtime/experiments/qgs.mjs";
 import { validateQecExperiment } from "../src/skill-suite/runtime/experiments/qec-memory.mjs";
 import { resolveRuntimePaths } from "../src/skill-suite/runtime/paths.mjs";
 
@@ -429,8 +430,21 @@ test("hardening regressions: prototype keys, flag validation, malformed QEC verd
   assert.equal(await runCli(["run", "qgs", "--input", "min-qgs.json", "--out", "exp-min"], { skillRoot, homeDir: tmp, cwd: tmp, stdout: rIo.stdout, stderr: rIo.stderr }), 0);
   const vIo = makeBuffers();
   assert.equal(await runCli(["verify", "qgs", "--request", "min-qgs.json", "--result", "exp-min"], { skillRoot, homeDir: tmp, cwd: tmp, stdout: vIo.stdout, stderr: vIo.stderr }), 0);
+  // Verify is strictly read-only by default (H2): no observations.json written into runOut!
   assert.equal(JSON.parse(rIo.out).requestSha256, JSON.parse(vIo.out).requestSha256);
-  assert.ok(await fs.stat(path.join(runOut, "evidence/observations.json")));
+  await assert.rejects(fs.stat(path.join(runOut, "evidence/observations.json")));
+  // Explicit --verification-out writes once and refuses to overwrite.
+  const verOut = path.join(tmp, "verify-report.json");
+  const vWriteIo = makeBuffers();
+  assert.equal(await runCli(["verify", "qgs", "--request", "min-qgs.json", "--result", "exp-min", "--verification-out", verOut], { skillRoot, homeDir: tmp, cwd: tmp, stdout: vWriteIo.stdout, stderr: vWriteIo.stderr }), 0);
+  assert.ok(await fs.stat(verOut));
+  const vDupIo = makeBuffers();
+  assert.equal(await runCli(["verify", "qgs", "--request", "min-qgs.json", "--result", "exp-min", "--verification-out", verOut], { skillRoot, homeDir: tmp, cwd: tmp, stdout: vDupIo.stdout, stderr: vDupIo.stderr }), 1);
+
+  // Run refuses to overwrite an existing experiment directory (H2).
+  const rDupIo = makeBuffers();
+  assert.equal(await runCli(["run", "qgs", "--input", "min-qgs.json", "--out", "exp-min"], { skillRoot, homeDir: tmp, cwd: tmp, stdout: rDupIo.stdout, stderr: rDupIo.stderr }), 1);
+  assert.match(rDupIo.err, /Refusing to overwrite existing experiment directory/);
 
   // Invalid Julia version injection fails closed before spawning.
   const juliaLock = path.join(skillRoot, "assets/envs/demo-sdk/Manifest.toml");
@@ -453,7 +467,7 @@ test("hardening regressions: prototype keys, flag validation, malformed QEC verd
     /Invalid Julia version/,
   );
 
-  // Stale dead-PID prepare lock is recovered and uv builds directly in finalDir (no staging relocation).
+  // Stale dead-PID prepare directory lock is recovered safely and uv builds directly in finalDir.
   const uvLock = path.join(skillRoot, "assets/envs/demo-sdk/uv.lock");
   await fs.writeFile(uvLock, "version = 2\n");
   const uvSha = createHash("sha256").update("version = 2\n").digest("hex");
@@ -470,12 +484,17 @@ test("hardening regressions: prototype keys, flag validation, malformed QEC verd
     scripts: {},
   };
   const finalDir = envCacheDir(paths, pySpec);
-  await fs.mkdir(path.dirname(finalDir), { recursive: true });
-  await fs.writeFile(`${finalDir}.lock`, JSON.stringify({ pid: 999999999, createdAt: "2020-01-01T00:00:00Z" }));
+  await fs.mkdir(`${finalDir}.lock`, { recursive: true });
+  await fs.writeFile(path.join(`${finalDir}.lock`, "owner.json"), JSON.stringify({ token: "dead", pid: 999999999, createdAt: "2020-01-01T00:00:00Z" }));
   const realFs = await import("node:fs");
   let uvEnvTarget = null;
+  let capturedUvArgs = null;
+  let capturedUvEnv = null;
   const res = await prepareEnvironment(paths, pySpec, {
-    spawn: (_cmd, _args, options) => {
+    offline: true,
+    spawn: (_cmd, args, options) => {
+      capturedUvArgs = args;
+      capturedUvEnv = options.env;
       uvEnvTarget = options.env.UV_PROJECT_ENVIRONMENT;
       const binDir = path.join(uvEnvTarget, process.platform === "win32" ? "Scripts" : "bin");
       const pyPath = path.join(binDir, process.platform === "win32" ? "python.exe" : "python");
@@ -488,4 +507,187 @@ test("hardening regressions: prototype keys, flag validation, malformed QEC verd
   });
   assert.equal(res.status, "prepared");
   assert.equal(uvEnvTarget, finalDir);
+  assert.ok(capturedUvArgs.includes("--offline"), "prepare --offline must forward --offline to uv");
+  assert.equal(capturedUvEnv.UV_OFFLINE, "1", "prepare --offline must set UV_OFFLINE=1");
+});
+
+test("Codex adversarial regressions: C1 QGS cancellation, C2 QEC missing replay, H1-H6, H12, M1, M3, M10", async (t) => {
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "oq-codex-regress-"));
+  t.after(() => fs.rm(tmp, { recursive: true, force: true }));
+  const skillRoot = path.join(tmp, "skill");
+  await fs.mkdir(path.join(skillRoot, "domains"), { recursive: true });
+  await fs.mkdir(path.join(skillRoot, "assets/envs"), { recursive: true });
+  await fs.mkdir(path.join(skillRoot, "assets/python"), { recursive: true });
+  await fs.writeFile(path.join(skillRoot, "assets/python/check_python_install.py"), "# stub\n");
+  await fs.writeFile(path.join(skillRoot, "assets/envs/manifest.json"), JSON.stringify({ schemaVersion: 1, environments: {} }));
+
+  // C1a: Catastrophic cancellation 1e16*II + IZ + 1e16*ZZ has exact sector E0 = -1 Ha (NOT 0!).
+  const cancelTerms = [
+    { pauli: "II", coefficient: 1e16 },
+    { pauli: "IZ", coefficient: 1 },
+    { pauli: "ZZ", coefficient: 1e16 },
+  ];
+  const exactCancel = computeExactRationalSectorGroundEnergy(cancelTerms);
+  assert.equal(exactCancel.groundEnergyHartree, -1);
+
+  const fixturePath = path.join(REPO_ROOT, ".agents/skills/quantum-ground-state/evals/fixtures/requests/protocol-fixture.json");
+  const baseReq = JSON.parse(await fs.readFile(fixturePath, "utf8"));
+  const cancelReq = structuredClone(baseReq);
+  cancelReq.hamiltonian.terms = cancelTerms;
+  const cancelReqFile = path.join(tmp, "qgs-cancel-req.json");
+  const cancelOut = path.join(tmp, "qgs-cancel-out");
+  await fs.writeFile(cancelReqFile, JSON.stringify(cancelReq, null, 2));
+
+  const cancelRunIo = makeBuffers();
+  assert.equal(await runCli(["run", "qgs", "--input", cancelReqFile, "--out", cancelOut], { skillRoot, homeDir: tmp, cwd: tmp, stdout: cancelRunIo.stdout, stderr: cancelRunIo.stderr }), 0);
+  const cancelVerifyIo = makeBuffers();
+  const cancelVerifyCode = await runCli(["verify", "qgs", "--request", cancelReqFile, "--result", cancelOut], { skillRoot, homeDir: tmp, cwd: tmp, stdout: cancelVerifyIo.stdout, stderr: cancelVerifyIo.stderr });
+  assert.equal(cancelVerifyCode, 2, "C1: QGS 1e16 cancellation counterexample must FAIL verification, not pass with exit 0");
+  assert.equal(JSON.parse(cancelVerifyIo.out).verification.status, "has_failures");
+
+  // C1b: Tolerance inflation with 1e10 coefficients + tampered exactReference = -0.99 must FAIL.
+  const inflReq = structuredClone(baseReq);
+  inflReq.hamiltonian.terms = [
+    { pauli: "II", coefficient: 1e10 },
+    { pauli: "IZ", coefficient: 1 },
+    { pauli: "ZZ", coefficient: 1e10 },
+  ];
+  const inflReqFile = path.join(tmp, "qgs-infl-req.json");
+  const inflOut = path.join(tmp, "qgs-infl-out");
+  await fs.writeFile(inflReqFile, JSON.stringify(inflReq, null, 2));
+  assert.equal(await runCli(["run", "qgs", "--input", inflReqFile, "--out", inflOut], { skillRoot, homeDir: tmp, cwd: tmp, stdout: makeBuffers().stdout, stderr: makeBuffers().stderr }), 0);
+  const inflFacts = JSON.parse(await fs.readFile(path.join(inflOut, "results/facts.json"), "utf8"));
+  inflFacts.exactReference.groundEnergyHartree = -0.99;
+  const inflTamperedFile = path.join(tmp, "qgs-infl-tampered.json");
+  await fs.writeFile(inflTamperedFile, JSON.stringify(inflFacts, null, 2));
+  const inflVerIo = makeBuffers();
+  assert.equal(await runCli(["verify", "qgs", "--request", inflReqFile, "--result", inflTamperedFile], { skillRoot, homeDir: tmp, cwd: tmp, stdout: inflVerIo.stdout, stderr: inflVerIo.stderr }), 2);
+
+  // H1: QGS energyUnit=eV and zeroed hamiltonianDigest must FAIL.
+  const normalReqFile = path.join(tmp, "qgs-norm-req.json");
+  const normalOut = path.join(tmp, "qgs-norm-out");
+  await fs.writeFile(normalReqFile, JSON.stringify(baseReq, null, 2));
+  assert.equal(await runCli(["run", "qgs", "--input", normalReqFile, "--out", normalOut], { skillRoot, homeDir: tmp, cwd: tmp, stdout: makeBuffers().stdout, stderr: makeBuffers().stderr }), 0);
+  const normFacts = JSON.parse(await fs.readFile(path.join(normalOut, "results/facts.json"), "utf8"));
+  const badUnitFacts = structuredClone(normFacts);
+  badUnitFacts.exactReference.energyUnit = "eV";
+  const badUnitFile = path.join(tmp, "qgs-bad-unit.json");
+  await fs.writeFile(badUnitFile, JSON.stringify(badUnitFacts));
+  assert.equal(await runCli(["verify", "qgs", "--request", normalReqFile, "--result", badUnitFile], { skillRoot, homeDir: tmp, cwd: tmp, stdout: makeBuffers().stdout, stderr: makeBuffers().stderr }), 2);
+
+  const badDigestFacts = structuredClone(normFacts);
+  badDigestFacts.exactReference.hamiltonianDigest = "0".repeat(64);
+  const badDigestFile = path.join(tmp, "qgs-bad-digest.json");
+  await fs.writeFile(badDigestFile, JSON.stringify(badDigestFacts));
+  assert.equal(await runCli(["verify", "qgs", "--request", normalReqFile, "--result", badDigestFile], { skillRoot, homeDir: tmp, cwd: tmp, stdout: makeBuffers().stdout, stderr: makeBuffers().stderr }), 2);
+
+  // H3: Tampering summary.json or environment.json inside run dir fails directory.integrity (exit 2).
+  const tamperDir = path.join(tmp, "qgs-dir-tamper");
+  await fs.cp(normalOut, tamperDir, { recursive: true });
+  await fs.writeFile(path.join(tamperDir, "environment.json"), '{"tampered":true}\n');
+  const dirTamperIo = makeBuffers();
+  assert.equal(await runCli(["verify", "qgs", "--request", normalReqFile, "--result", tamperDir], { skillRoot, homeDir: tmp, cwd: tmp, stdout: dirTamperIo.stdout, stderr: dirTamperIo.stderr }), 2);
+  assert.equal(JSON.parse(dirTamperIo.out).verification.observations.find((o) => o.id === "directory.integrity").status, "fail");
+
+  // H3b: Reordered JSON keys produce identical requestSha256.
+  const reversedReq = Object.fromEntries(Object.entries(baseReq).reverse());
+  const revReqFile = path.join(tmp, "qgs-rev-req.json");
+  await fs.writeFile(revReqFile, JSON.stringify(reversedReq));
+  const revVerIo = makeBuffers();
+  assert.equal(await runCli(["verify", "qgs", "--request", revReqFile, "--result", normalOut], { skillRoot, homeDir: tmp, cwd: tmp, stdout: revVerIo.stdout, stderr: revVerIo.stderr }), 0);
+
+  // C2: QEC tampered 74->0 with mismatched machine tag (seed.replayed: not_checked) must return incomplete (exit 3), NEVER exit 0!
+  const noisyFixture = JSON.parse(await fs.readFile(path.join(REPO_ROOT, ".agents/skills/qec-memory-experiment/evals/fixtures/noisy.json"), "utf8"));
+  const noisyReqFile = path.join(tmp, "qec-noisy-req.json");
+  await fs.writeFile(noisyReqFile, JSON.stringify(noisyFixture.request));
+  const forgedNoisy = structuredClone(noisyFixture.facts);
+  forgedNoisy.sampling.runtime.machine = "different-machine-tag";
+  forgedNoisy.sampling.failureBits = Buffer.alloc(Math.ceil(noisyFixture.request.shots / 8)).toString("base64");
+  forgedNoisy.result.logicalErrors = 0;
+  forgedNoisy.result.successfulShots = noisyFixture.request.shots;
+  forgedNoisy.result.logicalErrorRate = 0;
+  forgedNoisy.result.standardError = 0;
+  const { statistics } = await import("../src/skill-suite/runtime/experiments/qec-memory.mjs");
+  forgedNoisy.result.wilson95 = statistics(0, noisyFixture.request.shots).wilson95;
+  const forgedNoisyFile = path.join(tmp, "qec-forged-noisy.json");
+  await fs.writeFile(forgedNoisyFile, JSON.stringify(forgedNoisy));
+  const c2Io = makeBuffers();
+  const c2Code = await runCli(["verify", "qec-memory", "--request", noisyReqFile, "--result", forgedNoisyFile], {
+    skillRoot,
+    homeDir: tmp,
+    cwd: tmp,
+    replayImplementation: async () => noisyFixture.reference,
+    stdout: c2Io.stdout,
+    stderr: c2Io.stderr,
+  });
+  assert.equal(c2Code, 3, "C2: missing required seed.replayed must return exit 3 (incomplete), NEVER exit 0");
+  assert.equal(JSON.parse(c2Io.out).verification.status, "incomplete");
+
+  // H1 + M3: QCEC stripped statistics fails (exit 2) and no_information warning returns exit 3 (not 0).
+  const { controlledCase } = await import("../.agents/skills/quantum-circuit-verification/evals/run-evals.mjs");
+  const strippedCase = controlledCase("equivalent");
+  strippedCase.analysis.result.statistics = { checkSeconds: 0.01 };
+  const qcecReqFile = path.join(tmp, "qcec-h1-req.json");
+  const qcecStripFile = path.join(tmp, "qcec-h1-facts.json");
+  await fs.writeFile(qcecReqFile, JSON.stringify(strippedCase.request));
+  await fs.writeFile(qcecStripFile, JSON.stringify(strippedCase.analysis));
+  assert.equal(await runCli(["verify", "qcec", "--request", qcecReqFile, "--result", qcecStripFile], {
+    skillRoot, homeDir: tmp, cwd: tmp, referenceImplementation: async () => strippedCase.reference, stdout: makeBuffers().stdout, stderr: makeBuffers().stderr,
+  }), 2);
+
+  const warnCase = controlledCase("no_information");
+  const qcecWarnFile = path.join(tmp, "qcec-warn-facts.json");
+  await fs.writeFile(qcecWarnFile, JSON.stringify(warnCase.analysis));
+  const warnIo = makeBuffers();
+  assert.equal(await runCli(["verify", "qcec", "--request", qcecReqFile, "--result", qcecWarnFile], {
+    skillRoot, homeDir: tmp, cwd: tmp, referenceImplementation: async () => warnCase.reference, stdout: warnIo.stdout, stderr: warnIo.stderr,
+  }), 3);
+
+  // H4: Malformed config prohibited="qgs" fails closed with exit 4; valid inspect --config returns effective settings.
+  const badCfgHome = path.join(tmp, "bad-cfg-home");
+  await fs.mkdir(path.join(badCfgHome, ".openquantum"), { recursive: true });
+  await fs.writeFile(path.join(badCfgHome, ".openquantum/config.json"), JSON.stringify({ prohibited: "qgs" }));
+  assert.equal(await runCli(["inspect", "qgs"], { skillRoot, homeDir: badCfgHome, cwd: tmp, stdout: makeBuffers().stdout, stderr: makeBuffers().stderr }), 4);
+
+  const goodCfgHome = path.join(tmp, "good-cfg-home");
+  await fs.mkdir(path.join(goodCfgHome, ".openquantum"), { recursive: true });
+  await fs.writeFile(path.join(goodCfgHome, ".openquantum/config.json"), JSON.stringify({ schemaVersion: 1, prohibited: ["qgs"], computeThreads: 2 }));
+  const cfgIo = makeBuffers();
+  assert.equal(await runCli(["inspect", "--config"], { skillRoot, homeDir: goodCfgHome, cwd: tmp, stdout: cfgIo.stdout, stderr: cfgIo.stderr }), 0);
+  assert.deepEqual(JSON.parse(cfgIo.out).prohibited, ["qgs"]);
+
+  // H12: Probable credential in system.label is rejected before persisting (exit 4).
+  const secretReq = structuredClone(baseReq);
+  secretReq.system.label = "api_key=sk-1234567890abcdef1234567890";
+  const secretReqFile = path.join(tmp, "qgs-secret-req.json");
+  await fs.writeFile(secretReqFile, JSON.stringify(secretReq));
+  assert.equal(await runCli(["run", "qgs", "--input", secretReqFile, "--out", path.join(tmp, "qgs-secret-out")], {
+    skillRoot, homeDir: tmp, cwd: tmp, stdout: makeBuffers().stdout, stderr: makeBuffers().stderr,
+  }), 4);
+
+  // H6: Concurrent stale-lock recovery grants strictly 1 winner (no overlapping prepares).
+  const raceLockDir = path.join(tmp, "race.lock");
+  await fs.mkdir(raceLockDir, { recursive: true });
+  await fs.writeFile(path.join(raceLockDir, "owner.json"), JSON.stringify({ token: "stale", pid: 999999998 }));
+  const [raceA, raceB] = await Promise.allSettled([
+    acquirePrepareLock(raceLockDir),
+    acquirePrepareLock(raceLockDir),
+  ]);
+  const winners = [raceA, raceB].filter((r) => r.status === "fulfilled");
+  assert.equal(winners.length, 1, "Concurrent stale-lock recovery must allow strictly 1 winner");
+  await winners[0].value();
+
+  // M10: Mutating imported trusted profile JSON does not alter trustedAcceptanceProfile().
+  const rawProfileMod = await import("../.agents/skills/quantum-ground-state/acceptance-profiles/supplied-pauli-statevector-v1.1.json", { with: { type: "json" } });
+  const { trustedAcceptanceProfile } = await import("../.agents/skills/quantum-ground-state/core/contracts.mjs");
+  const findAcc = (p) => p.checks.find((c) => c.id === "vqe.energy-accuracy").threshold;
+  const origTol = findAcc(trustedAcceptanceProfile());
+  const rawCheck = rawProfileMod.default.checks.find((c) => c.id === "vqe.energy-accuracy");
+  const savedRawTol = rawCheck.threshold;
+  rawCheck.threshold = 999;
+  try {
+    assert.equal(findAcc(trustedAcceptanceProfile()), origTol);
+  } finally {
+    rawCheck.threshold = savedRawTol;
+  }
 });

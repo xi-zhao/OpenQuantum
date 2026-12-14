@@ -24,6 +24,7 @@ const ALLOWED_SETUP_ENV = Object.freeze([
   "UV_HTTP_TIMEOUT",
   "UV_HTTP_RETRIES",
   "UV_LINK_MODE",
+  "UV_OFFLINE",
   "SYSTEMROOT",
   "TEMP",
   "TMP",
@@ -51,31 +52,50 @@ function isProcessAlive(pid) {
   }
 }
 
-async function acquirePrepareLock(lockFile) {
-  await fs.mkdir(path.dirname(lockFile), { recursive: true });
-  const payload = JSON.stringify({ pid: process.pid, createdAt: new Date().toISOString() }) + "\n";
-  const tempLock = `${lockFile}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
-  await fs.writeFile(tempLock, payload, { encoding: "utf8", mode: 0o600 });
-  try {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        await fs.link(tempLock, lockFile);
-        return async () => {
-          await fs.rm(lockFile, { force: true }).catch(() => {});
-        };
-      } catch (error) {
-        if (error.code !== "EEXIST") throw error;
-        const existing = await fs.readFile(lockFile, "utf8").then(JSON.parse).catch(() => null);
-        if (existing && isProcessAlive(existing.pid)) {
-          throw new Error(`Another prepare process (pid ${existing.pid}) holds ${lockFile}; wait for it to finish and retry.`);
+// Ownership-verified cross-platform directory mutex (works on APFS, ext4, NTFS, exFAT, FAT32).
+// Competing stale-lock recovery is serialized via atomic fs.rename into a unique graveyard dir.
+export async function acquirePrepareLock(lockDir, { fsOps = fs, isAlive = isProcessAlive, staleGraceMs = 5000 } = {}) {
+  await fsOps.mkdir(path.dirname(lockDir), { recursive: true });
+  const token = `${process.pid}-${randomBytes(8).toString("hex")}`;
+  const ownerFile = path.join(lockDir, "owner.json");
+  const payload = JSON.stringify({ token, pid: process.pid, createdAt: new Date().toISOString() }) + "\n";
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      await fsOps.mkdir(lockDir);
+      await fsOps.writeFile(ownerFile, payload, { encoding: "utf8", mode: 0o600 });
+      return async () => {
+        const current = await fsOps.readFile(ownerFile, "utf8").then(JSON.parse).catch(() => null);
+        if (current?.token === token) {
+          await fsOps.rm(lockDir, { recursive: true, force: true }).catch(() => {});
         }
-        await fs.rm(lockFile, { force: true }).catch(() => {});
+      };
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+      const existing = await fsOps.readFile(ownerFile, "utf8").then(JSON.parse).catch(() => null);
+      if (existing && isAlive(existing.pid)) {
+        throw new Error(`Another prepare process (pid ${existing.pid}) holds ${lockDir}; wait for it to finish and retry.`);
       }
+      if (!existing) {
+        const stat = await fsOps.stat(lockDir).catch(() => null);
+        if (stat && (Date.now() - stat.mtimeMs) < staleGraceMs) {
+          throw new Error(`Another prepare process is initializing ${lockDir}; wait a moment and retry.`);
+        }
+      }
+      // Atomically claim the stale lock directory via rename so at most ONE process recovers it.
+      const graveyard = `${lockDir}.stale.${token}`;
+      try {
+        await fsOps.rename(lockDir, graveyard);
+      } catch (renameErr) {
+        if (renameErr.code === "ENOENT" || renameErr.code === "EEXIST" || renameErr.code === "EBUSY") {
+          continue;
+        }
+        throw renameErr;
+      }
+      await fsOps.rm(graveyard, { recursive: true, force: true }).catch(() => {});
     }
-    throw new Error(`Could not acquire prepare lock ${lockFile}`);
-  } finally {
-    await fs.rm(tempLock, { force: true }).catch(() => {});
   }
+  throw new Error(`Could not acquire prepare lock ${lockDir}`);
 }
 
 export function platformKey(platform = process.platform, arch = process.arch) {
@@ -94,8 +114,21 @@ export function pythonExecutableFor(cacheDir, platform = process.platform) {
   return path.join(cacheDir, platform === "win32" ? "Scripts/python.exe" : "bin/python");
 }
 
-export async function inspectEnvironment(paths, envSpec, { env = process.env, platform = process.platform, arch = process.arch } = {}) {
+export async function inspectEnvironment(
+  paths,
+  envSpec,
+  { env = process.env, platform = process.platform, arch = process.arch, sdkMeta = null } = {},
+) {
   if (!envSpec) {
+    if (sdkMeta) {
+      return {
+        state: "not_bundled",
+        cacheDir: null,
+        interpreter: null,
+        lockSha256: null,
+        reason: `SDK "${sdkMeta.id}" (${sdkMeta.language}) does not ship a bundled lock in this release; install explicitly in an isolated environment or via upstream setup.`,
+      };
+    }
     return { state: "not_required", cacheDir: null, interpreter: null, lockSha256: null };
   }
   const currentPlatform = platformKey(platform, arch);
@@ -150,6 +183,8 @@ export async function prepareEnvironment(
     arch = process.arch,
     spawn = spawnSync,
     verifyPython = assertInstalledPythonFiles,
+    offline = false,
+    repair = false,
   } = {},
 ) {
   if (!envSpec) {
@@ -168,7 +203,11 @@ export async function prepareEnvironment(
   if (initial.state === "unsupported_platform") {
     throw new PolicyError(initial.reason, "UNSUPPORTED_PLATFORM");
   }
-  if (initial.state === "prepared") {
+  const projectDir = path.join(paths.assetsRoot, envSpec.projectDir);
+  const baseEnv = allowlistedEnv(env);
+  const effectiveOffline = Boolean(offline || env.UV_OFFLINE === "1");
+
+  if (initial.state === "prepared" && !repair) {
     return {
       schemaVersion: 1,
       id: envSpec.id,
@@ -179,14 +218,13 @@ export async function prepareEnvironment(
       durationMs: Date.now() - started,
     };
   }
-  const projectDir = path.join(paths.assetsRoot, envSpec.projectDir);
+
   const lockPath = path.join(projectDir, envSpec.lockFile);
   const lockBytesBefore = await fs.readFile(lockPath);
   const actualLockSha = sha256Buffer(lockBytesBefore);
   if (actualLockSha !== envSpec.lockSha256) {
     throw new Error(`Bundled lock digest mismatch for ${envSpec.id}: expected ${envSpec.lockSha256}, got ${actualLockSha}`);
   }
-  const baseEnv = allowlistedEnv(env);
 
   if (envSpec.language === "julia") {
     const juliaCommand = env.OPENQUANTUM_JULIA || "julia";
@@ -195,7 +233,7 @@ export async function prepareEnvironment(
       throw new Error(`Invalid Julia version specification for ${envSpec.id}: ${juliaVersion}`);
     }
     const modules = envSpec.modules ?? [];
-    const juliaProgram = `using Pkg; VERSION == v"${juliaVersion}" || error("Use Julia ${juliaVersion} for this lock"); Pkg.instantiate(;allow_autoprecomp=false); Pkg.precompile(${JSON.stringify(modules)}); ${modules.map((name) => `Base.require(Main, Symbol(${JSON.stringify(name)}))`).join("; ")}`;
+    const juliaProgram = `using Pkg; VERSION == v"${juliaVersion}" || error("Use Julia ${juliaVersion} for this lock"); ${effectiveOffline ? "Pkg.offline(true); " : ""}Pkg.instantiate(;allow_autoprecomp=false); Pkg.precompile(${JSON.stringify(modules)}); ${modules.map((name) => `Base.require(Main, Symbol(${JSON.stringify(name)}))`).join("; ")}`;
     const run = await spawn(juliaCommand, ["--startup-file=no", `--project=${projectDir}`, "-e", juliaProgram], {
       cwd: projectDir,
       stdio: ["ignore", "pipe", "pipe"],
@@ -222,23 +260,45 @@ export async function prepareEnvironment(
     };
   }
 
-  // Build directly in finalDir under an exclusive lock so uv bakes permanent
+  // Build directly in finalDir under an ownership-verified mutex so uv bakes permanent
   // finalDir shebangs into venv console scripts (bin/stim, bin/activate, etc.).
   const finalDir = initial.cacheDir;
+  const checkerScript = path.join(paths.assetsRoot, "python", "check_python_install.py");
   const releaseLock = await acquirePrepareLock(`${finalDir}.lock`);
   try {
     const afterLock = await inspectEnvironment(paths, envSpec, { env, platform, arch });
     if (afterLock.state === "prepared") {
-      return {
-        schemaVersion: 1,
-        id: envSpec.id,
-        status: "already_prepared",
-        cacheDir: afterLock.cacheDir,
-        interpreter: afterLock.interpreter,
-        lockSha256: envSpec.lockSha256,
-        durationMs: Date.now() - started,
-      };
+      if (!repair) {
+        return {
+          schemaVersion: 1,
+          id: envSpec.id,
+          status: "already_prepared",
+          cacheDir: afterLock.cacheDir,
+          interpreter: afterLock.interpreter,
+          lockSha256: envSpec.lockSha256,
+          durationMs: Date.now() - started,
+        };
+      }
+      // In --repair mode, verify existing venv health first; rebuild only if damaged.
+      let healthy = true;
+      try {
+        await verifyPython(afterLock.interpreter, { cwd: projectDir, env: baseEnv, checkerScript });
+      } catch {
+        healthy = false;
+      }
+      if (healthy) {
+        return {
+          schemaVersion: 1,
+          id: envSpec.id,
+          status: "verified_healthy",
+          cacheDir: afterLock.cacheDir,
+          interpreter: afterLock.interpreter,
+          lockSha256: envSpec.lockSha256,
+          durationMs: Date.now() - started,
+        };
+      }
     }
+
     const markerPath = path.join(finalDir, "openquantum-lock.sha256");
     await fs.rm(markerPath, { force: true });
     await fs.rm(finalDir, { recursive: true, force: true });
@@ -247,6 +307,7 @@ export async function prepareEnvironment(
       "sync",
       "--frozen",
       "--no-dev",
+      ...(effectiveOffline ? ["--offline"] : []),
       "--project",
       projectDir,
       "--python",
@@ -259,6 +320,7 @@ export async function prepareEnvironment(
       timeout: 1_800_000,
       env: {
         ...baseEnv,
+        ...(effectiveOffline ? { UV_OFFLINE: "1" } : {}),
         UV_PROJECT_ENVIRONMENT: finalDir,
         CARGO_HOME: env.OPENQUANTUM_CARGO_HOME || path.join(paths.cacheRoot, "cargo-cache"),
       },
@@ -274,7 +336,6 @@ export async function prepareEnvironment(
     }
     const finalPython = pythonExecutableFor(finalDir, platform);
     await fs.access(finalPython, platform === "win32" ? constants.F_OK : constants.X_OK);
-    const checkerScript = path.join(paths.assetsRoot, "python", "check_python_install.py");
     await verifyPython(finalPython, { cwd: projectDir, env: baseEnv, checkerScript });
 
     const pendingMarker = `${markerPath}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
@@ -288,7 +349,8 @@ export async function prepareEnvironment(
     return {
       schemaVersion: 1,
       id: envSpec.id,
-      status: "prepared",
+      status: repair ? "repaired" : "prepared",
+      offline: effectiveOffline,
       cacheDir: ready.cacheDir,
       interpreter: ready.interpreter,
       lockSha256: envSpec.lockSha256,
@@ -299,32 +361,27 @@ export async function prepareEnvironment(
   }
 }
 
-export async function resolvePythonLaunch(
-  paths,
-  envSpec,
-  scriptKey,
-  { env = process.env, platform = process.platform, arch = process.arch } = {},
-) {
+export async function resolvePythonLaunch(paths, envSpec, scriptKey, { env = process.env, platform = process.platform, arch = process.arch } = {}) {
   const status = await inspectEnvironment(paths, envSpec, { env, platform, arch });
-  if (status.state === "unsupported_platform") {
-    throw new PolicyError(status.reason, "UNSUPPORTED_PLATFORM");
-  }
   if (status.state !== "prepared") {
-    throw new EnvironmentNotPreparedError(envSpec.id, status.state);
-  }
-  const relativeScript = envSpec.scripts?.[scriptKey];
-  if (!relativeScript) {
-    throw new Error(`Environment "${envSpec.id}" does not declare script "${scriptKey}"`);
+    throw new EnvironmentNotPreparedError(
+      envSpec.id,
+      status.state,
+      `Environment "${envSpec.id}" is ${status.state}. Ask the user for confirmation and run "oq prepare ${envSpec.id}" before executing.`,
+    );
   }
   const projectDir = path.join(paths.assetsRoot, envSpec.projectDir);
-  const lockPath = path.join(projectDir, envSpec.lockFile);
+  const relativeScript = envSpec.scripts?.[scriptKey];
+  if (!relativeScript) {
+    throw new Error(`Environment "${envSpec.id}" does not bundle script "${scriptKey}"`);
+  }
   const scriptPath = path.join(projectDir, relativeScript);
   return preparedPythonLaunch({
-    id: envSpec.id,
-    environmentDir: status.cacheDir,
-    lockPath,
-    dependencyLockSha256: envSpec.lockSha256,
+    skillRoot: projectDir,
     args: [scriptPath],
-    instruction: `run "oq prepare ${envSpec.id}"`,
+    pythonExecutable: status.interpreter,
+    lockPath: path.join(projectDir, envSpec.lockFile),
+    markerPath: path.join(status.cacheDir, "openquantum-lock.sha256"),
+    setupHint: `Run "oq prepare ${envSpec.id}" after user confirmation.`,
   });
 }

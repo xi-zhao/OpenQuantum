@@ -6,6 +6,8 @@ import {
 import { independentReference } from "../../../../.agents/skills/quantum-circuit-verification/validators/independent-reference.mjs";
 import { auditQcecAnalysis } from "../../../../.agents/skills/quantum-circuit-verification/validators/validate-qcec-analysis.mjs";
 import requestSchema from "../../../../.agents/skills/quantum-circuit-verification/inputs/request.schema.json" with { type: "json" };
+import analysisSchema from "../../../../.agents/skills/quantum-circuit-verification/artifacts/qcec-analysis.schema.json" with { type: "json" };
+import { validateJsonWithSchema } from "../../../../.agents/skill-contracts/src/shared.mjs";
 import { localComputeEnvironment, localComputeProcessOptions } from "../../../lib/local-compute-policy.mjs";
 import { runLocalJsonProcess } from "../../../lib/local-json-process.mjs";
 import { findEnvSpec } from "../catalog.mjs";
@@ -32,7 +34,7 @@ const ALLOWED_ENV = Object.freeze([
 
 const LIMITATIONS = Object.freeze([
   "Accepts unitary OpenQASM 2 only; measurements, resets, classical control, and non-qelib1 includes are rejected.",
-  "Independent Qiskit dense unitary replay is bounded to 8 qubits; larger non-identical circuits retain inconclusive reference warnings.",
+  "Independent Qiskit dense unitary replay is bounded to 8 qubits (and audited request scope to 16 qubits); larger circuits return incomplete/out_of_scope.",
   "Global phase equivalence is not interchangeable inside controlled subroutines without checking relative phase.",
 ]);
 
@@ -45,6 +47,7 @@ export const qcecExperiment = Object.freeze({
   aliases: ["quantum-circuit-verification"],
   capabilityId: "quantum-circuit-verification",
   envId: "quantum-circuit-verification",
+  examplePath: "assets/examples/qcec-phase-trap-standalone.json",
   inputSchema: requestSchema,
 
   normalizeRequest(raw) {
@@ -125,7 +128,40 @@ export const qcecExperiment = Object.freeze({
     runProcess = runLocalJsonProcess,
     referenceImplementation,
   }) {
-    normalizeAuditRequest(request);
+    // H1: Enforce complete qcec-analysis.schema.json contract before reference checks.
+    const schemaIssues = validateJsonWithSchema(facts, analysisSchema);
+    const schemaObservation = {
+      id: "artifact.schema",
+      status: schemaIssues.length === 0 ? "pass" : "fail",
+      detail: schemaIssues.length === 0
+        ? "QCEC analysis artifact matches strict qcec-analysis.schema.json (including complete statistics)."
+        : schemaIssues.join("; "),
+    };
+
+    // M3: Out-of-scope requests (e.g. >16 qubits) return structured incomplete/out_of_scope (exit 3)
+    // instead of crashing uncaught.
+    try {
+      normalizeAuditRequest(request);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return buildVerifyOutput({
+        experiment: "qcec",
+        requestSha256,
+        factsSha256,
+        claim: {
+          type: "circuit-equivalence",
+          verdict: facts?.result?.equivalence ?? "unknown",
+        },
+        observations: [
+          schemaObservation,
+          { id: "audit.scope", status: "not_checked", detail: `out_of_scope: ${message}` },
+        ],
+        independentReferenceUsed: false,
+        requiredChecks: ["artifact.schema", "audit.scope"],
+        limitations: [...LIMITATIONS],
+      });
+    }
+
     let reference;
     if (referenceImplementation) {
       reference = await referenceImplementation(request, signal);
@@ -161,8 +197,9 @@ export const qcecExperiment = Object.freeze({
         type: "circuit-equivalence",
         verdict: facts?.result?.equivalence ?? "unknown",
       },
-      observations: audit.observations,
+      observations: [schemaObservation, ...audit.observations],
       independentReferenceUsed,
+      requiredChecks: ["artifact.schema"],
       limitations: [...LIMITATIONS],
     });
   },

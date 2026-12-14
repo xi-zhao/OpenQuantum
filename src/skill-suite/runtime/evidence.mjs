@@ -8,8 +8,25 @@ export function sha256Hex(value) {
   return createHash("sha256").update(value).digest("hex");
 }
 
+function sortKeysDeep(value) {
+  if (Array.isArray(value)) {
+    return value.map(sortKeysDeep);
+  }
+  if (value && typeof value === "object") {
+    const out = {};
+    for (const key of Object.keys(value).sort()) {
+      const child = value[key];
+      if (child !== undefined) {
+        out[key] = sortKeysDeep(child);
+      }
+    }
+    return out;
+  }
+  return value;
+}
+
 export function canonicalJson(value) {
-  return `${JSON.stringify(value, null, 2)}\n`;
+  return `${JSON.stringify(sortKeysDeep(value), null, 2)}\n`;
 }
 
 export async function writeFileAtomic(filePath, content) {
@@ -17,6 +34,16 @@ export async function writeFileAtomic(filePath, content) {
   const tempPath = `${filePath}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
   await fs.writeFile(tempPath, content, "utf8");
   await fs.rename(tempPath, filePath);
+}
+
+async function fileExists(filePath) {
+  try {
+    await fs.access(filePath);
+    return true;
+  } catch (error) {
+    if (error.code === "ENOENT") return false;
+    throw error;
+  }
 }
 
 export async function writeExperimentRun({
@@ -28,6 +55,14 @@ export async function writeExperimentRun({
   summary,
 }) {
   const resolvedOut = path.resolve(outDir);
+  if (
+    await fileExists(path.join(resolvedOut, "results", "facts.json"))
+    || await fileExists(path.join(resolvedOut, "evidence", "observations.json"))
+    || await fileExists(path.join(resolvedOut, "summary.json"))
+  ) {
+    throw new Error(`Refusing to overwrite existing experiment directory "${resolvedOut}". Pass a fresh --out directory.`);
+  }
+
   const requestText = canonicalJson(request);
   const environmentText = canonicalJson(environment);
   const factsText = canonicalJson(facts);
@@ -66,10 +101,94 @@ export async function writeExperimentRun({
   return fullSummary;
 }
 
-export async function writeVerificationOutput({ outDir, verificationOutput }) {
-  const target = path.join(path.resolve(outDir), "evidence", "observations.json");
-  await writeFileAtomic(target, canonicalJson(verificationOutput));
-  return target;
+export async function writeVerificationOutput({ targetPath, verificationOutput }) {
+  const resolved = path.resolve(targetPath);
+  if (await fileExists(resolved)) {
+    throw new Error(`Refusing to overwrite existing verification output "${resolved}". Pass a new --verification-out path.`);
+  }
+  await writeFileAtomic(resolved, canonicalJson(verificationOutput));
+  return resolved;
+}
+
+export async function verifyRunDirectoryIntegrity({
+  outDir,
+  experimentId,
+  externalRequestSha256,
+  factsSha256,
+}) {
+  const resolvedOut = path.resolve(outDir);
+  const issues = [];
+
+  const checksumsPath = path.join(resolvedOut, "evidence", "checksums.sha256");
+  let checksumsRaw = null;
+  try {
+    checksumsRaw = await fs.readFile(checksumsPath, "utf8");
+  } catch {
+    issues.push("Missing evidence/checksums.sha256");
+  }
+
+  const expectedFiles = ["request.json", "environment.json", "results/facts.json"];
+  const recorded = new Map();
+  if (checksumsRaw !== null) {
+    for (const line of checksumsRaw.split(/\r?\n/)) {
+      if (!line.trim()) continue;
+      const match = line.match(/^([a-f0-9]{64})\s{2}(.+)$/);
+      if (!match) {
+        issues.push(`Malformed checksum line: ${line}`);
+        continue;
+      }
+      recorded.set(match[2], match[1]);
+    }
+    for (const rel of expectedFiles) {
+      if (!recorded.has(rel)) {
+        issues.push(`checksums.sha256 missing required entry ${rel}`);
+        continue;
+      }
+      const full = path.join(resolvedOut, rel);
+      try {
+        const bytes = await fs.readFile(full);
+        const actual = sha256Hex(bytes);
+        if (actual !== recorded.get(rel)) {
+          issues.push(`Digest mismatch for ${rel}: expected ${recorded.get(rel)}, got ${actual}`);
+        }
+      } catch {
+        issues.push(`Missing artifact file ${rel}`);
+      }
+    }
+  }
+
+  try {
+    const storedRequest = JSON.parse(await fs.readFile(path.join(resolvedOut, "request.json"), "utf8"));
+    const storedReqSha = sha256Hex(canonicalJson(storedRequest));
+    if (storedReqSha !== externalRequestSha256) {
+      issues.push("Stored request.json does not match external --request canonical SHA-256");
+    }
+  } catch {
+    issues.push("Invalid or missing request.json");
+  }
+
+  try {
+    const storedSummary = JSON.parse(await fs.readFile(path.join(resolvedOut, "summary.json"), "utf8"));
+    if (storedSummary.experiment !== experimentId) {
+      issues.push(`summary.json experiment "${storedSummary.experiment}" does not match "${experimentId}"`);
+    }
+    if (storedSummary.requestSha256 !== externalRequestSha256) {
+      issues.push("summary.json requestSha256 does not match external --request");
+    }
+    if (storedSummary.factsSha256 !== factsSha256) {
+      issues.push("summary.json factsSha256 does not match results/facts.json");
+    }
+  } catch {
+    issues.push("Invalid or missing summary.json");
+  }
+
+  return {
+    id: "directory.integrity",
+    status: issues.length === 0 ? "pass" : "fail",
+    detail: issues.length === 0
+      ? "Run directory checksums, request.json, environment.json, summary.json, and results/facts.json are consistent."
+      : issues.join("; "),
+  };
 }
 
 export function buildVerifyOutput({
@@ -79,16 +198,22 @@ export function buildVerifyOutput({
   claim,
   observations,
   independentReferenceUsed,
+  requiredChecks = [],
   limitations = [],
 }) {
+  const byId = new Map(observations.map((item) => [item.id, item]));
+  const missingRequired = requiredChecks.filter((id) => {
+    const found = byId.get(id);
+    return !found || found.status === "not_checked";
+  });
   const hasFail = observations.some((item) => item.status === "fail");
   const hasWarn = observations.some((item) => item.status === "warn");
   const status = hasFail
     ? "has_failures"
-    : hasWarn
-      ? "has_warnings"
-      : !independentReferenceUsed
-        ? "incomplete"
+    : !independentReferenceUsed || missingRequired.length > 0
+      ? "incomplete"
+      : hasWarn
+        ? "has_warnings"
         : "all_checked_passed";
 
   return {
@@ -101,6 +226,7 @@ export function buildVerifyOutput({
     verification: {
       status,
       independentReferenceUsed: Boolean(independentReferenceUsed),
+      ...(missingRequired.length > 0 ? { missingRequiredChecks: missingRequired } : {}),
       observations,
     },
     scientificAcceptance: "not_evaluated",
@@ -110,8 +236,9 @@ export function buildVerifyOutput({
 }
 
 export function verificationExitCode(verifyOutput) {
-  if (verifyOutput.verification.status === "has_failures") return 2;
-  if (!verifyOutput.verification.independentReferenceUsed || verifyOutput.verification.status === "incomplete") return 3;
+  const status = verifyOutput.verification.status;
+  if (status === "has_failures") return 2;
+  if (!verifyOutput.verification.independentReferenceUsed || status === "incomplete" || status === "has_warnings") return 3;
   return 0;
 }
 
