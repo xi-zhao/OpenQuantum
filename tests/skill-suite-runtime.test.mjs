@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import { validateExperiment as frozenValidateQec } from "../.agents/skills/qec-memory-experiment/validators/validate-result.mjs";
 import { runCli } from "../src/skill-suite/runtime/cli.mjs";
-import { acquirePrepareLock, envCacheDir, inspectEnvironment, prepareEnvironment } from "../src/skill-suite/runtime/env-store.mjs";
+import { acquirePrepareLock, envCacheDir, inspectEnvironment, prepareEnvironment, resolvePythonLaunch } from "../src/skill-suite/runtime/env-store.mjs";
 import { boundedStdoutJson, MAX_STDOUT_BYTES } from "../src/skill-suite/runtime/evidence.mjs";
 import { computeExactRationalSectorGroundEnergy } from "../src/skill-suite/runtime/experiments/qgs.mjs";
 import { validateQecExperiment } from "../src/skill-suite/runtime/experiments/qec-memory.mjs";
@@ -304,6 +304,12 @@ test("EnvStore prepare is idempotent, strips secrets, cleans failed staging, and
   assert.equal(capturedEnv.OPENAI_API_KEY, undefined);
   assert.equal(capturedEnv.IBM_QUANTUM_TOKEN, undefined);
   assert.equal(first.cacheDir, envCacheDir(paths, envSpec));
+
+  // Verify resolvePythonLaunch passes environmentDir and instruction accurately to preparedPythonLaunch.
+  const launch = await resolvePythonLaunch(paths, envSpec, "bridge");
+  assert.equal(launch.command, first.interpreter);
+  assert.deepEqual(launch.args, ["-B", path.join(envDir, "bridge.py")]);
+  assert.match(launch.notFoundMessage, /oq prepare demo-sdk/);
 
   const second = await prepareEnvironment(paths, envSpec, {
     spawn: workingSpawn,

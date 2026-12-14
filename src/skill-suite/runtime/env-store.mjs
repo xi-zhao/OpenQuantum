@@ -378,10 +378,11 @@ export async function resolvePythonLaunch(paths, envSpec, scriptKey, { env = pro
   const scriptPath = path.join(projectDir, relativeScript);
   return preparedPythonLaunch({
     skillRoot: projectDir,
+    id: envSpec.id,
     args: [scriptPath],
-    pythonExecutable: status.interpreter,
+    environmentDir: status.cacheDir,
     lockPath: path.join(projectDir, envSpec.lockFile),
-    markerPath: path.join(status.cacheDir, "openquantum-lock.sha256"),
-    setupHint: `Run "oq prepare ${envSpec.id}" after user confirmation.`,
+    dependencyLockSha256: envSpec.lockSha256,
+    instruction: `run "oq prepare ${envSpec.id}" after user confirmation`,
   });
 }
