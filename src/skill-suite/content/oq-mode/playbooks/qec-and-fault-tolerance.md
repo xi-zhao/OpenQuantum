@@ -20,7 +20,7 @@ Use for rotated surface-code memory experiments, color codes, qLDPC codes, DEM s
    - Independently verify against the external request:
      `node <abs-path>/scripts/oq.mjs verify qec-memory --request request.json --result experiments/<name>`.
 3. For DEM audits (`emlint`), color codes (`chromobius`), qLDPC (`ldpc`), or custom Stim/Deltakit/PECOS/TQEC protocols:
-   - Open only the 1-2 matching `domains/<id>.md` cards.
-   - Audit syndrome consistency (`H e = s mod 2`) and bit-packing order independently before reporting logical failure rates.
-4. Always report `k / n`, binomial standard error, and Wilson 95% interval. Never claim zero error rate from `0 / n` shots and never claim a threshold from a single `(distance, p)` point.
-5. For multi-distance threshold sweeps, spawn subagents (`worker.md` line 1) per `(distance, p)` slice and aggregate compact tables from files.
+   - Inspect capability metadata via `node <abs-path>/scripts/oq.mjs inspect --search "<topic>"` and `oq.mjs inspect <id>`, and read `domainCard` if a curated card exists.
+   - Audit syndrome consistency (`H e = s mod 2`) and bit-packing order (`01` text vs `b8` bit-packed) independently before reporting logical failure rates.
+4. Always report `k / n`, binomial standard error, and Wilson score 95% confidence interval. Never claim zero error rate from `0 / n` shots and never claim a threshold from a single `(distance, p)` point.
+5. For multi-distance threshold sweeps, run each `(distance, p)` slice cleanly (using optional subagents with `worker.md` on line 1 when the host supports subagents, or sequentially in a single script) and aggregate compact tables from files.

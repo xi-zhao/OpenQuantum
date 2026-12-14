@@ -19,7 +19,7 @@ test("buildSkillSuite produces a self-contained 6-skill release passing all 7 ga
   assert.ok(built.release.sourceRef, "Expected explicit sourceRef in release.json");
   assert.deepEqual(built.release.bundledEnvIds.sort(), ["qec-memory-experiment", "quantum-circuit-verification"]);
 
-  const modeDir = path.join(built.skillsOut, "openquantum-mode");
+  const modeDir = path.join(built.skillsOut, "oq-mode");
   const principles = await fs.readdir(path.join(modeDir, "principles"));
   const playbooks = await fs.readdir(path.join(modeDir, "playbooks"));
   const templates = await fs.readdir(path.join(modeDir, "templates"));
@@ -80,4 +80,8 @@ test("buildSkillSuite produces a self-contained 6-skill release passing all 7 ga
   ], { cwd: tmp, env, encoding: "utf8" });
   assert.equal(dmVerify.status, 0, dmVerify.stderr);
   assert.equal(JSON.parse(dmVerify.stdout).verification.status, "all_checked_passed");
+
+  // Verify lean-verify bundles pinned Lean 4.35.0 templates.
+  const leanToolchain = await fs.readFile(path.join(built.skillsOut, "lean-verify/assets/lean/lean-toolchain"), "utf8");
+  assert.match(leanToolchain, /4\.35\.0/);
 });

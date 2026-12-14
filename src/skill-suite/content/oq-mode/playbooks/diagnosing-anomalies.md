@@ -23,9 +23,11 @@ Never theorize from staring at code or equations before a runnable failure loop 
 2. Shrink inputs one dimension at a time (fewer callers/config flags for software; fewer qubits, 1 Trotter step, zero noise, single term, or smaller cutoff for science) while re-running after each cut.
 3. Stop shrinking only when every remaining piece is load-bearing (removing any one makes the failure vanish).
 
-## Phase 3: Rank 3-5 Falsifiable Hypotheses
+## Phase 3: Rank 3-5 Falsifiable Hypotheses (When Root Cause Is Ambiguous)
 
-Generate 3-5 distinct hypotheses before testing any of them. Each must state an explicit prediction:
+If the Phase 1-2 repro already proves the exact defect directly (for example, a clear stack trace, deterministic schema/contract mismatch, or failing single-line assertion), skip straight to Phase 5 without inventing theatrical hypotheses.
+
+Otherwise, generate 3-5 distinct hypotheses before testing any of them. Each must state an explicit prediction:
 
 > "If `<X>` is the cause, then changing `<Y>` will eliminate the failure (or changing `<Z>` will amplify it predictably)."
 

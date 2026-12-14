@@ -8,12 +8,29 @@ import { parse } from "yaml";
 import { parseSkillFrontmatter } from "./openai-yaml.mjs";
 
 export const EXPECTED_TOP_LEVEL_SKILLS = Object.freeze([
+  "grill",
+  "lean-verify",
+  "literature-check",
   "madscientists",
-  "openquantum-help",
-  "openquantum-mode",
-  "q-advisor",
-  "q-verify",
-  "setup-openquantum",
+  "oq-mode",
+  "oq-setup",
+]);
+
+const REQUIRED_TEMPLATES = Object.freeze([
+  "CONVENTIONS.md",
+  "DECISION.md",
+  "HANDOFF.md",
+  "LAB-SCAFFOLD.md",
+  "LEARNING-RECORD.md",
+  "MISSION.md",
+  "TRAIL.tsv",
+]);
+
+const REQUIRED_LEAN_ASSETS = Object.freeze([
+  "lean-toolchain",
+  "lakefile.toml",
+  "lake-manifest.json",
+  "OpenQuantumProofs.lean",
 ]);
 
 const FORBIDDEN_HOST_PATTERNS = Object.freeze([
@@ -27,6 +44,9 @@ const FORBIDDEN_HOST_PATTERNS = Object.freeze([
   /\bnode\s+scripts\/(?:setup-[a-z0-9-]+|sdk-access)\.mjs\b/,
   /\bnpm\s+run\s+capability:[a-z0-9:-]+\b/,
   /Harness\s+MCP\s+Client/,
+  /\bprepare\s+--\s+--minimal\b/,
+  /\bdomains\/index\.json\b/,
+  /\b(?:openquantum-mode|openquantum-help|setup-openquantum|q-advisor|q-verify)\b/,
 ]);
 
 async function listFilesRecursive(dir) {
@@ -60,7 +80,7 @@ export async function verifySkillSuiteRelease(skillsRoot) {
   // Gate 1: strictly 6 explicit top-level skills.
   assert.deepEqual(topEntries, [...EXPECTED_TOP_LEVEL_SKILLS], "Gate 1 failed: unexpected top-level skills");
 
-  // Gate 2: every top-level skill is explicit-only in BOTH SKILL.md and agents/openai.yaml.
+  // Gate 2: every top-level skill is explicit-only in BOTH SKILL.md and agents/openai.yaml (with <= 64 char short_description).
   for (const skillId of EXPECTED_TOP_LEVEL_SKILLS) {
     const skillDir = path.join(resolvedRoot, skillId);
     const skillMd = await fs.readFile(path.join(skillDir, "SKILL.md"), "utf8");
@@ -69,31 +89,49 @@ export async function verifySkillSuiteRelease(skillsRoot) {
     assert.equal(frontmatter["disable-model-invocation"], true, `Gate 2 failed: missing disable-model-invocation in ${skillId}/SKILL.md`);
     const openAiYaml = parse(await fs.readFile(path.join(skillDir, "agents/openai.yaml"), "utf8"));
     assert.equal(openAiYaml?.policy?.allow_implicit_invocation, false, `Gate 2 failed: missing allow_implicit_invocation: false in ${skillId}/agents/openai.yaml`);
+    const shortDesc = String(openAiYaml?.interface?.short_description ?? "");
+    assert.ok(shortDesc.length > 0 && shortDesc.length <= 64, `Gate 2 failed: ${skillId} short_description must be 1..64 chars, got ${shortDesc.length}`);
   }
 
-  // Gate 3: openquantum-mode/SKILL.md size cap + all referenced principles & playbooks exist.
-  const modeDir = path.join(resolvedRoot, "openquantum-mode");
+  // Gate 3: oq-mode/SKILL.md size cap, principles, playbooks, templates, catalog, curated domains, licenses, and lean-verify templates.
+  const modeDir = path.join(resolvedRoot, "oq-mode");
   const modeMd = await fs.readFile(path.join(modeDir, "SKILL.md"), "utf8");
-  assert.ok(modeMd.length <= 4000, `Gate 3 failed: openquantum-mode/SKILL.md is ${modeMd.length} chars (> 4000)`);
+  assert.ok(modeMd.length <= 4000, `Gate 3 failed: oq-mode/SKILL.md is ${modeMd.length} chars (> 4000)`);
   const principleFiles = new Set(await fs.readdir(path.join(modeDir, "principles")));
   const playbookFiles = new Set(await fs.readdir(path.join(modeDir, "playbooks")));
-  assert.ok(principleFiles.size >= 10, "Gate 3 failed: expected >= 10 principle files");
-  assert.ok(playbookFiles.size >= 10, "Gate 3 failed: expected >= 10 playbook files");
+  const templateFiles = new Set(await fs.readdir(path.join(modeDir, "templates")));
+  assert.ok(principleFiles.size >= 14, `Gate 3 failed: expected >= 14 principle files, got ${principleFiles.size}`);
+  assert.ok(playbookFiles.size >= 16, `Gate 3 failed: expected >= 16 playbook files, got ${playbookFiles.size}`);
+  for (const tpl of REQUIRED_TEMPLATES) {
+    assert.ok(templateFiles.has(tpl), `Gate 3 failed: missing template ${tpl}`);
+  }
   let matchedPrinciples = 0;
   for (const match of modeMd.matchAll(/^- `([a-z0-9-]+)` \(/gm)) {
     assert.ok(principleFiles.has(`${match[1]}.md`), `Gate 3 failed: missing principle ${match[1]}.md`);
     matchedPrinciples += 1;
   }
-  assert.ok(matchedPrinciples >= 10, `Gate 3 failed: expected >= 10 principle references in SKILL.md, matched ${matchedPrinciples}`);
+  assert.ok(matchedPrinciples >= 14, `Gate 3 failed: expected >= 14 principle references in SKILL.md, matched ${matchedPrinciples}`);
   let matchedPlaybooks = 0;
   for (const match of modeMd.matchAll(/-> `([a-z0-9-]+\.md)`/g)) {
     assert.ok(playbookFiles.has(match[1]), `Gate 3 failed: missing playbook ${match[1]}`);
     matchedPlaybooks += 1;
   }
-  assert.ok(matchedPlaybooks >= 10, `Gate 3 failed: expected >= 10 playbook references in SKILL.md, matched ${matchedPlaybooks}`);
+  assert.ok(matchedPlaybooks >= 16, `Gate 3 failed: expected >= 16 playbook references in SKILL.md, matched ${matchedPlaybooks}`);
   await fs.access(path.join(modeDir, "worker.md"));
+  await fs.access(path.join(modeDir, "LICENSE"));
 
-  // Gate 4 & Gate 5: zero escaped relative links & zero forbidden host strings across all markdown files.
+  const catalog = JSON.parse(await fs.readFile(path.join(modeDir, "assets/catalog.json"), "utf8"));
+  assert.equal(catalog.schemaVersion, 1, "Gate 3 failed: invalid catalog.json schemaVersion");
+  assert.equal(catalog.entries.length, 202, `Gate 3 failed: expected 202 catalog entries, got ${catalog.entries.length}`);
+  const domainCards = await fs.readdir(path.join(modeDir, "domains"));
+  assert.ok(domainCards.length >= 6 && domainCards.length <= 12, `Gate 3 failed: expected curated-only domains/, got ${domainCards.length} files`);
+  assert.equal(domainCards.includes("mitiq-error-mitigation.md"), false, "Gate 3 failed: GPL mitiq card must not be bundled");
+
+  for (const leanFile of REQUIRED_LEAN_ASSETS) {
+    await fs.access(path.join(resolvedRoot, "lean-verify/assets/lean", leanFile));
+  }
+
+  // Gate 4 & Gate 5: zero escaped relative links & zero forbidden host/legacy strings across all markdown files.
   for (const skillId of EXPECTED_TOP_LEVEL_SKILLS) {
     const skillDir = path.join(resolvedRoot, skillId);
     const files = (await listFilesRecursive(skillDir)).filter((file) => file.endsWith(".md"));
@@ -101,7 +139,7 @@ export async function verifySkillSuiteRelease(skillsRoot) {
       const content = await fs.readFile(file, "utf8");
       const relFile = path.relative(resolvedRoot, file);
       for (const pattern of FORBIDDEN_HOST_PATTERNS) {
-        assert.equal(pattern.test(content), false, `Gate 5 failed: forbidden host reference ${pattern} in ${relFile}`);
+        assert.equal(pattern.test(content), false, `Gate 5 failed: forbidden reference ${pattern} in ${relFile}`);
       }
       for (const match of content.matchAll(/\]\(([^\s)]+)\)/g)) {
         const href = match[1];
@@ -116,7 +154,7 @@ export async function verifySkillSuiteRelease(skillsRoot) {
     }
   }
 
-  // Gate 6: scripts/oq.mjs has zero non-node:* static/dynamic/require external imports and THIRD_PARTY_NOTICES covers metafile packages.
+  // Gate 6: scripts/oq.mjs has zero non-node:* imports and THIRD_PARTY_NOTICES covers metafile packages + QGS notice.
   const cliSource = await fs.readFile(path.join(modeDir, "scripts/oq.mjs"), "utf8");
   const staticImports = [...cliSource.matchAll(/(?:^|\n)\s*import\s+(?:[\s\S]*?\s+from\s+)?["']([^"']+)["']/g)].map((m) => m[1]);
   const dynamicImports = [...cliSource.matchAll(/\bimport\(\s*["']([^"']+)["']\s*\)/g)].map((m) => m[1]);
@@ -127,15 +165,17 @@ export async function verifySkillSuiteRelease(skillsRoot) {
     assert.ok(isBuiltin(specifier), `Gate 6 failed: non-builtin import "${specifier}" in bundled oq.mjs`);
   }
   const releaseJson = JSON.parse(await fs.readFile(path.join(modeDir, "assets/release.json"), "utf8"));
+  assert.ok(releaseJson.sourceRef, "Gate 6 failed: release.json missing sourceRef");
   const noticesText = await fs.readFile(path.join(modeDir, "THIRD_PARTY_NOTICES.md"), "utf8");
   for (const pkgName of releaseJson.bundledPackages ?? []) {
     assert.ok(noticesText.includes(`## ${pkgName} `), `Gate 6 failed: THIRD_PARTY_NOTICES.md missing ${pkgName}`);
   }
+  assert.ok(noticesText.includes("quantum-ground-state"), "Gate 6 failed: THIRD_PARTY_NOTICES.md missing QGS capability notice");
 
   // Gate 7: detached /tmp smoke test completely outside the repository and node_modules.
   const isolatedRoot = await fs.mkdtemp(path.join(os.tmpdir(), "oq-skill-suite-smoke-"));
   try {
-    const installedMode = path.join(isolatedRoot, "openquantum-mode");
+    const installedMode = path.join(isolatedRoot, "oq-mode");
     const isolatedCache = path.join(isolatedRoot, "cache");
     const isolatedWorkspace = path.join(isolatedRoot, "project");
     await fs.cp(modeDir, installedMode, { recursive: true });
@@ -151,7 +191,21 @@ export async function verifySkillSuiteRelease(skillsRoot) {
     const listRun = runDetachedNode([oqBin, "inspect", "--list"], { cwd: isolatedWorkspace, env: smokeEnv });
     assert.equal(listRun.status, 0, `Gate 7 failed (inspect --list): ${listRun.stderr}`);
     const listPayload = JSON.parse(listRun.stdout);
-    assert.ok(listPayload.domainsCount >= 5, "Gate 7 failed: domainsCount too small");
+    assert.equal(listPayload.domainsCount, 202, "Gate 7 failed: expected 202 catalog entries");
+
+    const cfgRun = runDetachedNode([oqBin, "inspect", "--config"], { cwd: isolatedWorkspace, env: smokeEnv });
+    assert.equal(cfgRun.status, 0, `Gate 7 failed (inspect --config): ${cfgRun.stderr}`);
+    assert.equal(JSON.parse(cfgRun.stdout).cacheRoot, isolatedCache);
+
+    for (const [query, expectedId] of [["量子纠错", "qec-memory-experiment"], ["基态能量", "quantum-ground-state"]]) {
+      const searchRun = runDetachedNode([oqBin, "inspect", "--search", query], { cwd: isolatedWorkspace, env: smokeEnv });
+      assert.equal(searchRun.status, 0, `Gate 7 failed (search ${query}): ${searchRun.stderr}`);
+      assert.ok(JSON.parse(searchRun.stdout).matches.some((m) => m.id === expectedId), `Gate 7 failed: "${query}" did not recall ${expectedId}`);
+    }
+
+    const pulserInspect = runDetachedNode([oqBin, "inspect", "pulser-dynamics"], { cwd: isolatedWorkspace, env: smokeEnv });
+    assert.equal(pulserInspect.status, 0, `Gate 7 failed (inspect pulser-dynamics): ${pulserInspect.stderr}`);
+    assert.equal(JSON.parse(pulserInspect.stdout).environment.state, "not_bundled");
 
     const qecInspect = runDetachedNode([oqBin, "inspect", "qec-memory"], { cwd: isolatedWorkspace, env: smokeEnv });
     assert.equal(qecInspect.status, 0, `Gate 7 failed (inspect qec-memory): ${qecInspect.stderr}`);
@@ -167,6 +221,7 @@ export async function verifySkillSuiteRelease(skillsRoot) {
     const qgsVerified = JSON.parse(qgsVerify.stdout);
     assert.equal(qgsVerified.verification.status, "all_checked_passed");
     assert.equal(qgsVerified.scientificAcceptance, "not_evaluated");
+    await assert.rejects(fs.stat(path.join(normalOut, "evidence/observations.json")), "Gate 7 failed: default verify must be read-only");
 
     const lowReq = path.join(installedMode, "assets/examples/qgs-low-budget.json");
     const lowOut = path.join(isolatedWorkspace, "experiments/qgs-low-budget");
@@ -177,7 +232,21 @@ export async function verifySkillSuiteRelease(skillsRoot) {
     assert.equal(lowPayload.verification.observations.find((o) => o.id === "vqe.energy-accuracy").status, "pass");
     assert.equal(lowPayload.verification.observations.find((o) => o.id === "vqe.converged").status, "fail");
 
-    // Tampered request negative test.
+    // Zero-Python density-matrix Bell-state pass + tampered negativity fail.
+    const dmReq = path.join(installedMode, "assets/examples/density-matrix-bell-request.json");
+    const dmFacts = path.join(installedMode, "assets/examples/density-matrix-bell-facts.json");
+    const dmVerify = runDetachedNode([oqBin, "verify", "density-matrix", "--request", dmReq, "--result", dmFacts], { cwd: isolatedWorkspace, env: smokeEnv });
+    assert.equal(dmVerify.status, 0, `Gate 7 failed (verify density-matrix): ${dmVerify.stderr}`);
+    assert.equal(JSON.parse(dmVerify.stdout).verification.status, "all_checked_passed");
+
+    const tamperedDmFacts = JSON.parse(await fs.readFile(dmFacts, "utf8"));
+    tamperedDmFacts.partialTranspose.negativity = 0;
+    const tamperedDmPath = path.join(isolatedWorkspace, "tampered-dm.json");
+    await fs.writeFile(tamperedDmPath, JSON.stringify(tamperedDmFacts));
+    const dmTamper = runDetachedNode([oqBin, "verify", "density-matrix", "--request", dmReq, "--result", tamperedDmPath], { cwd: isolatedWorkspace, env: smokeEnv });
+    assert.equal(dmTamper.status, 2, "Gate 7 failed: tampered density-matrix negativity must exit 2");
+
+    // Tampered QGS request negative test.
     const tamperedReqPath = path.join(isolatedWorkspace, "tampered-qgs.json");
     const tampered = JSON.parse(await fs.readFile(normalReq, "utf8"));
     tampered.hamiltonian.terms[0].coefficient += 1.0;

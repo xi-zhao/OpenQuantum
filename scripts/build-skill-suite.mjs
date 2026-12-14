@@ -57,7 +57,7 @@ export async function buildSkillSuite({
     );
   }
 
-  const modeOut = path.join(skillsOut, "openquantum-mode");
+  const modeOut = path.join(skillsOut, "oq-mode");
   const domains = await projectDomains({
     root,
     contentDomainsDir: path.join(contentRoot, "domains"),
@@ -67,6 +67,16 @@ export async function buildSkillSuite({
   });
   const envAssets = await buildEnvAssets({ root, modeOutputDir: modeOut });
   const cli = await bundleCli({ root, modeOutputDir: modeOut });
+
+  // Bundle pinned Lean 4 template project files inside lean-verify/assets/lean/.
+  const leanAssetsOut = path.join(skillsOut, "lean-verify/assets/lean");
+  await fs.mkdir(leanAssetsOut, { recursive: true });
+  for (const leanFile of ["lean-toolchain", "lakefile.toml", "lake-manifest.json", "OpenQuantumProofs.lean"]) {
+    await fs.copyFile(
+      path.join(root, ".agents/skills/lean-physics", leanFile),
+      path.join(leanAssetsOut, leanFile),
+    );
+  }
 
   const release = {
     schemaVersion: 1,

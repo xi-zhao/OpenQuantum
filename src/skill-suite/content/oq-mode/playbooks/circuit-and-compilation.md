@@ -19,7 +19,7 @@ Use for circuit construction, transpilation, gate routing, OpenQASM/QPY conversi
    - Independently verify with `node <abs-path>/scripts/oq.mjs verify qcec --request request.json --result experiments/<name>`.
    - If classification is `equivalent_up_to_global_phase`, explicitly test whether the circuit is used inside a controlled block (where global phase becomes observable relative phase).
 3. For general compilation, routing, ZX rewriting, or resource estimation (Qiskit, pytket, PyZX, MQT QMAP, Qualtran, QDK QRE):
-   - Search and open only the 1-2 relevant `domains/<id>.md` cards.
+   - Search and inspect matching capabilities via `node <abs-path>/scripts/oq.mjs inspect --search "<topic>"` and `oq.mjs inspect <id>`; read `domainCard` when curated.
    - Run compilation with the prepared SDK interpreter and save before/after QASM + gate counts under `experiments/<name>/`.
    - Independently check semantic equivalence on `<= 8` qubits via dense unitary comparison (or QCEC) before claiming the compiled circuit preserves semantics.
 4. Report gate counts, depth, coupling/routing overhead, phase status, verification observations, and exact artifact paths.

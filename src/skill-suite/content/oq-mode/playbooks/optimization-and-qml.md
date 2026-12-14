@@ -11,7 +11,7 @@ Use for QUBO/Ising formulations, simulated/quantum annealing (Ocean, OpenJij, Ka
 ## Steps
 
 1. Lock the mathematical objective, variable domain (`{0, 1}` QUBO vs `{-1, +1}` Ising), linear constraint penalty weights, dataset split, and evaluation metric.
-2. Open the 1-2 matching `domains/<id>.md` cards via `oq.mjs inspect --search`.
+2. Inspect matching capabilities via `node <abs-path>/scripts/oq.mjs inspect --search "<topic>"` and `oq.mjs inspect <id>`; read `domainCard` when curated.
 3. For QUBO/Ising optimization:
    - Verify QUBO-to-Ising energy equivalence up to the exact constant offset.
    - Check constraint satisfaction separately from penalized objective value; weak penalties can yield infeasible lowest-energy states.

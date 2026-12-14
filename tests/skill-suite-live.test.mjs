@@ -27,10 +27,10 @@ test(
 
     const buildOut = path.join(tmp, "release");
     const built = await buildSkillSuite({ outputRoot: buildOut, verify: true });
-    const installedMode = path.join(tmp, "installed-skills/openquantum-mode");
+    const installedMode = path.join(tmp, "installed-skills/oq-mode");
     const workspace = path.join(tmp, "user-research-project");
     const cacheDir = process.env.OPENQUANTUM_LIVE_TEST_CACHE || path.join(tmp, "oq-cache");
-    await fs.cp(path.join(built.skillsOut, "openquantum-mode"), installedMode, { recursive: true });
+    await fs.cp(path.join(built.skillsOut, "oq-mode"), installedMode, { recursive: true });
     await fs.mkdir(workspace, { recursive: true });
 
     const oqBin = path.join(installedMode, "scripts/oq.mjs");

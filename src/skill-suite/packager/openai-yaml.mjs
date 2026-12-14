@@ -1,12 +1,22 @@
 import { parse, stringify } from "yaml";
 
 const DISPLAY_NAMES = Object.freeze({
+  grill: "设计建模逐轮拷问",
+  "lean-verify": "Lean 4 形式化验证",
+  "literature-check": "科研文献引用审计",
   madscientists: "疯狂科学家提示词改造",
-  "openquantum-mode": "OpenQuantum 工作模式",
-  "openquantum-help": "OpenQuantum 使用向导",
-  "setup-openquantum": "OpenQuantum 环境配置",
-  "q-advisor": "OpenQuantum 量子选型顾问",
-  "q-verify": "OpenQuantum 独立科学复核",
+  "oq-mode": "OpenQuantum 主工作模式",
+  "oq-setup": "OpenQuantum 环境与令牌配置",
+});
+
+// Codex agents/openai.yaml short_description cap is 64 chars (L1).
+const SHORT_DESCRIPTIONS = Object.freeze({
+  grill: "逐轮拷问工程设计与科研建模的边界与取舍，先查证事实并沉淀术语与决策",
+  "lean-verify": "基于固定 Lean 4、mathlib 与 physlib 形式化证明并强制审计公理",
+  "literature-check": "四阶段核验论文引用存在性、全文获取与逐条主张蕴含，输出结构化审计报告",
+  madscientists: "锁定硬约束后拆解默认前提并注入可证伪大胆设想，输出可直接执行的提示词",
+  "oq-mode": "通用工程、科研与量子计算主入口，含 202 能力目录与独立复核 CLI",
+  "oq-setup": "检查本机工具链、配置非密设置，并安全引导外部 API 与服务令牌",
 });
 
 export function parseSkillFrontmatter(markdown, label = "SKILL.md") {
@@ -27,10 +37,14 @@ export function renderOpenAiYaml(skillId, frontmatter) {
   if (!description) {
     throw new Error(`Top-level skill "${skillId}" must declare a non-empty description`);
   }
+  const shortDescription = SHORT_DESCRIPTIONS[skillId] ?? description.slice(0, 64);
+  if (shortDescription.length > 64) {
+    throw new Error(`short_description for "${skillId}" exceeds 64 chars (${shortDescription.length})`);
+  }
   const interfaceBlock = stringify({
     interface: {
       display_name: DISPLAY_NAMES[skillId] ?? skillId,
-      short_description: description,
+      short_description: shortDescription,
     },
   }).trimEnd();
   const policyBlock = stringify({
