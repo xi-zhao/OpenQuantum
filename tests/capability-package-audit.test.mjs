@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -1174,9 +1174,145 @@ test("observations-only evidence qualifies for L2 but cannot silently qualify fo
   assert.equal(l2.status, "pass", l2.issues.join("\n"));
   await write(root, ".agents/capability-packages.yml", policy.replace("level: L2", "level: L3") + `    materialization:
       adapter: tests/fixture.test.mjs
+      resultRoot: results/openquantum/fixture-capability
       checks: [tests/fixture.test.mjs]
+      replayChecks: [tests/fixture.test.mjs]
 `);
   const l3 = await auditCapabilityPackages({ projectRoot: root });
   assert.equal(l3.status, "fail");
   assert.ok(l3.issues.some(issue => issue.includes("L3 requires at least one Acceptance Profile")), l3.issues.join("\n"));
+});
+
+test("L3 conformance rejects missing resultRoot, missing replayChecks, mismatched uv.lock digests and offline network expansion", async t => {
+  const entrypoint = ".agents/skills/fixture-capability/mcp/server.mjs";
+  const basePolicy = packageEntrypointPolicy(entrypoint)
+    .replace("id: demo-capability", "id: fixture-capability")
+    .replace("level: L1", "level: L3")
+    .replace("effect: read-only", "effect: workspace-write") + `    audit:
+      manifest: capability.yaml
+`;
+  const root = await temporaryProject(t, basePolicy + `    materialization:
+      adapter: tests/fixture.test.mjs
+      checks: [tests/fixture.test.mjs]
+`);
+  const target = path.join(root, ".agents/skills/fixture-capability");
+  await cp(path.join(projectRoot, ".agents/skill-contracts/test/fixtures/capabilities/fixture-capability"), target, { recursive: true });
+  await addTrackedSkill(root, "fixture-capability");
+  await writePackageMcpPreset(root, entrypoint);
+  await write(root, entrypoint, "// Fixture server.\n");
+  await write(root, "tests/demo.test.mjs", "// Fixture contract check.\n");
+  await write(root, "tests/fixture.test.mjs", "// Fixture check.\n");
+
+  const missingMaterializationMeta = await auditCapabilityPackages({ projectRoot: root });
+  assert.equal(missingMaterializationMeta.status, "fail");
+  assert.ok(missingMaterializationMeta.issues.some(issue => issue.includes("materialization.resultRoot")), missingMaterializationMeta.issues.join("\n"));
+  assert.ok(missingMaterializationMeta.issues.some(issue => issue.includes("materialization.replayChecks")), missingMaterializationMeta.issues.join("\n"));
+
+  await write(root, ".agents/capability-packages.yml", basePolicy + `    materialization:
+      adapter: tests/fixture.test.mjs
+      resultRoot: results/openquantum/fixture-capability
+      checks: [tests/fixture.test.mjs]
+      replayChecks: [tests/fixture.test.mjs]
+`);
+  await write(root, ".agents/skills/fixture-capability/pyproject.toml", "[project]\nname = \"fixture\"\n");
+  await write(root, ".agents/skills/fixture-capability/uv.lock", "version = 1\n");
+  const badLock = await auditCapabilityPackages({ projectRoot: root });
+  assert.equal(badLock.status, "fail");
+  assert.ok(badLock.issues.some(issue => issue.includes("digest does not match uv.lock")), badLock.issues.join("\n"));
+
+  const manifest = parse(await readFile(path.join(target, "capability.yaml"), "utf8"));
+  manifest.dependencies = [];
+  await writeFile(path.join(target, "capability.yaml"), stringify(manifest));
+  const strippedDeps = await auditCapabilityPackages({ projectRoot: root });
+  assert.equal(strippedDeps.status, "fail");
+  assert.ok(
+    strippedDeps.issues.some(issue => issue.includes("must declare at least one scientific-backend dependency matching uv.lock")),
+    strippedDeps.issues.join("\n"),
+  );
+
+  await rm(path.join(target, "uv.lock"));
+  await symlink(path.join(projectRoot, "package.json"), path.join(target, "uv.lock"));
+  const escapedLock = await auditCapabilityPackages({ projectRoot: root });
+  assert.equal(escapedLock.status, "fail");
+  assert.ok(
+    escapedLock.issues.some(issue => issue.includes("pythonLock")),
+    escapedLock.issues.join("\n"),
+  );
+
+  await rm(path.join(target, "uv.lock"));
+  manifest.permissions.network = { mode: "allowlist", destinations: ["pypi.org"] };
+  await writeFile(path.join(target, "capability.yaml"), stringify(manifest));
+  await write(
+    root,
+    ".agents/capability-packages.yml",
+    basePolicy.replace("effect: workspace-write", "effect: external-write") + `    materialization:
+      adapter: tests/fixture.test.mjs
+      resultRoot: results/openquantum/fixture-capability
+      checks: [tests/fixture.test.mjs]
+      replayChecks: [tests/fixture.test.mjs]
+`,
+  );
+  const expandedNetwork = await auditCapabilityPackages({ projectRoot: root });
+  assert.equal(expandedNetwork.status, "fail");
+  assert.ok(expandedNetwork.issues.some(issue => issue.includes("offline L3 capability must declare permissions.network.mode: none")), expandedNetwork.issues.join("\n"));
+
+  await write(root, "README.md", "# Unrelated README\n");
+  manifest.permissions.cloudCompute = { allowed: true, providers: ["example-cloud"] };
+  manifest.permissions.data.externalTransfer = "forbidden";
+  await writeFile(path.join(target, "capability.yaml"), stringify(manifest));
+  await write(
+    root,
+    ".agents/capability-packages.yml",
+    basePolicy
+      .replace("effect: workspace-write", "effect: external-write")
+      .replace("effectEvidence: mcp-annotations", "effectEvidence: reviewed-source\n          effectEvidenceRef: README.md") + `    materialization:
+      adapter: tests/fixture.test.mjs
+      resultRoot: results/openquantum/fixture-capability
+      checks: [tests/fixture.test.mjs]
+      replayChecks: [tests/fixture.test.mjs]
+`,
+  );
+  const forbiddenCloudBypass = await auditCapabilityPackages({ projectRoot: root });
+  assert.equal(forbiddenCloudBypass.status, "fail");
+  assert.ok(
+    forbiddenCloudBypass.issues.some(issue => issue.includes("offline L3 capability must declare permissions.network.mode: none")),
+    forbiddenCloudBypass.issues.join("\n"),
+  );
+
+  manifest.permissions.data.externalTransfer = "allowlisted";
+  await writeFile(path.join(target, "capability.yaml"), stringify(manifest));
+  const unrelatedRefBypass = await auditCapabilityPackages({ projectRoot: root });
+  assert.equal(unrelatedRefBypass.status, "fail");
+  assert.ok(
+    unrelatedRefBypass.issues.some(issue => issue.includes("offline L3 capability must declare permissions.network.mode: none")),
+    unrelatedRefBypass.issues.join("\n"),
+  );
+
+  await write(root, "docs/integrations/UNRELATED.md", "# Unrelated integration review\n");
+  await write(root, "docs/integrations/SDK_INVENTORY.md", "- fixture-capability: local SDK entry only\n");
+  await write(root, "docs/integrations/PREP_NOTES.md", "fixture-capability preparation steps; runtime network is forbidden.\n");
+  for (const ref of [
+    "docs/integrations/UNRELATED.md",
+    "docs/integrations/SDK_INVENTORY.md",
+    "docs/integrations/PREP_NOTES.md",
+  ]) {
+    await write(
+      root,
+      ".agents/capability-packages.yml",
+      basePolicy
+        .replace("effect: workspace-write", "effect: external-write")
+        .replace("effectEvidence: mcp-annotations", `effectEvidence: reviewed-source\n          effectEvidenceRef: ${ref}`) + `    materialization:
+      adapter: tests/fixture.test.mjs
+      resultRoot: results/openquantum/fixture-capability
+      checks: [tests/fixture.test.mjs]
+      replayChecks: [tests/fixture.test.mjs]
+`,
+    );
+    const unreviewedBypass = await auditCapabilityPackages({ projectRoot: root });
+    assert.equal(unreviewedBypass.status, "fail", ref);
+    assert.ok(
+      unreviewedBypass.issues.some(issue => issue.includes("offline L3 capability must declare permissions.network.mode: none")),
+      unreviewedBypass.issues.join("\n"),
+    );
+  }
 });

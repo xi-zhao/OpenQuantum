@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -57,7 +58,9 @@ function writeLoadedReport(root, fileName, kind, value) {
 }
 
 function withReportContracts(action) {
-  const temporaryRoot = fs.mkdtempSync("/tmp/openquantum-report-commit-");
+  const temporaryRoot = fs.mkdtempSync(
+    path.join(fs.realpathSync(os.tmpdir()), "openquantum-report-commit-"),
+  );
   try {
     fs.cpSync(resultRoot, temporaryRoot, { recursive: true });
     const temporaryResultPackage = loadResultPackage(
@@ -298,7 +301,9 @@ test("Result Commit rejects forged typed report statuses", () => {
 });
 
 test("Result Commit builder rejects report files outside the controlled root", () => {
-  const temporaryRoot = fs.mkdtempSync("/tmp/openquantum-commit-root-");
+  const temporaryRoot = fs.mkdtempSync(
+    path.join(fs.realpathSync(os.tmpdir()), "openquantum-commit-root-"),
+  );
   try {
     assert.throws(
       () =>
@@ -476,7 +481,9 @@ test("Result Commit rejects URL-like paths at the schema boundary", () => {
 });
 
 test("Result Commit refuses a symlink that escapes the controlled root", () => {
-  const temporaryRoot = fs.mkdtempSync("/tmp/openquantum-result-commit-");
+  const temporaryRoot = fs.mkdtempSync(
+    path.join(fs.realpathSync(os.tmpdir()), "openquantum-result-commit-"),
+  );
   try {
     const outside = path.join(temporaryRoot, "outside.json");
     fs.writeFileSync(outside, "{}\n");

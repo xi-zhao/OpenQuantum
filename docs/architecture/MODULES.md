@@ -205,7 +205,7 @@ Server 显式列出 package entrypoint、MCP-exposed Tool、启用方式、合�
 默认离线 CI 通过 `npm run capability:contracts:test` 从 policy 自动收集 package MCP 与 native Tool 的
 `contractCheck`，新增能力不再需要同步维护第二份测试命令清单；外部上游 probe 仍保持显式运行。
 
-当前参考（2026-11-26 实时统计以 `npm run governance:audit` 为准；当前 201 项为 `L0=102, L1=87, L2=1, L3=11`）：
+当前参考（实时统计以 `npm run governance:audit` 为准；当前 202 项为 `L0=103, L1=87, L2=1, L3=11`）：
 
 | 能力 | 当前等级 | 说明 |
 | --- | --- | --- |
@@ -244,14 +244,14 @@ Python 未锁依赖或 v1.1 digest 漂移都会让检查失败。
 3. 上游 Harness 变更需要用小 Adapter 隔离；
 4. 同类测试已重复且重复来自同一领域模型。
 
-第二个 L3 能力已经证明以下共同需求，并已据此提取：
+多条 L3 能力纵切（当前 11 项 L3 / 12 个物化 Tool）已经证明以下共同需求，并已据此提取：
 
 - Tool 识别与 capability adapter registry；
 - Artifact 类型与 bounded projection Interface；
 - workspace 物化、真实字节重读、Profile 和 Validator 调用合同；
 - 失败时保持原生 Tool 结果但禁止伪造 Acceptance 的规则。
 
-继续延后的是自动发现任意 Skill、任意 Artifact 编排和通用 Capability Runtime；只有第三个真实变化点出现时，
+继续延后的是自动发现任意 Skill、任意 Artifact 编排和通用 Capability Runtime；只有在出现新的真实变化点时，
 才继续扩大 Adapter Interface。
 
 ## 8. 持续开发检查表

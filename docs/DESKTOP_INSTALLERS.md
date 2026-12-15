@@ -21,6 +21,8 @@ Codex 插件同步发行 [codex-v0.8.11](https://github.com/xi-zhao/OpenQuantum/
 若 macOS 拦截启动，仅在确认下载来源与摘要后，使用「系统设置 → 隐私与安全性」对该应用单独允许打开；
 不关闭系统安全检查。若系统仍拒绝启动，保留报错并使用源码入口，不执行全局绕过命令。
 
+<a id="数据与升级"></a>
+
 默认数据目录是 `~/Library/Application Support/OpenQuantum/Desktop/`：`project/` 保存可写部署、会话和配置，
 `native/` 保存窗口与原生偏好。应用更新只替换 `/Applications/OpenQuantum.app`；不要删除数据目录。
 0.8.9 将依赖与 Node、uv 保留到该数据目录的 `versions/`，供成功安装和失败恢复使用。

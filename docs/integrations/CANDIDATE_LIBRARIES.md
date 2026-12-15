@@ -34,10 +34,10 @@ npm run benchmark:candidate-regressions
 ```
 
 也可只准备所需环境，如 `node scripts/setup-paper-tools.mjs qcut-knitting compact-optimization`。
-四个本地桥接在调用前显式准备依赖；FlagQuantum 上游服务启动器仍按锁准备自身环境。SDK 缓存与完整调用继续按 `workspace-write` 登记。
+五个能力（四个本地桥接与 FlagQuantum 上游服务启动器）均在调用前显式准备锁定依赖，执行期不自动安装；SDK 缓存与完整调用继续按 `workspace-write` 登记。
 计算子进程只接收明确允许的运行环境，不转发模型或硬件凭据。四个适配复用已有 worker 的取消、
-并发互斥、超时、输出大小和失败协议。`execution` 省略时继承部署配置，worker 默认无时间/输出上限，线程数保留用户环境或后端默认值；逐次可覆盖。没有人为 qubit/数据规模上限。
-大任务仍受实际内存、上游算法和 Harness 工具超时限制，需同步调整连接超时。新增连接沿用主线 `2147483647` ms 的默认调用超时，可在设置中心调整。FlagQuantum 保留原生 Tool schema，不接受 `execution`；数值线程/设备继承部署环境。
+并发互斥、超时、输出大小和失败协议。原始独立 MCP worker 本身不设内置时间/输出上限，省略 `execution` 时继承用户环境或后端默认线程配置；经 Desktop / Codex 共享宿主后端调用时，受宿主预算约束且省略 `execution` 时默认应用宿主的单线程计算预算，逐次可在宿主上限内覆盖。没有人为 qubit/数据规模上限。
+大任务仍受实际内存、上游算法和 Harness 工具超时限制，需同步调整连接超时。新增连接沿用主线 `2147483647` ms 的默认调用超时，可在设置中心调整。FlagQuantum 保留原生 Tool schema，不接受 `execution`；独立启动时数值线程/设备继承部署环境，经 Desktop / Codex 共享宿主后端调用时受宿主默认单线程计算预算约束（且不支持逐次通过 `execution` 覆盖）。
 
 示例请求见 [固定回归输入](../../tests/fixtures/candidate-tools.mjs)，可直接用于相应 Tool。
 Harness 测试使用本地模型协议替身驱动真实 Tool，临时测试 home 启用两个可选入口；不改产品默认值或模型路由。
@@ -76,7 +76,7 @@ QCut/Compact/OpenQARP 使用 `referenceMode=auto|required|skip`。auto 分别在
 [上游服务](https://github.com/FlagQuantum/mcp-servers)的固定 0.3.0 wheel 实际 `tools/list` 保存为
 [合同快照](../../.agents/skills/flagquantum-workbench/mcp/upstream-tools.json)，live 测试逐字段核对。
 以下 17 项 Tool 均是本地 SDK 动作，没有硬件提交或账户管理；上游标记 `readOnlyHint=true`。
-OQ 启动器通过 frozen uv 物化隔离环境，因此本地安装/缓存写入属于完整执行最大影响，**全部保守登记 workspace-write**。
+当前启动器已改为复用显式准备的固定环境（不再在首调隐式安装），但上游运行时的缓存与本地状态写入仍属于完整执行最大影响，**全部保守登记 workspace-write**。
 
 - 电路与格式：`analyze_circuit_tool`、`serialize_circuit_tool`、`deserialize_circuit_tool`、`emit_openqasm_tool`、`emit_qcis_tool`。
 - 编译与拓扑：`optimize_circuit_tool`、`route_circuit_tool`、`compare_topologies_tool`、`describe_layers_tool`、`describe_topology_tool`。

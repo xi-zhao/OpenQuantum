@@ -7,6 +7,7 @@ import { createExternalSessionAdapter, connectExternal as connectExternalProvide
 // Reuse the reviewed catalog and MCP adapters, without delegating execution
 // policy or construction to the Codex backend. Native Tools remain in-process.
 export async function createDesktopBackend({ root = PROJECT_ROOT, discover = false, nodeExecutable = process.execPath, confine,
+  exclusions, presentations, nativeToolDescriptions,
   connectExternal = (root, entry, values, options) => connectExternalProvider(root, entry, values, { ...options, nodeExecutable }) } = {}) {
   const limits = DEFAULT_BACKEND_LIMITS;
   const confinedLaunch = launch => {
@@ -14,8 +15,9 @@ export async function createDesktopBackend({ root = PROJECT_ROOT, discover = fal
     return confine(launch);
   };
   const connect = (provider, root, values, signal) => provider.kind === "native"
-    ? nativeAdapter(provider, root) : connectProvider(provider, root, values, signal, nodeExecutable, { confine: confinedLaunch });
-  const catalog = await loadBackendCatalog({ root, discover, connect, limits });
+    ? nativeAdapter(provider, root, { host: "desktop", nativeToolDescriptions })
+    : connectProvider(provider, root, values, signal, nodeExecutable, { confine: confinedLaunch });
+  const catalog = await loadBackendCatalog({ root, discover, connect, limits, host: "desktop", exclusions, presentations, nativeToolDescriptions });
   return createToolBackend({ catalog, limits, connect,
     createExternal: () => createExternalSessionAdapter({ root, connect: connectExternal }) });
 }

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { parse } from "yaml";
 import {
   findSecretViolations,
   validateJsonWithSchema,
@@ -21,6 +22,12 @@ const VALID_STATUSES = new Set(["pass", "warn", "fail", "not_checked"]);
 const VALID_LAYERS = new Set(["ui", "harness", "skill", "model"]);
 const reportSchema = fileURLToPath(
   new URL("../artifacts/diagnostic-report.schema.json", import.meta.url),
+);
+const manifestPath = fileURLToPath(
+  new URL("../capability.yaml", import.meta.url),
+);
+const CAPABILITY_VERSION = String(
+  parse(fs.readFileSync(manifestPath, "utf8"))?.version ?? "",
 );
 
 function isObject(value) {
@@ -72,6 +79,10 @@ export function validateReport(report) {
     report.capability.version.length === 0
   ) {
     errors.push("capability must identify platform-diagnostics and its version");
+  } else if (report.capability.version !== CAPABILITY_VERSION) {
+    errors.push(
+      `capability.version must equal manifest version "${CAPABILITY_VERSION}", received "${report.capability.version}"`,
+    );
   }
 
   if (

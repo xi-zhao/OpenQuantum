@@ -123,13 +123,11 @@ function errorResult(error) {
 }
 
 function equivalenceObservation(equivalence) {
-  const equivalent = new Set([
-    "equivalent",
-    "equivalent_up_to_phase",
-    "equivalent_up_to_global_phase",
-  ]);
-  if (equivalent.has(equivalence)) {
+  if (equivalence === "equivalent" || equivalence === "equivalent_up_to_global_phase") {
     return { id: "circuits.equivalent", status: "pass", criterion: equivalence };
+  }
+  if (equivalence === "equivalent_up_to_phase") {
+    return { id: "circuits.equivalent", status: "warn", criterion: equivalence };
   }
   if (equivalence === "not_equivalent") {
     return { id: "circuits.equivalent", status: "fail", criterion: equivalence };
@@ -161,7 +159,6 @@ server.setRequestHandler(CallToolRequestSchema, async (request, { signal }) => {
         result.inputDigests?.circuitB === normalized.summaries.circuitB.sha256;
       const conclusive = new Set([
         "equivalent",
-        "equivalent_up_to_phase",
         "equivalent_up_to_global_phase",
         "not_equivalent",
       ]).has(result.equivalence);
@@ -174,7 +171,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request, { signal }) => {
           },
           {
             id: "qcec.conclusive",
-            status: conclusive ? "pass" : "not_checked",
+            status: conclusive ? "pass" : "warn",
             criterion: result.equivalence,
           },
           equivalenceObservation(result.equivalence),
