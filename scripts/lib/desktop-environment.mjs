@@ -14,7 +14,22 @@ const publicNames = [
   "OPENQUANTUM_PUBLIC_BASE_URL", "OPENQUANTUM_PRIVATE_BASE_URL",
   "OPENQUANTUM_GYM_TOOL_PROFILE", "OPENQUANTUM_HARDWARE_TOOL_PROFILE",
   "OPENQUANTUM_FLAGQUANTUM_TOOL_PROFILE", "OPENQUANTUM_DISABLE_QISKIT_MCP",
+  "OPENQUANTUM_SKILL_SUITE_DIR",
 ];
+
+function hasControlCharacter(value) {
+  return [...value].some(character => {
+    const codePoint = character.codePointAt(0);
+    return codePoint <= 0x1f || codePoint === 0x7f;
+  });
+}
+
+function normalizeEnvSkillSuiteDir(value, projectRoot) {
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  if (hasControlCharacter(trimmed)) throw new Error("Invalid OPENQUANTUM_SKILL_SUITE_DIR");
+  return path.resolve(projectRoot, trimmed);
+}
 
 export function projectEnvironment(projectRoot) {
   try { return parseEnv(readFileSync(path.join(projectRoot, ".env"), "utf8")); }
@@ -27,7 +42,7 @@ export function desktopEnvironmentDefaults(source, projectRoot) {
   const environment = projectEnvironment(projectRoot);
   const defaults = new Map();
   for (const name of publicNames) {
-    const value = environment[name];
+    let value = environment[name];
     if (!value) continue;
     if (name.endsWith("_BASE_URL")) {
       let url;
@@ -35,6 +50,9 @@ export function desktopEnvironmentDefaults(source, projectRoot) {
       if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
         throw new Error(`${name} must be an HTTP(S) endpoint without credentials, query or fragment`);
       }
+    } else if (name === "OPENQUANTUM_SKILL_SUITE_DIR") {
+      value = normalizeEnvSkillSuiteDir(value, projectRoot);
+      if (!value) continue;
     }
     defaults.set(name, value);
   }
@@ -45,7 +63,10 @@ export function desktopEnvironmentDefaults(source, projectRoot) {
     Scalar(_key, node) {
       if (node.tag !== "tag:yaml.org,2002:js") return;
       for (const [name, value] of defaults) {
-        node.value = node.value.replace(new RegExp(`process\\.env\\.${name}\\b`, "g"), `(process.env.${name} ?? ${JSON.stringify(value)})`);
+        node.value = node.value.replace(
+          new RegExp(`process\\.env\\.${name}\\b`, "g"),
+          () => `(process.env.${name} ?? ${JSON.stringify(value)})`,
+        );
       }
     },
   });
@@ -80,6 +101,11 @@ export function desktopCredentialReferences(sources) {
 export function desktopLaunchEnvironment(projectRoot, sources, inherited = process.env) {
   const environment = projectEnvironment(projectRoot);
   for (const ref of desktopCredentialReferences(sources)) delete environment[ref];
+  if (Object.hasOwn(environment, "OPENQUANTUM_SKILL_SUITE_DIR")) {
+    const normalized = normalizeEnvSkillSuiteDir(environment.OPENQUANTUM_SKILL_SUITE_DIR, projectRoot);
+    if (normalized) environment.OPENQUANTUM_SKILL_SUITE_DIR = normalized;
+    else delete environment.OPENQUANTUM_SKILL_SUITE_DIR;
+  }
   return { ...environment, ...inherited };
 }
 

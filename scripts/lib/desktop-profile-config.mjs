@@ -5,11 +5,57 @@ import { isDeepStrictEqual } from "node:util";
 import { desktopEnvironmentDefaults } from "./desktop-environment.mjs";
 import { Config as PersonaConfig } from "@deepseek-ai/dsh-persona";
 
+export const DEFAULT_SKILL_SUITE_RELATIVE_DIR = "dist/skills-suite/skills";
 export const nativeProviderNames = new Set(["./native-quantum-tools.mjs", "./quantum-practices-tools.mjs", "./metriq-data-tools.mjs"]);
 export const desktopYamlOptions = { customTags: [{ tag: "tag:yaml.org,2002:js",
   resolve: value => value === "true" ? true : value === "false" ? false : value }] };
 const render = (source, root, node) => desktopEnvironmentDefaults(source, root)
-  .replaceAll("process.cwd()", `(${JSON.stringify(path.resolve(root))})`).replaceAll("process.execPath", `(${JSON.stringify(node)})`);
+  .replaceAll("process.cwd()", () => `(${JSON.stringify(path.resolve(root))})`)
+  .replaceAll("process.execPath", () => `(${JSON.stringify(node)})`);
+
+export function normalizeSkillSuiteDir(skillSuiteDir, projectRoot) {
+  if (skillSuiteDir === undefined || skillSuiteDir === null) return undefined;
+  if (typeof skillSuiteDir !== "string") throw new Error("Invalid OPENQUANTUM_SKILL_SUITE_DIR");
+  const trimmed = skillSuiteDir.trim();
+  if (!trimmed) return undefined;
+  if ([...trimmed].some(character => {
+    const codePoint = character.codePointAt(0);
+    return codePoint <= 0x1f || codePoint === 0x7f;
+  })) {
+    throw new Error("Invalid OPENQUANTUM_SKILL_SUITE_DIR");
+  }
+  return path.resolve(projectRoot, trimmed);
+}
+
+function setSkillSuiteDirOnDocument(document, projectRoot, skillSuiteDir) {
+  const resolved = normalizeSkillSuiteDir(skillSuiteDir, projectRoot);
+  if (!resolved) return false;
+  let updated = false;
+  for (const row of document.contents.items) {
+    if (!isMap(row) || row.get("id") !== "skill-filesystem") continue;
+    const config = row.get("config", true);
+    if (!isMap(config)) continue;
+    const customDirs = config.get("customSkillDirs", true);
+    if (!isSeq(customDirs)) continue;
+    const expression = new Scalar(`String(process.env.OPENQUANTUM_SKILL_SUITE_DIR || '').trim() || ${JSON.stringify(resolved)}`);
+    expression.tag = "tag:yaml.org,2002:js";
+    const index = customDirs.items.findIndex(item =>
+      item instanceof Scalar && typeof item.value === "string"
+      && (item.value.includes("OPENQUANTUM_SKILL_SUITE_DIR") || item.value.includes(DEFAULT_SKILL_SUITE_RELATIVE_DIR)));
+    if (index >= 0) customDirs.items[index] = expression;
+    else customDirs.items.push(expression);
+    updated = true;
+  }
+  return updated;
+}
+
+export function applySkillSuiteDir(source, projectRoot, skillSuiteDir) {
+  const resolved = normalizeSkillSuiteDir(skillSuiteDir, projectRoot);
+  if (!resolved) return source;
+  const document = parseDocument(source, desktopYamlOptions);
+  if (document.errors.length || !isSeq(document.contents)) throw new Error("Invalid OpenQuantum preset");
+  return setSkillSuiteDirOnDocument(document, projectRoot, resolved) ? document.toString({ lineWidth: 0 }) : source;
+}
 
 // Only the reviewed legacy template and its own path projection can be replaced.
 // Do not infer ownership from serverName: a user can point that row elsewhere.
@@ -71,11 +117,12 @@ export function migrateDesktopPresetSchema(source) {
   return changed ? document.toString({ lineWidth: 0 }) : source;
 }
 
-export function desktopPreset(source, sourceRoot, nodeExecutable = process.execPath, { runtimeBin, onDemand = false, projectRoot = sourceRoot } = {}) {
+export function desktopPreset(source, sourceRoot, nodeExecutable = process.execPath, { runtimeBin, onDemand = false, projectRoot = sourceRoot, skillSuiteDir } = {}) {
   const rendered = render(source, projectRoot, nodeExecutable);
   const document = parseDocument(rendered, desktopYamlOptions);
   if (document.errors.length) throw new Error("Invalid OpenQuantum preset");
   if (!isSeq(document.contents)) throw new Error("Expected preset rows");
+  setSkillSuiteDirOnDocument(document, projectRoot, skillSuiteDir);
   if (onDemand) {
     const policy = parse(readFileSync(path.join(sourceRoot, ".agents/capability-packages.yml"), "utf8"));
     const managed = new Set(policy.packages.flatMap(item => (item.execution?.mcpServers ?? []).map(server => server.name)));

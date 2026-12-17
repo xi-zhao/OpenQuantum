@@ -44,6 +44,7 @@
     includeDefaultRoots: false
     customSkillDirs:
       - !!js process.cwd() + '/.agents/skills'
+      - !!js String(process.env.OPENQUANTUM_SKILL_SUITE_DIR || '').trim() || process.cwd() + '/dist/skills-suite/skills'
 
 # The shared home can carry Web/Desktop rows; stdio mounts no browser host.
 - id: webserver

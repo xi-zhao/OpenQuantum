@@ -39,7 +39,7 @@ function legacyQiskitBan(value, environment) {
 
 // Planning is read-only: an incompatible preset must fail before the installer
 // replaces programs, dependencies, credentials or the distribution receipt.
-export async function planDesktopPreparation(root, home, { legacyHomeFiles = {}, sourceRoot = root, presetRoot = sourceRoot } = {}) {
+export async function planDesktopPreparation(root, home, { legacyHomeFiles = {}, sourceRoot = root, presetRoot = sourceRoot, skillSuiteDir } = {}) {
   const directory = path.join(home, ".openquantum/capabilities");
   const marker = path.join(directory, "migration.json");
   const migrated = await readOptional(marker);
@@ -59,9 +59,9 @@ export async function planDesktopPreparation(root, home, { legacyHomeFiles = {},
   // policy migration. A reviewed default is replaced by the current template.
   if (owned) {
     const source = await fs.readFile(path.join(presetRoot, "runtime/openquantum/agent-presets/openquantum/agent.cordis.yml"), "utf8");
-    next = desktopPreset(migrateDesktopPresetSchema(source), sourceRoot, process.execPath, { onDemand: true, projectRoot: root });
+    next = desktopPreset(migrateDesktopPresetSchema(source), sourceRoot, process.execPath, { onDemand: true, projectRoot: root, skillSuiteDir });
   } else if (raw && !old.some(row => row.id === "openquantum-adaptive-capabilities")) {
-    next = desktopPreset(next, sourceRoot, process.execPath, { onDemand: true, projectRoot: root });
+    next = desktopPreset(next, sourceRoot, process.execPath, { onDemand: true, projectRoot: root, skillSuiteDir });
   }
   if (!migrated) {
     const configFile = path.join(directory, "settings.json");

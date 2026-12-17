@@ -51,6 +51,7 @@
     includeDefaultRoots: false
     customSkillDirs:
       - !!js process.cwd() + '/.agents/skills'
+      - !!js String(process.env.OPENQUANTUM_SKILL_SUITE_DIR || '').trim() || process.cwd() + '/dist/skills-suite/skills'
 
 # Pure local JavaScript runs in-process through one bounded Tool Provider.
 # MCP remains reserved for independent processes, cross-language runtimes and
