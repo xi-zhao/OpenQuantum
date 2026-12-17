@@ -7,7 +7,7 @@
 
 <p align="center">
   <strong>OpenQuantum — 共建可信的量子科研智能</strong><br />
-  <sub>开源量子科研智能体插件与工作台 · 连接 122 个锁定量子与形式化环境 · 同时支持 Codex 与 Desktop</sub>
+  <sub>统一双形态交付：独立纯 Skill 套件与 CLI（Codex / Claude Code / OpenCode / Antigravity / Cursor）· DeepSeek Harness 完整科研工作台（Desktop / Web）</sub>
 </p>
 
 <p align="center">
@@ -105,8 +105,8 @@ OpenQuantum 以一份**共享量子科研插件**连接社区专业软件、论�
       严格区分 Tool 执行完成与科学验收：支持独立数值参考、物化结果重读、Scientific Validator 独立检查、central Acceptance Builder 统一推导验收，以及 <strong>Lean 4 / mathlib / physlib</strong> 机器证明核查。
     </td>
     <td width="50%" valign="top">
-      <strong>开放 · 共享插件，多宿主自由切换</strong><br />
-      同一套领域能力同时支持 <strong>Codex 插件</strong> 与 <strong>OpenQuantum Desktop / Web</strong>，不造第二套 Agent Runtime，不绑定模型厂商（BYOM，支持任意 Tool Calling 模型），自有代码 MIT 开源。
+      <strong>开放 · 共享核心，双形态自由切换</strong><br />
+      同一份量子科研核心同时交付为<strong>独立纯 Skill 套件与 CLI</strong>（6 个显式 Skill + 零依赖 <code>oq.mjs</code>，适配 Codex / Claude Code / OpenCode / Antigravity / Cursor）与 <strong>DeepSeek Harness Desktop / Web 完整科研智能体</strong>（含 L3 物化验收），BYOM 不绑定模型厂商，自有代码 MIT 开源。
     </td>
   </tr>
 </table>
@@ -238,18 +238,44 @@ Apple M4，PennyLane 0.45.1；32 量子位、125 项 Hamiltonian 与 512 项局�
 
 ## 快速开始
 
-一个 OpenQuantum，三种接入方式。它们复用同一份领域能力，所有科学计算依赖均在用到时按需准备。
+一个 OpenQuantum 科研核心，两种统一交付形态（并保留既有 Codex MCP 插件路径）。所有科学计算依赖均在用到时按需准备：
 
-| 方式 | 适合谁 | 环境前提 | 入口 |
+| 形态 / 方式 | 适合谁 | 环境前提 | 入口 |
 | --- | --- | --- | --- |
-| **Codex 插件** | 已使用 Codex，希望直接在原生对话中调用量子能力 | 支持插件的 Codex、Node.js 24+、npm | [安装 Codex 插件 ↓](#codex-插件) |
-| **Desktop 独立应用** | 想要开箱即用的个人量子科研桌面工作台 | macOS Apple Silicon（内置 Node / uv） | [下载 Desktop ↓](#桌面安装包) |
-| **源码 / Docker** | 开发者、Linux / Windows 用户、体验主线最新能力 | Git、Node.js 24+（可选 uv / Docker） | [从源码运行 ↓](#从源码运行) |
+| **独立纯 Skill 套件与 CLI** | 在 Codex / Claude Code / OpenCode / Antigravity / Cursor 中追求零默认上下文开销、零常驻进程 | Node.js 24+（可选 uv / Lean） | [安装纯 Skill 套件 ↓](#独立-skill-套件与-cli) |
+| **Codex 插件（MCP + 设置页）** | 已使用 Codex，希望通过图形化设置页管理 MCP 与凭据 | 支持插件的 Codex、Node.js 24+、npm | [安装 Codex 插件 ↓](#codex-插件) |
+| **Desktop 独立应用（DSH）** | 想要开箱即用的完整科研桌面工作台与 L3 可回放验收 | macOS Apple Silicon（内置 Node / uv） | [下载 Desktop ↓](#桌面安装包) |
+| **源码 / Docker（DSH Web）** | 开发者、Linux / Windows 用户、体验主线最新完整工作台 | Git、Node.js 24+（可选 uv / Docker） | [从源码运行 ↓](#从源码运行) |
+
+<a id="独立-skill-套件与-cli"></a>
+
+### 方式一：独立纯 Skill 套件与 CLI（跨宿主）
+
+独立纯 Skill 套件只暴露 **6 个显式顶层 Skill**（`oq-mode`、`grill`、`madscientists`、`lean-verify`、`literature-check`、`oq-setup`，均声明 `disable-model-invocation: true`）与零运行依赖单文件 CLI `oq.mjs`（内置 202 项双语能力目录与 `qgs` / `qcec` / `qec-memory` / 零 Python `density-matrix` 4 项独立复核器）：
+
+```bash
+git clone https://github.com/xi-zhao/OpenQuantum.git
+cd OpenQuantum
+npm ci
+npm run skill-suite:build
+npm run skill-suite:check
+mkdir -p ~/.agents/skills && cp -R dist/skills-suite/skills/* ~/.agents/skills/
+```
+
+（若使用 Claude Code，可将目录复制到 `~/.claude/skills/`；正式版本亦通过 Release 提供 `openquantum-skill-suite-<version>.tar.gz` / `.zip` / `.sha256`。）安装后即可脱离仓库运行：
+
+```bash
+OQ="$HOME/.agents/skills/oq-mode/scripts/oq.mjs"
+node "$OQ" inspect --list
+node "$OQ" inspect --search "量子纠错"
+```
+
+[完整安装、CLI 命令与四层纠偏体系](docs/integrations/SKILL_SUITE_AND_CLI.md) · [ADR-004 架构决策](docs/architecture/ADR-004-RUNTIME-AGNOSTIC-SKILL-SUITE.md)
 
 <a id="codex-plugin"></a>
 <a id="codex-插件"></a>
 
-### 方式一：Codex 插件
+### 方式二：Codex 插件（MCP + 设置页）
 
 **让 Codex 帮你安装：** 新建聊天，直接复制以下请求：
 
@@ -268,7 +294,7 @@ https://github.com/xi-zhao/OpenQuantum/blob/codex-v0.8.11/docs/integrations/CODE
 
 <a id="桌面安装包"></a>
 
-### 方式二：桌面安装包
+### 方式三：桌面安装包（DeepSeek Harness Desktop）
 
 1. 下载 **[OpenQuantum 0.8.11 DMG](https://github.com/xi-zhao/OpenQuantum/releases/download/v0.8.11/OpenQuantum-0.8.11-macOS-arm64.dmg)**（macOS Apple Silicon），按 [Release 页 SHA256SUMS](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11) 核对校验和。
 2. 打开镜像，将 `OpenQuantum.app` 拖入「应用程序」。
@@ -280,7 +306,7 @@ https://github.com/xi-zhao/OpenQuantum/blob/codex-v0.8.11/docs/integrations/CODE
 <a id="安装源码"></a>
 <a id="从源码运行"></a>
 
-### 方式三：从源码运行
+### 方式四：从源码运行（DeepSeek Harness Web / 源码桌面）
 
 ```bash
 git clone https://github.com/xi-zhao/OpenQuantum.git
@@ -370,32 +396,35 @@ examples/quantum-algorithms/.venv/bin/python examples/quantum-algorithms/run.py 
 
 ## 架构与可信科研机制
 
-OpenQuantum 的产品核心是一份**与宿主解耦的共享科研插件**（Skills、Tool implementation、MCP Server 与科学合同）。DSH Desktop / Web 与 Codex 各自拥有会话、模型、权限、审批与执行循环；OpenQuantum 不引入第二套通用 Agent Runtime。
+OpenQuantum 以一份**与宿主解耦的共享科研核心**（能力策略、锁定依赖、Tool/校验器实现与科学合同）支撑两条清晰形态：**独立插件层（纯 Skill 套件与 `oq.mjs` CLI）**与 **DeepSeek Harness 完整科研智能体（Desktop / Web Host）**（并保留既有 Codex MCP 插件）。所有外部宿主各自拥有会话、模型、权限与执行循环；OpenQuantum 不引入第二套通用 Agent Runtime。
 
 ```mermaid
 flowchart TB
-  subgraph Shared["共享 OpenQuantum 科研插件（单一事实源）"]
-    SK["194 个内置 Skill<br/>领域知识 · 方法选择 · 解释边界"]
-    TI["Tool 实现 & 91 个 MCP Server<br/>5 个原生量子 Tool · 122 个锁定 SDK 环境"]
-    SC["科学合同<br/>Scientific Validator · Acceptance Profile · central Builder"]
+  subgraph Shared["共享 OpenQuantum 科研核心（单一事实源）"]
+    SK["能力声明 & 领域知识<br/>202 项 Capability · 194 内置 Skill · 6 精选避坑卡"]
+    TI["执行与环境<br/>5 原生量子 Tool · 91 MCP Server · 122 锁定 SDK 环境"]
+    SC["科学合同与复核器<br/>Scientific Validator · Acceptance Profile · central Builder"]
   end
 
-  subgraph Hosts["多宿主适配（会话、模型与审批归宿主）"]
-    DSH["DSH Desktop / Web<br/>原生 Tool Registry · 完整沙箱 · L3 回放验收"]
-    CDX["Codex 插件<br/>发现 → 准备 → 执行 · 独立 observations"]
+  subgraph Deliveries["统一双形态交付（+ 既有 Codex MCP 插件）"]
+    SUITE["独立纯 Skill 套件 & CLI（插件层）<br/>6 显式 Skill · oq.mjs · 4 项独立复核器<br/>Codex / Claude Code / OpenCode / Antigravity / Cursor"]
+    DSH["DeepSeek Harness 完整科研智能体<br/>Desktop / Web 原生 UI · Session/Turn/Job · 完整沙箱 · 11 项 L3 回放验收"]
+    CDX["Codex MCP 插件（既有形态）<br/>发现 → 准备 → 执行 · 图形化设置页 · 独立 observations"]
   end
 
+  Shared --> SUITE
   Shared --> DSH
   Shared --> CDX
 
   subgraph Flow["两条清晰分离的运行链"]
-    RUN["用户运行链：发现 → 按需准备 → 执行 → Session event log"]
-    ACC["科学验收链（已接入 L3）：Tool facts → 物化重读 → Validator → central Acceptance Builder → Acceptance Report"]
+    RUN["用户运行链：发现 → 按需准备 → 执行 / 独立复核"]
+    ACC["科学验收链（DSH L3）：Tool facts → 物化重读 → Validator → central Acceptance Builder → Acceptance Report"]
   end
 
+  SUITE --> RUN
   DSH --> RUN
   CDX --> RUN
-  RUN -.->|"仅限已接入科学合同的能力"| ACC
+  DSH -.->|"仅限已接入 L3 科学合同的能力"| ACC
 ```
 
 <table>
@@ -472,7 +501,7 @@ npm run check
 
 | 主题 | 权威文档 |
 | --- | --- |
-| **安装、部署、升级与排障** | [Desktop 安装](docs/DESKTOP_INSTALLERS.md) · [Codex 插件安装](docs/integrations/CODEX_AGENT_INSTALL.md) · [部署启动](docs/DEPLOYMENT.md) · [升级指南](docs/UPDATES.md) · [故障排查](docs/TROUBLESHOOTING.md) |
+| **安装、部署、升级与排障** | [独立 Skill 套件与 CLI](docs/integrations/SKILL_SUITE_AND_CLI.md) · [Desktop 安装](docs/DESKTOP_INSTALLERS.md) · [Codex 插件安装](docs/integrations/CODEX_AGENT_INSTALL.md) · [部署启动](docs/DEPLOYMENT.md) · [升级指南](docs/UPDATES.md) · [故障排查](docs/TROUBLESHOOTING.md) |
 | **能力、接口与环境准备** | [能力与接口参考](docs/CAPABILITIES.md) · [完整 SDK 与逐库审计](docs/integrations/FULL_SDK_ACCESS.md) · [本地计算环境](docs/integrations/LOCAL_ENVIRONMENTS.md) · [相近方法选型](docs/integrations/CAPABILITY_SELECTION.md) |
 | **任务示例与算法程序** | [任务示例与验证](docs/EXAMPLES.md) · [49 项算法示例](examples/quantum-algorithms/README.md) · [QuTiP 案例](experiments/qutip-rust-wigner/README.md) · [PennyLane 案例](experiments/pennylane-rust-commutator/README.md) |
 | **架构、治理与贡献规范** | [文档与架构总入口](docs/README.md) · [全项目架构图](docs/architecture/PROJECT_ARCHITECTURE.md) · [扩展治理清单](docs/architecture/EXTENSION_GOVERNANCE.md) · [贡献指南](CONTRIBUTING.md) |

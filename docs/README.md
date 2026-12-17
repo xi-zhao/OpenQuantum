@@ -5,13 +5,13 @@
 
 ## 先记住三个结论
 
-1. **OpenQuantum 插件是产品核心：共享 Skills、Tools、MCP Server 与科学合同。**
-   维护顺序是共享插件、Harness 适配、品牌/UI。DSH 与 Codex 并列接入；Desktop 是带 OpenQuantum 品牌的 DSH 交付形态。
-   各宿主拥有聊天、模型、权限、历史与执行循环；OpenQuantum 不新增 Agent Runtime。
-2. **Agent 唯一直接调用的执行原语是 Tool。** Skill 提供工作方法；原生 Tool Plugin 或 Harness MCP Client
-   把 Tool 注册进 Registry；MCP Server 只是 Tool 的进程外或远程提供方式。
+1. **一份共享 OpenQuantum 科研核心，支撑两种统一交付形态（并保留既有 Codex MCP 插件）。**
+   - **独立插件层（Standalone Skill Suite & CLI）**：构建为 6 个显式顶层 Skill（`oq-mode`、`grill`、`madscientists`、`lean-verify`、`literature-check`、`oq-setup`）与零运行依赖单文件 `oq.mjs`（202 项结构化目录、隔离环境准备与 4 项独立复核器），可直接安装到 Codex、Claude Code、OpenCode、Antigravity、Cursor，零默认上下文开销、零常驻进程。详见 [独立纯 Skill 套件与 CLI](integrations/SKILL_SUITE_AND_CLI.md) 与 [ADR-004](architecture/ADR-004-RUNTIME-AGNOSTIC-SKILL-SUITE.md)。
+   - **完整科研智能体（DeepSeek Harness Desktop / Web Host）**：基于 DeepSeek Harness 的独立桌面与 Web 工作台，拥有原生 UI、Session / Turn / Goal / Job 运行时、完整文件沙箱与 L3 可回放结果物化及验收。
+   - 维护顺序固定为：**共享插件核心 → 宿主适配（Skill Suite / DSH / Codex）→ 品牌/UI**。各外部宿主拥有会话、模型、权限与执行循环；OpenQuantum 不新增通用 Agent Runtime。
+2. **Agent 唯一直接调用的执行原语是 Tool（或在独立套件中为显式 CLI `oq.mjs`）。** Skill 提供工作方法；原生 Tool Plugin 或 Harness MCP Client 把 Tool 注册进 Registry；MCP Server 只是 Tool 的进程外或远程提供方式；独立套件则通过单文件 `oq.mjs` 脱离 MCP 与特定 Runtime 执行确定性任务。
 3. **运行完成不等于科学验收通过。** Tool 产生 facts，Materializer 形成可重读证据，Validator 产生
-   observations，Acceptance Profile 定义规则，只有 central Acceptance Builder 推导 Acceptance。
+   observations，Acceptance Profile 定义规则，只有 central Acceptance Builder 推导 Acceptance。独立 CLI 复核仅提供独立观测并恒定标记 `scientificAcceptance: "not_evaluated"`。
 
 界面与文档语言：恢复后的桌面暂支持原生中英文，保留 10 种语言的 README 与译文；当前可选语言、学习通同步及回退范围见[多语言说明](../runtime/openquantum/web-locales/README.md)。
 
@@ -23,19 +23,23 @@
 
 ```mermaid
 flowchart TB
-  S[共享 OpenQuantum 插件<br/>Skills · Tool implementation · MCP Server · 科学合同]
-  D[DSH Adapter<br/>注册 · 权限/凭据 · 生命周期]
-  C[Codex Adapter<br/>Skill 投影 · MCP · 宿主设置]
+  S[共享 OpenQuantum 科研核心<br/>能力策略 · Skills · Tool 实现 · 独立校验器 · 科学合同]
+  U[独立纯 Skill 套件 & CLI<br/>6 显式 Skill · oq.mjs · 202 目录 · 4 独立复核器]
+  D[DSH Adapter<br/>原生注册 · 权限/凭据 · 生命周期 · L3 验收]
+  C[Codex MCP Adapter<br/>Skill 投影 · MCP · 宿主设置]
+  U -->|依赖| S
   D -->|依赖| S
   C -->|依赖| S
-  B[OpenQuantum Desktop<br/>固定的 DSH 基线 · 品牌与简洁界面] --> D
-  P[Codex 内的 OpenQuantum<br/>共享品牌 · 宿主允许的设置与结果展示] --> C
+  H[外部多宿主<br/>Codex / Claude Code / OpenCode / Antigravity / Cursor] --> U
+  B[OpenQuantum Desktop / Web<br/>DeepSeek Harness 完整科研智能体] --> D
+  P[Codex MCP 插件<br/>共享品牌 · 图形化设置与结果展示] --> C
 ```
 
 图中箭头表示代码依赖，不表示请求流水线。共享核心不能反向依赖适配器或 UI。
 
-Codex 的目录、打包和设置边界见 [Codex 插件](integrations/CODEX_PLUGIN.md)。下方 Harness Runtime、
-Agent Preset 和事件日志的详细结构描述 Desktop 发行版；Codex 插件不复制这些运行时对象。
+跨宿主独立纯 Skill 套件与 `oq.mjs` CLI 见 [独立纯 Skill 套件与 CLI](integrations/SKILL_SUITE_AND_CLI.md) 与 [ADR-004](architecture/ADR-004-RUNTIME-AGNOSTIC-SKILL-SUITE.md)。
+Codex MCP 插件的目录、打包和设置边界见 [Codex 插件](integrations/CODEX_PLUGIN.md)。下方 Harness Runtime、
+Agent Preset 和事件日志的详细结构描述 DeepSeek Harness Desktop / Web 完整科研智能体；独立 Skill 套件与 Codex 插件不复制这些运行时对象。
 Desktop 的原生插件、共享准备流程和资源所有权见 [Desktop 按需准备](integrations/DESKTOP_PREPARATION.md)。
 
 OpenQuantum 的产品核心对象是 **Capability**：用户能够理解的一项有界量子科研能力。Capability 按实际需要
@@ -144,6 +148,7 @@ Skill 与 Tool 在概念和发行版 policy 中都相互独立：Skill-only、To
 | Deployment 默认模型、Agent Preset 与 Host 扩展 | `runtime/openquantum/cordis.patch.yml` | `npm run harness:config`、`npm run desktop:check` |
 | OpenQuantum Agent 的 Skill/Tool Provider 组合 | `runtime/openquantum/agent-presets/openquantum/agent.cordis.yml` | Harness Registry 集成测试 |
 | 发行版 Capability 与 L0–L3 证据引用 | `.agents/capability-packages.yml` | `npm run capability:conformance` |
+| 独立纯 Skill 套件与单文件 CLI（6 显式 Skill + `oq.mjs`） | `src/skill-suite/`、`scripts/build-skill-suite.mjs` | `npm run skill-suite:build && npm run skill-suite:check && npm run skill-suite:test`（已纳入 `npm run check`） |
 | Skill 指令与领域资源 | `.agents/skills/<id>/` | Skill discovery、capability test |
 | 设置命令和状态转换 | `src/settings/server/project-settings.mjs` | project settings tests |
 | 正式版本检查、缓存与提醒偏好 | `src/updates/service.mjs` | updates tests、真实 Host 与 Desktop 组合检查 |
@@ -162,6 +167,7 @@ Skill 与 Tool 在概念和发行版 policy 中都相互独立：Skill-only、To
 - [能力与接口参考](CAPABILITIES.md)：按科研任务查能力，核对[内置 Skill 目录](CAPABILITIES.md#内置-skills)、[MCP 服务目录](CAPABILITIES.md#mcp-服务目录)与[原生量子 Tools](CAPABILITIES.md#原生量子-tools)。
 - [任务示例与验证](EXAMPLES.md)：固定本地案例、Agent 请求、算法程序和按需选择的开发检查。
 - [相近能力的选择](integrations/CAPABILITY_SELECTION.md)：算法示例与专业计算入口的选择，以及大型可选服务的工具范围。
+- [独立纯 Skill 套件与 CLI](integrations/SKILL_SUITE_AND_CLI.md)：6 个显式 Skill、跨宿主安装（Codex / Claude Code / OpenCode / Antigravity / Cursor）、`oq.mjs` 命令参考与四层纠偏体系。
 - [桌面测试安装包](DESKTOP_INSTALLERS.md) · [Codex 插件](integrations/CODEX_PLUGIN.md) · [部署与启动](DEPLOYMENT.md) · [版本更新](UPDATES.md)。
 - [本地计算环境准备](integrations/LOCAL_ENVIRONMENTS.md) · [完整 SDK 接入与逐库审计](integrations/FULL_SDK_ACCESS.md) · [大型结果交付](integrations/SCIENCE_RESULT_DELIVERY.md)。
 - [常见问题与故障排查](TROUBLESHOOTING.md)：按 UI、模型、MCP Server、凭据和 Docker 分层定位。
