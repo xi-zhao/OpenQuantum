@@ -2,7 +2,7 @@
 
 - **Experiment ID**: `density-matrix` (`quantum-information-audit`, `toqito`)
 - **Verifier Runtime**: Pure Node.js (zero Python dependencies; `oq.mjs verify density-matrix` works without installing `toqito`)
-- **Compute Runtime**: Native Python `toqito` (`not_bundled` in v0; use `native-sdk` workflow to compute state-analysis facts)
+- **Compute Runtime**: Bundled Python `toqito` lock (`oq.mjs prepare quantum-information-audit` -> `oq.mjs exec quantum-information-audit -- <script.py>`) or any equivalent user computation
 - **CLI**: `oq.mjs inspect density-matrix --schema` -> `oq.mjs verify density-matrix --request req.json --result facts.json`
 
 ## Scope and Input Contract

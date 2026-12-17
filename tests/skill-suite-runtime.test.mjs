@@ -8,7 +8,23 @@ import { fileURLToPath } from "node:url";
 
 import { validateExperiment as frozenValidateQec } from "../.agents/skills/qec-memory-experiment/validators/validate-result.mjs";
 import { runCli } from "../src/skill-suite/runtime/cli.mjs";
-import { acquirePrepareLock, envCacheDir, inspectEnvironment, prepareEnvironment, resolvePythonLaunch } from "../src/skill-suite/runtime/env-store.mjs";
+import {
+  acquirePrepareLock,
+  envCacheDir,
+  execInEnvironment,
+  inspectEnvironment,
+  normalizeEnvGroups,
+  prepareEnvironment,
+  resolvePythonLaunch,
+} from "../src/skill-suite/runtime/env-store.mjs";
+import {
+  inspectInstalledHosts,
+  installSkillSuite,
+  OPENQUANTUM_OPENAI_YAML_SIGNATURE,
+  RETIRED_OPENQUANTUM_SKILLS,
+  SUITE_TOP_LEVEL_SKILLS,
+  uninstallSkillSuite,
+} from "../src/skill-suite/runtime/installer.mjs";
 import { boundedStdoutJson, MAX_STDOUT_BYTES } from "../src/skill-suite/runtime/evidence.mjs";
 import { computeExactRationalSectorGroundEnergy } from "../src/skill-suite/runtime/experiments/qgs.mjs";
 import { validateQecExperiment } from "../src/skill-suite/runtime/experiments/qec-memory.mjs";
@@ -823,4 +839,736 @@ test("zero-Python density-matrix verifier checks Bell state, catches tampered ne
   const failJson = JSON.parse(failIo.out);
   assert.equal(failJson.verification.status, "has_failures");
   assert.equal(failJson.verification.observations.find((o) => o.id === "negativity.replayed").status, "fail");
+});
+
+test("dependency groups: chemistry->tensor implication, missing_groups, unioning, corrupt record stale, and fail-closed validation", async (t) => {
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "oq-runtime-groups-"));
+  t.after(() => fs.rm(tmp, { recursive: true, force: true }));
+  const skillRoot = path.join(tmp, "skill");
+  const algDir = path.join(skillRoot, "assets/envs/quantum-algorithms");
+  const pulserDir = path.join(skillRoot, "assets/envs/pulser-dynamics");
+  await fs.mkdir(algDir, { recursive: true });
+  await fs.mkdir(pulserDir, { recursive: true });
+  await fs.mkdir(path.join(skillRoot, "assets/python"), { recursive: true });
+  await fs.writeFile(path.join(skillRoot, "assets/python/check_python_install.py"), "# stub\n");
+
+  const algLock = "version = 1\n# quantum-algorithms\n";
+  const algSha = createHash("sha256").update(algLock).digest("hex");
+  await fs.writeFile(path.join(algDir, "uv.lock"), algLock);
+  await fs.writeFile(path.join(algDir, "pyproject.toml"), "[project]\nname = 'alg'\n");
+
+  const pulserLock = "version = 1\n# pulser\n";
+  const pulserSha = createHash("sha256").update(pulserLock).digest("hex");
+  await fs.writeFile(path.join(pulserDir, "uv.lock"), pulserLock);
+  await fs.writeFile(path.join(pulserDir, "pyproject.toml"), "[project]\nname = 'pulser'\n");
+
+  const algSpec = {
+    id: "quantum-algorithms",
+    language: "python",
+    pythonVersion: "3.12",
+    projectDir: "envs/quantum-algorithms",
+    manifestFile: "pyproject.toml",
+    lockFile: "uv.lock",
+    lockSha256: algSha,
+    manifestSha256: algSha,
+    modules: ["qiskit", "pennylane", "quimb", "pyscf"],
+    platforms: null,
+    groups: ["gradients", "pennylane", "tensor", "chemistry"],
+    groupImplications: { chemistry: ["tensor"] },
+    scripts: {},
+  };
+  const pulserSpec = {
+    id: "pulser-dynamics",
+    language: "python",
+    pythonVersion: "3.12",
+    projectDir: "envs/pulser-dynamics",
+    manifestFile: "pyproject.toml",
+    lockFile: "uv.lock",
+    lockSha256: pulserSha,
+    manifestSha256: pulserSha,
+    modules: ["pulser"],
+    platforms: null,
+    scripts: {},
+  };
+
+  await fs.writeFile(path.join(skillRoot, "assets/envs/manifest.json"), JSON.stringify({
+    schemaVersion: 1,
+    environments: {
+      "quantum-algorithms": algSpec,
+      "pulser-dynamics": pulserSpec,
+    },
+  }));
+  await fs.writeFile(path.join(skillRoot, "assets/catalog.json"), JSON.stringify({
+    schemaVersion: 1,
+    entries: [
+      {
+        id: "quantum-advection",
+        domain: "dynamics",
+        title: "quantum-advection",
+        summary: "Advection algorithm",
+        keywords: ["advection"],
+        cardPath: null,
+        sdkId: "quantum-algorithms",
+        dependencyGroups: [],
+        language: "python",
+        modules: ["qiskit"],
+        experimentId: null,
+        actions: { discover: true, prepare: "bundled", compute: "native_sdk", verify: "none" },
+      },
+      {
+        id: "quantum-algorithms",
+        domain: "general",
+        title: "quantum-algorithms",
+        summary: "Shared algorithms environment",
+        keywords: ["algorithms"],
+        cardPath: null,
+        sdkId: "quantum-algorithms",
+        dependencyGroups: [],
+        language: "python",
+        modules: ["qiskit", "pennylane", "quimb", "pyscf"],
+        experimentId: null,
+        actions: { discover: true, prepare: "bundled", compute: "native_sdk", verify: "none" },
+      },
+      {
+        id: "quantum-molecular-dmrg",
+        domain: "chemistry",
+        title: "quantum-molecular-dmrg",
+        summary: "Molecular DMRG with PySCF + quimb",
+        keywords: ["dmrg", "chemistry"],
+        cardPath: null,
+        sdkId: "quantum-algorithms",
+        dependencyGroups: ["chemistry"],
+        language: "python",
+        modules: ["qiskit", "quimb", "pyscf"],
+        experimentId: null,
+        actions: { discover: true, prepare: "bundled", compute: "native_sdk", verify: "none" },
+      },
+      {
+        id: "pulser-dynamics",
+        domain: "dynamics",
+        title: "pulser-dynamics",
+        summary: "Pulser",
+        keywords: ["pulser"],
+        cardPath: null,
+        sdkId: "pulser-dynamics",
+        dependencyGroups: [],
+        language: "python",
+        modules: ["pulser"],
+        experimentId: null,
+        actions: { discover: true, prepare: "bundled", compute: "native_sdk", verify: "none" },
+      },
+    ],
+  }));
+
+  // Direct unit tests for normalizeEnvGroups.
+  assert.deepEqual(normalizeEnvGroups(algSpec, ["chemistry"]), ["tensor", "chemistry"]);
+  assert.deepEqual(normalizeEnvGroups(algSpec, [], { all: true }), ["gradients", "pennylane", "tensor", "chemistry"]);
+  assert.throws(() => normalizeEnvGroups(algSpec, ["unknown-group"]), /Unknown dependency group/);
+  assert.throws(() => normalizeEnvGroups(pulserSpec, ["chemistry"]), /does not declare optional dependency groups/);
+  assert.throws(() => normalizeEnvGroups(pulserSpec, [], { all: true }), /does not declare optional dependency groups/);
+
+  // Inspect exact-id priority: quantum-algorithms must NOT be shadowed by quantum-advection.
+  const algInspectIo = makeBuffers();
+  assert.equal(await runCli(["inspect", "quantum-algorithms"], {
+    skillRoot, homeDir: tmp, cwd: tmp, stdout: algInspectIo.stdout, stderr: algInspectIo.stderr,
+  }), 0, algInspectIo.err);
+  assert.equal(JSON.parse(algInspectIo.out).domain.id, "quantum-algorithms");
+
+  // Unknown group fails closed even when environment is not_prepared.
+  const badGroupIo = makeBuffers();
+  assert.equal(await runCli(["inspect", "quantum-algorithms", "--group", "bogus"], {
+    skillRoot, homeDir: tmp, cwd: tmp, stdout: badGroupIo.stdout, stderr: badGroupIo.stderr,
+  }), 1);
+  assert.match(badGroupIo.err, /Unknown dependency group/);
+
+  const noGroupSdkIo = makeBuffers();
+  assert.equal(await runCli(["inspect", "pulser-dynamics", "--group", "chemistry"], {
+    skillRoot, homeDir: tmp, cwd: tmp, stdout: noGroupSdkIo.stdout, stderr: noGroupSdkIo.stderr,
+  }), 1);
+  assert.match(noGroupSdkIo.err, /does not declare optional dependency groups/);
+
+  // Inspect quantum-molecular-dmrg reports implied ["tensor", "chemistry"] requestedGroups.
+  const dmrgInspectIo = makeBuffers();
+  assert.equal(await runCli(["inspect", "quantum-molecular-dmrg"], {
+    skillRoot, homeDir: tmp, cwd: tmp, stdout: dmrgInspectIo.stdout, stderr: dmrgInspectIo.stderr,
+  }), 0, dmrgInspectIo.err);
+  const dmrgInspect = JSON.parse(dmrgInspectIo.out);
+  assert.equal(dmrgInspect.environment.state, "not_prepared");
+  assert.deepEqual(dmrgInspect.environment.requestedGroups, ["tensor", "chemistry"]);
+
+  // Fake uv spawn that records args and creates a runnable python stub.
+  const realFs = await import("node:fs");
+  const recordedUvCalls = [];
+  const fakeUvSpawn = (_cmd, args, options) => {
+    recordedUvCalls.push({ args: [...args], env: { ...options.env } });
+    const targetDir = options.env.UV_PROJECT_ENVIRONMENT;
+    const binDir = path.join(targetDir, process.platform === "win32" ? "Scripts" : "bin");
+    const pyPath = path.join(binDir, process.platform === "win32" ? "python.exe" : "python");
+    realFs.mkdirSync(binDir, { recursive: true });
+    realFs.writeFileSync(pyPath, "#!/bin/sh\nexit 0\n");
+    if (process.platform !== "win32") realFs.chmodSync(pyPath, 0o755);
+    return { status: 0, stdout: "", stderr: "" };
+  };
+
+  // Step 1: prepare quantum-algorithms with only --group pennylane.
+  const prep1Io = makeBuffers();
+  assert.equal(await runCli(["prepare", "quantum-algorithms", "--group", "pennylane"], {
+    skillRoot, homeDir: tmp, cwd: tmp, spawn: fakeUvSpawn, verifyPython: () => {}, stdout: prep1Io.stdout, stderr: prep1Io.stderr,
+  }), 0, prep1Io.err);
+  const prep1 = JSON.parse(prep1Io.out);
+  assert.equal(prep1.status, "prepared");
+  assert.deepEqual(prep1.groups, ["pennylane"]);
+  assert.ok(recordedUvCalls[0].args.includes("--group") && recordedUvCalls[0].args.includes("pennylane"));
+
+  // Step 2: inspecting quantum-molecular-dmrg now reports missing_groups: ["tensor", "chemistry"].
+  const missingIo = makeBuffers();
+  assert.equal(await runCli(["inspect", "quantum-molecular-dmrg"], {
+    skillRoot, homeDir: tmp, cwd: tmp, stdout: missingIo.stdout, stderr: missingIo.stderr,
+  }), 0, missingIo.err);
+  const missing = JSON.parse(missingIo.out);
+  assert.equal(missing.environment.state, "missing_groups");
+  assert.deepEqual(missing.environment.availableGroups, ["pennylane"]);
+  assert.deepEqual(missing.environment.missingGroups, ["tensor", "chemistry"]);
+
+  // Step 3: exec quantum-molecular-dmrg fails closed on missing_groups without spawning.
+  let execSpawned = false;
+  const execMissingIo = makeBuffers();
+  assert.equal(await runCli(["exec", "quantum-molecular-dmrg", "--", "-c", "print(1)"], {
+    skillRoot,
+    homeDir: tmp,
+    cwd: tmp,
+    spawn: () => { execSpawned = true; return { status: 0 }; },
+    stdout: execMissingIo.stdout,
+    stderr: execMissingIo.stderr,
+  }), 1);
+  assert.equal(execSpawned, false);
+  assert.match(execMissingIo.err, /ENVIRONMENT_NOT_PREPARED/);
+  assert.match(execMissingIo.err, /--group tensor --group chemistry/);
+
+  // Step 4: prepare quantum-molecular-dmrg unions existing ["pennylane"] with ["tensor", "chemistry"].
+  const prep2Io = makeBuffers();
+  assert.equal(await runCli(["prepare", "quantum-molecular-dmrg"], {
+    skillRoot, homeDir: tmp, cwd: tmp, spawn: fakeUvSpawn, verifyPython: () => {}, stdout: prep2Io.stdout, stderr: prep2Io.stderr,
+  }), 0, prep2Io.err);
+  const prep2 = JSON.parse(prep2Io.out);
+  assert.equal(prep2.status, "prepared");
+  assert.deepEqual(prep2.groups, ["pennylane", "tensor", "chemistry"]);
+  const uv2Args = recordedUvCalls[1].args;
+  for (const grp of ["pennylane", "tensor", "chemistry"]) {
+    assert.ok(uv2Args.includes(grp), `Expected unioned group ${grp} in uv sync args`);
+  }
+
+  // Step 5: corrupt openquantum-groups.json (chemistry without tensor) -> inspect fails closed as stale!
+  const paths = resolveRuntimePaths({ skillRoot, homeDir: tmp, cwd: tmp });
+  const cacheDir = envCacheDir(paths, algSpec);
+  await fs.writeFile(
+    path.join(cacheDir, "openquantum-groups.json"),
+    JSON.stringify({ schemaVersion: 1, lockSha256: algSha, groups: ["chemistry"] }),
+  );
+  const staleStatus = await inspectEnvironment(paths, algSpec);
+  assert.equal(staleStatus.state, "stale");
+
+  // Step 6 (L-2): repair on an unhealthy venv preserves previously installed valid groups when no --group is passed.
+  await fs.writeFile(
+    path.join(cacheDir, "openquantum-groups.json"),
+    JSON.stringify({ schemaVersion: 1, lockSha256: algSha, groups: ["pennylane", "tensor", "chemistry"] }),
+  );
+  let verifyAttempts = 0;
+  const repairIo = makeBuffers();
+  assert.equal(await runCli(["prepare", "quantum-algorithms", "--repair"], {
+    skillRoot,
+    homeDir: tmp,
+    cwd: tmp,
+    spawn: fakeUvSpawn,
+    verifyPython: () => {
+      verifyAttempts += 1;
+      if (verifyAttempts === 1) throw new Error("simulated broken wheel");
+    },
+    stdout: repairIo.stdout,
+    stderr: repairIo.stderr,
+  }), 0, repairIo.err);
+  const repairPayload = JSON.parse(repairIo.out);
+  assert.equal(repairPayload.status, "repaired");
+  assert.deepEqual(repairPayload.groups, ["pennylane", "tensor", "chemistry"]);
+
+  // Step 7 (L-4): inspect --list/--config/--search reject incompatible --group, --schema, and --limit flags.
+  const listWithGroupIo = makeBuffers();
+  assert.equal(await runCli(["inspect", "--list", "--group", "chemistry"], {
+    skillRoot, homeDir: tmp, cwd: tmp, stdout: listWithGroupIo.stdout, stderr: listWithGroupIo.stderr,
+  }), 1);
+  assert.match(listWithGroupIo.err, /--group is only valid/);
+
+  const cfgWithSchemaIo = makeBuffers();
+  assert.equal(await runCli(["inspect", "--config", "--schema"], {
+    skillRoot, homeDir: tmp, cwd: tmp, stdout: cfgWithSchemaIo.stdout, stderr: cfgWithSchemaIo.stderr,
+  }), 1);
+  assert.match(cfgWithSchemaIo.err, /--schema is only valid/);
+
+  const listWithLimitIo = makeBuffers();
+  assert.equal(await runCli(["inspect", "--list", "--limit", "5"], {
+    skillRoot, homeDir: tmp, cwd: tmp, stdout: listWithLimitIo.stdout, stderr: listWithLimitIo.stderr,
+  }), 1);
+  assert.match(listWithLimitIo.err, /--limit is only valid/);
+});
+
+test("execInEnvironment & oq exec: secret stripping, CLI arg secret blocking, lock integrity, cwd, and Julia/Python launch", async (t) => {
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "oq-runtime-exec-"));
+  t.after(() => fs.rm(tmp, { recursive: true, force: true }));
+  const skillRoot = path.join(tmp, "skill");
+  const pyEnvDir = path.join(skillRoot, "assets/envs/pulser-dynamics");
+  const jlEnvDir = path.join(skillRoot, "assets/envs/yao-circuits");
+  await fs.mkdir(pyEnvDir, { recursive: true });
+  await fs.mkdir(jlEnvDir, { recursive: true });
+  await fs.mkdir(path.join(skillRoot, "assets/python"), { recursive: true });
+  await fs.mkdir(path.join(skillRoot, "scripts"), { recursive: true });
+  await fs.writeFile(path.join(skillRoot, "assets/python/check_python_install.py"), "# stub\n");
+  await fs.writeFile(path.join(skillRoot, "scripts/evidence.py"), "# evidence stub\n");
+
+  const pyLock = "version = 1\n# pulser\n";
+  const pySha = createHash("sha256").update(pyLock).digest("hex");
+  await fs.writeFile(path.join(pyEnvDir, "uv.lock"), pyLock);
+
+  const jlLock = "julia_version = \"1.12.7\"\n";
+  const jlSha = createHash("sha256").update(jlLock).digest("hex");
+  await fs.writeFile(path.join(jlEnvDir, "Manifest.toml"), jlLock);
+
+  const pySpec = {
+    id: "pulser-dynamics",
+    language: "python",
+    pythonVersion: "3.12",
+    projectDir: "envs/pulser-dynamics",
+    manifestFile: "pyproject.toml",
+    lockFile: "uv.lock",
+    lockSha256: pySha,
+    manifestSha256: pySha,
+    modules: ["pulser"],
+    platforms: null,
+    scripts: {},
+  };
+  const jlSpec = {
+    id: "yao-circuits",
+    language: "julia",
+    juliaVersion: "1.12.7",
+    projectDir: "envs/yao-circuits",
+    manifestFile: "Project.toml",
+    lockFile: "Manifest.toml",
+    lockSha256: jlSha,
+    manifestSha256: jlSha,
+    modules: ["Yao"],
+    platforms: null,
+    scripts: {},
+  };
+
+  await fs.writeFile(path.join(skillRoot, "assets/envs/manifest.json"), JSON.stringify({
+    schemaVersion: 1,
+    environments: { "pulser-dynamics": pySpec, "yao-circuits": jlSpec },
+  }));
+  await fs.writeFile(path.join(skillRoot, "assets/catalog.json"), JSON.stringify({ schemaVersion: 1, entries: [] }));
+
+  // Configure computeThreads=2 in user config.
+  await fs.mkdir(path.join(tmp, ".openquantum"), { recursive: true });
+  await fs.writeFile(path.join(tmp, ".openquantum/config.json"), JSON.stringify({ schemaVersion: 1, computeThreads: 2 }));
+
+  const paths = resolveRuntimePaths({ skillRoot, homeDir: tmp, cwd: tmp });
+
+  // 1. Fails closed when not_prepared (never invokes spawn).
+  await assert.rejects(
+    execInEnvironment(paths, pySpec, ["-c", "print(1)"], {
+      spawn: () => { throw new Error("must not spawn"); },
+    }),
+    (err) => err.code === "ENVIRONMENT_NOT_PREPARED" && err.exitCode === 1,
+  );
+
+  // 2. CLI blocks secrets in passthrough args with exit 4 (CREDENTIAL_LEAK_BLOCKED).
+  const secretArgIo = makeBuffers();
+  assert.equal(await runCli(["exec", "pulser-dynamics", "--", "-c", "key='sk-1234567890abcdef123456'"], {
+    skillRoot, homeDir: tmp, cwd: tmp, stdout: secretArgIo.stdout, stderr: secretArgIo.stderr,
+  }), 4);
+  assert.match(secretArgIo.err, /CREDENTIAL_LEAK_BLOCKED/);
+
+  // 3. Prepare both Python and Julia envs with fake spawn, then run execInEnvironment.
+  const realFs = await import("node:fs");
+  const preparePySpawn = (_cmd, _args, options) => {
+    const binDir = path.join(options.env.UV_PROJECT_ENVIRONMENT, process.platform === "win32" ? "Scripts" : "bin");
+    const pyPath = path.join(binDir, process.platform === "win32" ? "python.exe" : "python");
+    realFs.mkdirSync(binDir, { recursive: true });
+    realFs.writeFileSync(pyPath, "#!/bin/sh\nexit 0\n");
+    if (process.platform !== "win32") realFs.chmodSync(pyPath, 0o755);
+    return { status: 0, stdout: "", stderr: "" };
+  };
+  await prepareEnvironment(paths, pySpec, { spawn: preparePySpawn, verifyPython: () => {} });
+  await prepareEnvironment(paths, jlSpec, { spawn: () => ({ status: 0, stdout: "", stderr: "" }) });
+
+  const workSubdir = path.join(tmp, "run-cwd");
+  await fs.mkdir(workSubdir, { recursive: true });
+
+  let capturedPyCall = null;
+  const pyExit = await runCli(["exec", "pulser-dynamics", "--cwd", workSubdir, "--", "-c", "print(1)", "--flag"], {
+    skillRoot,
+    homeDir: tmp,
+    cwd: tmp,
+    env: {
+      PATH: process.env.PATH,
+      HOME: tmp,
+      OPENAI_API_KEY: "sk-must-be-stripped-1234567890",
+      IBM_QUANTUM_TOKEN: "ibm-secret-token",
+      AWS_SECRET_ACCESS_KEY: "aws-secret",
+      HTTP_PROXY: "http://user:pass@proxy.local:8080",
+      PYTHONPATH: "/evil/host/site-packages",
+      LD_PRELOAD: "/evil/lib.so",
+    },
+    spawn: (cmd, args, opts) => {
+      capturedPyCall = { cmd, args, opts };
+      return { status: 7, stdout: "", stderr: "" };
+    },
+    stdout: makeBuffers().stdout,
+    stderr: makeBuffers().stderr,
+  });
+  assert.equal(pyExit, 7, "oq exec must propagate child exit code");
+  assert.deepEqual(capturedPyCall.args, ["-B", "-c", "print(1)", "--flag"]);
+  assert.equal(capturedPyCall.opts.cwd, workSubdir);
+  assert.equal(capturedPyCall.opts.env.OPENAI_API_KEY, undefined);
+  assert.equal(capturedPyCall.opts.env.IBM_QUANTUM_TOKEN, undefined);
+  assert.equal(capturedPyCall.opts.env.AWS_SECRET_ACCESS_KEY, undefined);
+  assert.equal(capturedPyCall.opts.env.HTTP_PROXY, undefined);
+  assert.equal(capturedPyCall.opts.env.LD_PRELOAD, undefined);
+  assert.equal(capturedPyCall.opts.env.PYTHONPATH, path.join(skillRoot, "scripts"));
+  assert.equal(capturedPyCall.opts.env.PYTHONNOUSERSITE, "1");
+  assert.equal(capturedPyCall.opts.env.OPENQUANTUM_SDK_ID, "pulser-dynamics");
+  assert.equal(capturedPyCall.opts.env.OPENQUANTUM_LOCK_SHA256, pySha);
+  assert.equal(capturedPyCall.opts.env.OMP_NUM_THREADS, "2");
+
+  // 4. Julia exec passes --startup-file=no, --project, JULIA_DEPOT_PATH, JULIA_NUM_THREADS, and strips secrets.
+  let capturedJlCall = null;
+  const jlRes = await execInEnvironment(paths, jlSpec, ["script.jl", "--shots=100"], {
+    env: { PATH: process.env.PATH, OPENAI_API_KEY: "sk-strip-me-1234567890" },
+    cwd: workSubdir,
+    spawn: (cmd, args, opts) => {
+      capturedJlCall = { cmd, args, opts };
+      return { status: 0, stdout: "", stderr: "" };
+    },
+  });
+  assert.equal(jlRes.exitCode, 0);
+  assert.deepEqual(capturedJlCall.args, ["--startup-file=no", `--project=${jlEnvDir}`, "script.jl", "--shots=100"]);
+  assert.equal(capturedJlCall.opts.env.OPENAI_API_KEY, undefined);
+  assert.equal(capturedJlCall.opts.env.JULIA_NUM_THREADS, "2");
+  assert.ok(capturedJlCall.opts.env.JULIA_DEPOT_PATH.endsWith("julia-depot"));
+
+  // 5. Non-existent --cwd fails cleanly before spawn.
+  const badCwdIo = makeBuffers();
+  assert.equal(await runCli(["exec", "pulser-dynamics", "--cwd", path.join(tmp, "missing-dir"), "--", "-c", "print(1)"], {
+    skillRoot, homeDir: tmp, cwd: tmp, spawn: () => { throw new Error("must not spawn"); }, stdout: badCwdIo.stdout, stderr: badCwdIo.stderr,
+  }), 1);
+  assert.match(badCwdIo.err, /Working directory does not exist/);
+
+  // 6. Tampered bundled lock file fails closed before spawn.
+  await fs.writeFile(path.join(pyEnvDir, "uv.lock"), "tampered\n");
+  await assert.rejects(
+    execInEnvironment(paths, pySpec, ["-c", "print(1)"], {
+      spawn: () => { throw new Error("must not spawn"); },
+    }),
+    /Bundled lock digest mismatch/,
+  );
+
+  // 7 (M-2): Julia prepareEnvironment removes stale marker on failed --repair, verifies post-spawn lock, and handles empty modules.
+  const emptyModJlSpec = { ...jlSpec, modules: [] };
+  let emptyModProgram = "";
+  const emptyModRes = await prepareEnvironment(paths, emptyModJlSpec, {
+    repair: true,
+    spawn: (_cmd, args) => {
+      emptyModProgram = args[args.length - 1];
+      return { status: 0, stdout: "", stderr: "" };
+    },
+  });
+  assert.equal(emptyModRes.status, "repaired");
+  assert.match(emptyModProgram, /Pkg\.precompile\(\)/);
+  assert.doesNotMatch(emptyModProgram, /Pkg\.precompile\(\[\]\)/);
+
+  // Failed Julia --repair must clear marker so inspectEnvironment returns not_prepared (NOT stale prepared!).
+  await assert.rejects(
+    prepareEnvironment(paths, jlSpec, {
+      repair: true,
+      spawn: () => ({ status: 1, stderr: "simulated julia failure" }),
+    }),
+    /Julia prepare failed/,
+  );
+  assert.equal((await inspectEnvironment(paths, jlSpec)).state, "not_prepared");
+
+  // Tampering Manifest.toml during Julia prepare fails closed and writes no marker.
+  await assert.rejects(
+    prepareEnvironment(paths, jlSpec, {
+      spawn: () => {
+        realFs.writeFileSync(path.join(jlEnvDir, "Manifest.toml"), "tampered-during-prepare\n");
+        return { status: 0, stdout: "", stderr: "" };
+      },
+    }),
+    /Lock file changed during prepare/,
+  );
+  assert.equal((await inspectEnvironment(paths, jlSpec)).state, "not_prepared");
+});
+
+test("oq doctor reports toolchains safely with secret-free fast probes and accurate host/catalog counts", async (t) => {
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "oq-runtime-doctor-"));
+  t.after(() => fs.rm(tmp, { recursive: true, force: true }));
+  const skillRoot = path.join(tmp, "skill");
+  await fs.mkdir(path.join(skillRoot, "assets/envs"), { recursive: true });
+  await fs.writeFile(path.join(skillRoot, "assets/envs/manifest.json"), JSON.stringify({ schemaVersion: 1, environments: {} }));
+  await fs.writeFile(path.join(skillRoot, "assets/catalog.json"), JSON.stringify({
+    schemaVersion: 1,
+    entries: [{ id: "demo", domain: "general", title: "demo", summary: "demo", keywords: [] }],
+  }));
+
+  const probeCalls = [];
+  const fakeSpawn = (cmd, args, opts) => {
+    probeCalls.push({ cmd, args, opts });
+    if (cmd === "uv") return { status: 0, stdout: "uv 0.11.1\n", stderr: "" };
+    return { status: null, error: Object.assign(new Error("ENOENT"), { code: "ENOENT" }) };
+  };
+
+  const io = makeBuffers();
+  const code = await runCli(["doctor"], {
+    skillRoot,
+    homeDir: tmp,
+    cwd: tmp,
+    env: { PATH: process.env.PATH, HOME: tmp, OPENAI_API_KEY: "sk-must-not-leak-to-doctor" },
+    spawn: fakeSpawn,
+    stdout: io.stdout,
+    stderr: io.stderr,
+  });
+  assert.equal(code, 0, io.err);
+  const payload = JSON.parse(io.out);
+  assert.equal(payload.toolchains.node.available, true);
+  assert.deepEqual(payload.toolchains.uv, { available: true, version: "uv 0.11.1" });
+  assert.deepEqual(payload.toolchains.julia, { available: false, version: null });
+  assert.deepEqual(payload.toolchains.lean, { available: false, version: null });
+  assert.deepEqual(payload.toolchains.lake, { available: false, version: null });
+  assert.equal(payload.catalog.capabilitiesCount, 1);
+  assert.equal(payload.catalog.bundledEnvsCount, 0);
+  assert.equal(payload.hosts.length, 3);
+  for (const call of probeCalls) {
+    assert.equal(call.opts.env.OPENAI_API_KEY, undefined, "doctor binary probe must not leak secrets");
+    assert.ok(call.opts.timeout <= 5000, "doctor binary probe must have bounded timeout");
+  }
+});
+
+test("oq install and uninstall: 6-skill copy, retired pruning, third-party preservation, dry-run, and symlink refusal", async (t) => {
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "oq-runtime-installer-"));
+  t.after(() => fs.rm(tmp, { recursive: true, force: true }));
+
+  // Build a minimal valid 6-skill source suite in tmp (with OpenQuantum openai.yaml signature).
+  const sourceSuite = path.join(tmp, "source-skills");
+  for (const skillId of SUITE_TOP_LEVEL_SKILLS) {
+    await fs.mkdir(path.join(sourceSuite, skillId, "agents"), { recursive: true });
+    await fs.writeFile(path.join(sourceSuite, skillId, "SKILL.md"), `# ${skillId}\n`, "utf8");
+    await fs.writeFile(
+      path.join(sourceSuite, skillId, "agents/openai.yaml"),
+      `${OPENQUANTUM_OPENAI_YAML_SIGNATURE} from SKILL.md. Do not edit.\npolicy:\n  allow_implicit_invocation: false\n`,
+      "utf8",
+    );
+  }
+  const sourceModeRoot = path.join(sourceSuite, "oq-mode");
+  await fs.mkdir(path.join(sourceModeRoot, "assets/envs"), { recursive: true });
+  await fs.writeFile(path.join(sourceModeRoot, "assets/envs/manifest.json"), JSON.stringify({ schemaVersion: 1, environments: {} }));
+  await fs.writeFile(path.join(sourceModeRoot, "assets/catalog.json"), JSON.stringify({ schemaVersion: 1, entries: [] }));
+
+  const fakeHome = path.join(tmp, "home");
+  await fs.mkdir(fakeHome, { recursive: true });
+
+  // Seed retired dirs and third-party skills in ~/.agents/skills and ~/.claude/skills.
+  const agentsTarget = path.join(fakeHome, ".agents/skills");
+  const claudeTarget = path.join(fakeHome, ".claude/skills");
+  await fs.mkdir(path.join(agentsTarget, "openquantum-mode"), { recursive: true });
+  await fs.writeFile(path.join(agentsTarget, "openquantum-mode/SKILL.md"), "retired\n");
+  await fs.mkdir(path.join(agentsTarget, "q-verify"), { recursive: true });
+  await fs.mkdir(path.join(agentsTarget, "my-third-party-skill"), { recursive: true });
+  await fs.writeFile(path.join(agentsTarget, "my-third-party-skill/SKILL.md"), "keep-me\n");
+  await fs.mkdir(path.join(claudeTarget, "claude-third-party"), { recursive: true });
+  await fs.writeFile(path.join(claudeTarget, "claude-third-party/SKILL.md"), "keep-claude\n");
+
+  // 1. Dry-run previews without modifying disk.
+  const dryRes = await installSkillSuite({
+    sourceSkillsRoot: sourceSuite,
+    hosts: ["codex", "claude"],
+    homeDir: fakeHome,
+    dryRun: true,
+  });
+  assert.equal(dryRes.dryRun, true);
+  assert.equal(dryRes.targets.length, 2);
+  assert.ok(await fs.stat(path.join(agentsTarget, "openquantum-mode")));
+  await assert.rejects(fs.stat(path.join(agentsTarget, "oq-mode")));
+
+  // 2. Real install via CLI --host all installs to 3 deduplicated roots, prunes retired dirs, keeps third-party skills.
+  const installIo = makeBuffers();
+  assert.equal(await runCli(["install", "--host", "all"], {
+    skillRoot: sourceModeRoot, homeDir: fakeHome, cwd: tmp, stdout: installIo.stdout, stderr: installIo.stderr,
+  }), 0, installIo.err);
+  const installOut = JSON.parse(installIo.out);
+  assert.equal(installOut.targets.length, 3);
+
+  assert.deepEqual(
+    (await fs.readdir(agentsTarget)).sort(),
+    [...SUITE_TOP_LEVEL_SKILLS, "my-third-party-skill"].sort(),
+  );
+  assert.equal(await fs.readFile(path.join(agentsTarget, "my-third-party-skill/SKILL.md"), "utf8"), "keep-me\n");
+  assert.equal(await fs.readFile(path.join(claudeTarget, "claude-third-party/SKILL.md"), "utf8"), "keep-claude\n");
+
+  // inspectInstalledHosts reports all 3 roots as installed with 0 retired.
+  const hostReport = await inspectInstalledHosts({ homeDir: fakeHome });
+  assert.equal(hostReport.length, 3);
+  for (const item of hostReport) {
+    assert.equal(item.status, "installed");
+    assert.equal(item.installedCount, SUITE_TOP_LEVEL_SKILLS.length);
+    assert.deepEqual(item.retired, []);
+  }
+
+  // 3. Symlink refusal tests (target dir symlink, parent dir symlink, skill subdir symlink, retired symlink).
+  const symlinkVictim = path.join(tmp, "victim-real-dir");
+  await fs.mkdir(symlinkVictim, { recursive: true });
+  await fs.writeFile(path.join(symlinkVictim, "precious.txt"), "untouched\n");
+
+  const symlinkTarget = path.join(tmp, "symlink-target");
+  await fs.symlink(symlinkVictim, symlinkTarget);
+  await assert.rejects(
+    installSkillSuite({ sourceSkillsRoot: sourceSuite, targetDir: symlinkTarget }),
+    /Refusing to operate through symbolic link/,
+  );
+  await assert.rejects(
+    installSkillSuite({ sourceSkillsRoot: sourceSuite, targetDir: symlinkTarget, dryRun: true }),
+    /Refusing to operate through symbolic link/,
+  );
+  await assert.rejects(
+    uninstallSkillSuite({ targetDir: symlinkTarget }),
+    /Refusing to operate through symbolic link/,
+  );
+
+  // Symlinked intermediate host parent (~/.claude -> symlinkVictim) refused on install & uninstall.
+  const symlinkHome = path.join(tmp, "symlink-home");
+  await fs.mkdir(symlinkHome, { recursive: true });
+  await fs.symlink(symlinkVictim, path.join(symlinkHome, ".claude"));
+  await assert.rejects(
+    installSkillSuite({ sourceSkillsRoot: sourceSuite, hosts: ["claude"], homeDir: symlinkHome }),
+    /Refusing to operate through symbolic link/,
+  );
+  await assert.rejects(
+    uninstallSkillSuite({ hosts: ["claude"], homeDir: symlinkHome }),
+    /Refusing to operate through symbolic link/,
+  );
+
+  // Symlinked skill subdir inside real target dir refused BEFORE deleting retired dirs (atomic pre-flight!).
+  const atomicTarget = path.join(tmp, "atomic-target");
+  await fs.mkdir(path.join(atomicTarget, RETIRED_OPENQUANTUM_SKILLS[0]), { recursive: true });
+  await fs.symlink(symlinkVictim, path.join(atomicTarget, "oq-mode"));
+  await assert.rejects(
+    installSkillSuite({ sourceSkillsRoot: sourceSuite, targetDir: atomicTarget }),
+    /Refusing to operate through symbolic link/,
+  );
+  assert.ok(await fs.stat(path.join(atomicTarget, RETIRED_OPENQUANTUM_SKILLS[0])), "Pre-flight refusal must not partially delete retired dirs");
+  assert.equal(await fs.readFile(path.join(symlinkVictim, "precious.txt"), "utf8"), "untouched\n");
+
+  // 4. Uninstall via CLI removes only OQ skills and preserves third-party skills.
+  const uninstallIo = makeBuffers();
+  assert.equal(await runCli(["uninstall", "--host", "codex", "--host", "claude"], {
+    skillRoot: sourceModeRoot, homeDir: fakeHome, cwd: tmp, stdout: uninstallIo.stdout, stderr: uninstallIo.stderr,
+  }), 0, uninstallIo.err);
+  assert.deepEqual(await fs.readdir(agentsTarget), ["my-third-party-skill"]);
+  assert.deepEqual(await fs.readdir(claudeTarget), ["claude-third-party"]);
+  assert.equal(await fs.readFile(path.join(agentsTarget, "my-third-party-skill/SKILL.md"), "utf8"), "keep-me\n");
+
+  // Unknown or empty host rejected cleanly.
+  const badHostIo = makeBuffers();
+  assert.equal(await runCli(["install", "--host", "unknown-agent"], {
+    skillRoot: sourceModeRoot, homeDir: fakeHome, cwd: tmp, stdout: badHostIo.stdout, stderr: badHostIo.stderr,
+  }), 1);
+  assert.match(badHostIo.err, /Unknown host/);
+
+  // 5 (H-1): Colliding third-party skill & regular file at skill/retired paths.
+  const collideTarget = path.join(tmp, "collide-target");
+  await fs.mkdir(path.join(collideTarget, "grill"), { recursive: true });
+  await fs.writeFile(path.join(collideTarget, "grill/SKILL.md"), "# Third-party grill\n", "utf8");
+  await fs.writeFile(path.join(collideTarget, "grill/custom.txt"), "third-party-data\n", "utf8");
+  await assert.rejects(
+    installSkillSuite({ sourceSkillsRoot: sourceSuite, targetDir: collideTarget }),
+    /Refusing to overwrite non-OpenQuantum skill directory/,
+  );
+  assert.equal(await fs.readFile(path.join(collideTarget, "grill/custom.txt"), "utf8"), "third-party-data\n");
+  const skipUninstall = await uninstallSkillSuite({ targetDir: collideTarget });
+  assert.deepEqual(skipUninstall.targets[0].removed, []);
+  assert.deepEqual(skipUninstall.targets[0].skippedNonManaged, ["grill"]);
+  assert.equal(await fs.readFile(path.join(collideTarget, "grill/custom.txt"), "utf8"), "third-party-data\n");
+
+  // Regular file colliding with a skill name is rejected on both install and uninstall.
+  const fileTarget = path.join(tmp, "file-target");
+  await fs.mkdir(fileTarget, { recursive: true });
+  await fs.writeFile(path.join(fileTarget, "grill"), "plain-file\n", "utf8");
+  await assert.rejects(
+    installSkillSuite({ sourceSkillsRoot: sourceSuite, targetDir: fileTarget }),
+    /Refusing to overwrite non-directory path/,
+  );
+  await assert.rejects(
+    uninstallSkillSuite({ targetDir: fileTarget }),
+    /Refusing to operate on non-directory path/,
+  );
+  assert.equal(await fs.readFile(path.join(fileTarget, "grill"), "utf8"), "plain-file\n");
+
+  // inspectInstalledHosts does NOT count third-party grill/ as an OpenQuantum skill.
+  const foreignHome = path.join(tmp, "foreign-home");
+  await fs.mkdir(path.join(foreignHome, ".agents/skills/grill"), { recursive: true });
+  await fs.writeFile(path.join(foreignHome, ".agents/skills/grill/SKILL.md"), "# Foreign grill\n", "utf8");
+  const foreignInspect = await inspectInstalledHosts({ homeDir: foreignHome });
+  const agentsEntry = foreignInspect.find((entry) => entry.hosts.includes("codex"));
+  assert.equal(agentsEntry.installedCount, 0);
+  assert.equal(agentsEntry.status, "not_installed");
+
+  // 6 (H-2a): Ancestor symlink on --target (<tmp>/sym/nested) refused on both install & uninstall.
+  const ancestorVictim = path.join(tmp, "ancestor-victim");
+  await fs.mkdir(ancestorVictim, { recursive: true });
+  const ancestorSym = path.join(tmp, "ancestor-sym");
+  await fs.symlink(ancestorVictim, ancestorSym);
+  await assert.rejects(
+    installSkillSuite({ sourceSkillsRoot: sourceSuite, targetDir: path.join(ancestorSym, "nested") }),
+    /Refusing to operate through symbolic link/,
+  );
+  await assert.rejects(
+    uninstallSkillSuite({ targetDir: path.join(ancestorSym, "nested") }),
+    /Refusing to operate through symbolic link/,
+  );
+  assert.deepEqual(await fs.readdir(ancestorVictim), []);
+
+  // 7 (H-2b): Symlink inside --source refused before touching target.
+  const poisonedSource = path.join(tmp, "poisoned-source");
+  await fs.cp(sourceSuite, poisonedSource, { recursive: true });
+  await fs.rm(path.join(poisonedSource, "grill/SKILL.md"));
+  await fs.symlink(path.join(symlinkVictim, "precious.txt"), path.join(poisonedSource, "grill/SKILL.md"));
+  const cleanTarget = path.join(tmp, "clean-target-for-poison");
+  await assert.rejects(
+    installSkillSuite({ sourceSkillsRoot: poisonedSource, targetDir: cleanTarget }),
+    /Refusing to operate through symbolic link/,
+  );
+  await assert.rejects(fs.stat(cleanTarget));
+
+  // 8 (H-2c): Symlink pointing to source itself (--target <sym-to-source>) refused (never already_source).
+  const targetToSourceSym = path.join(tmp, "target-to-source-sym");
+  await fs.symlink(sourceSuite, targetToSourceSym);
+  await assert.rejects(
+    installSkillSuite({ sourceSkillsRoot: sourceSuite, targetDir: targetToSourceSym }),
+    /Refusing to operate through symbolic link/,
+  );
+
+  // 9 (M-1): Multi-host install & uninstall are atomic across targets (earlier target untouched if later target fails).
+  const atomicHome = path.join(tmp, "atomic-multi-home");
+  await fs.mkdir(atomicHome, { recursive: true });
+  await fs.symlink(symlinkVictim, path.join(atomicHome, ".claude"));
+  await assert.rejects(
+    installSkillSuite({ sourceSkillsRoot: sourceSuite, hosts: ["codex", "claude"], homeDir: atomicHome }),
+    /Refusing to operate through symbolic link/,
+  );
+  await assert.rejects(fs.stat(path.join(atomicHome, ".agents/skills/oq-mode")));
+
+  // Install into codex only, then verify multi-host uninstall with symlinked .claude does not touch codex.
+  await installSkillSuite({ sourceSkillsRoot: sourceSuite, hosts: ["codex"], homeDir: atomicHome });
+  await assert.rejects(
+    uninstallSkillSuite({ hosts: ["codex", "claude"], homeDir: atomicHome }),
+    /Refusing to operate through symbolic link/,
+  );
+  assert.ok(await fs.stat(path.join(atomicHome, ".agents/skills/oq-mode/SKILL.md")));
 });

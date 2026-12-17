@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 
+import { spawnSync } from "node:child_process";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { findSecretViolations } from "../../../.agents/skill-contracts/src/shared.mjs";
 import { isMainModule } from "../../lib/cli-entrypoint.mjs";
-import { findDomainEntry, findEnvSpec, loadDomainIndex, searchDomains } from "./catalog.mjs";
-import { inspectEnvironment, prepareEnvironment } from "./env-store.mjs";
+import { findDomainEntry, findEnvSpec, loadDomainIndex, loadEnvManifest, searchDomains } from "./catalog.mjs";
+import { allowlistedProbeEnv, execInEnvironment, inspectEnvironment, prepareEnvironment } from "./env-store.mjs";
 import {
   boundedStdoutJson,
   canonicalJson,
@@ -15,26 +17,37 @@ import {
   writeExperimentRun,
   writeVerificationOutput,
 } from "./evidence.mjs";
+import { inspectInstalledHosts, installSkillSuite, uninstallSkillSuite } from "./installer.mjs";
 import { assertNotProhibited, PolicyError, resolveRuntimePaths } from "./paths.mjs";
 import { getExperiment, listExperiments } from "./registry.mjs";
 
-const BOOLEAN_FLAGS = new Set(["offline", "list", "config", "schema", "repair", "help"]);
-const VALUE_FLAGS = new Set(["search", "limit", "input", "out", "request", "result", "verification-out"]);
+const BOOLEAN_FLAGS = new Set(["offline", "list", "config", "schema", "repair", "all", "dry-run", "help"]);
+const VALUE_FLAGS = new Set(["search", "limit", "input", "out", "request", "result", "verification-out", "cwd", "target", "source"]);
+const MULTI_VALUE_FLAGS = new Set(["group", "host"]);
 const MAX_JSON_INPUT_BYTES = 16 * 1024 * 1024;
 
 const ALLOWED_FLAGS_BY_COMMAND = Object.freeze({
-  inspect: new Set(["list", "config", "search", "limit", "schema", "help"]),
-  prepare: new Set(["offline", "repair", "help"]),
+  inspect: new Set(["list", "config", "search", "limit", "schema", "group", "help"]),
+  prepare: new Set(["offline", "repair", "group", "all", "help"]),
+  exec: new Set(["cwd", "group", "help"]),
   run: new Set(["input", "out", "help"]),
   verify: new Set(["request", "result", "offline", "verification-out", "help"]),
+  doctor: new Set(["help"]),
+  install: new Set(["host", "target", "source", "dry-run", "help"]),
+  uninstall: new Set(["host", "target", "dry-run", "help"]),
 });
 
 function parseFlags(args, command) {
   const allowedForCommand = ALLOWED_FLAGS_BY_COMMAND[command] ?? null;
   const positionals = [];
   const flags = {};
+  let passthrough = [];
   for (let index = 0; index < args.length; index++) {
     const token = args[index];
+    if (token === "--") {
+      passthrough = args.slice(index + 1);
+      break;
+    }
     if (token === "-h") {
       flags.help = true;
       continue;
@@ -56,28 +69,34 @@ function parseFlags(args, command) {
       flags[key] = true;
       continue;
     }
-    if (!VALUE_FLAGS.has(key)) {
+    const isMulti = MULTI_VALUE_FLAGS.has(key);
+    if (!VALUE_FLAGS.has(key) && !isMulti) {
       throw new Error(`Unknown flag --${key}`);
     }
     if (allowedForCommand && !allowedForCommand.has(key)) {
       throw new Error(`Flag --${key} is not valid for command "${command}"`);
     }
+    let value;
     if (eqIndex >= 0) {
-      const value = token.slice(eqIndex + 1);
+      value = token.slice(eqIndex + 1);
       if (!value) throw new Error(`Flag --${key} requires a non-empty value`);
+    } else {
+      const next = args[index + 1];
+      if (next === undefined || next.startsWith("--")) {
+        throw new Error(`Flag --${key} requires a value`);
+      }
+      value = next;
+      index += 1;
+    }
+    if (isMulti) {
+      if (!Array.isArray(flags[key])) flags[key] = [];
+      flags[key].push(value);
+    } else {
       if (Object.hasOwn(flags, key)) throw new Error(`Duplicate flag --${key}`);
       flags[key] = value;
-      continue;
     }
-    const next = args[index + 1];
-    if (next === undefined || next.startsWith("--")) {
-      throw new Error(`Flag --${key} requires a value`);
-    }
-    if (Object.hasOwn(flags, key)) throw new Error(`Duplicate flag --${key}`);
-    flags[key] = next;
-    index += 1;
   }
-  return { positionals, flags };
+  return { positionals, flags, passthrough };
 }
 
 function resolveWorkspacePath(paths, targetPath) {
@@ -112,12 +131,16 @@ async function loadFactsFromResultArg(paths, resultArg) {
 
 function usageText() {
   return [
-    "OpenQuantum Skill Suite CLI (oq)",
+    "OpenQuantum CLI (oq)",
     "Commands:",
-    "  oq inspect <id> [--schema] | --list | --config | --search <query> [--limit N]",
-    "  oq prepare <id> [--offline] [--repair]",
+    "  oq inspect <id> [--schema] [--group <name>] | --list | --config | --search <query> [--limit N]",
+    "  oq prepare <id> [--group <name>] [--all] [--offline] [--repair]",
+    "  oq exec <sdk-id> [--cwd <dir>] [--group <name>] -- <script-or-args...>",
     "  oq run <experiment> --input <request.json> --out <dir>",
     "  oq verify <experiment> --request <request.json> --result <dir|facts.json> [--offline] [--verification-out <file>]",
+    "  oq doctor",
+    "  oq install [--host codex|claude|opencode|antigravity|cursor|all] [--target <dir>] [--source <skills-dir>] [--dry-run]",
+    "  oq uninstall [--host codex|claude|opencode|antigravity|cursor|all] [--target <dir>] [--dry-run]",
   ].join("\n") + "\n";
 }
 
@@ -127,10 +150,45 @@ function assertNoExtraPositionals(positionals, maxCount, command) {
   }
 }
 
+function assertNoPassthrough(passthrough, command) {
+  if (passthrough.length > 0) {
+    throw new Error(`Unexpected "--" passthrough arguments for "${command}"`);
+  }
+}
+
+function probeBinary(command, args, { env, spawn = spawnSync } = {}) {
+  try {
+    const res = spawn(command, args, {
+      cwd: os.tmpdir(),
+      env: allowlistedProbeEnv(env),
+      encoding: "utf8",
+      timeout: 2000,
+      killSignal: "SIGKILL",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    if (res.error || res.status !== 0) {
+      return { available: false, version: null };
+    }
+    const line = String(res.stdout || res.stderr || "").trim().split(/\r?\n/)[0] || null;
+    return { available: true, version: line };
+  } catch {
+    return { available: false, version: null };
+  }
+}
+
 async function handleInspect(paths, positionals, flags, { env, platform, arch }) {
   const modeCount = [flags.list, flags.config, Boolean(flags.search)].filter(Boolean).length;
   if (modeCount > 1) {
     throw new Error("inspect accepts only one of --list, --config, or --search");
+  }
+  if (modeCount > 0 && flags.group?.length) {
+    throw new Error("Flag --group is only valid when inspecting a specific <id>");
+  }
+  if (modeCount > 0 && flags.schema) {
+    throw new Error("Flag --schema is only valid when inspecting a specific <id>");
+  }
+  if (!flags.search && flags.limit !== undefined) {
+    throw new Error("Flag --limit is only valid with --search");
   }
   if (flags.config) {
     assertNoExtraPositionals(positionals, 0, "inspect --config");
@@ -149,7 +207,7 @@ async function handleInspect(paths, positionals, flags, { env, platform, arch })
   }
   if (flags.list) {
     assertNoExtraPositionals(positionals, 0, "inspect --list");
-    const index = await loadDomainIndex(paths);
+    const [index, manifest] = await Promise.all([loadDomainIndex(paths), loadEnvManifest(paths)]);
     return {
       exitCode: 0,
       payload: {
@@ -162,6 +220,7 @@ async function handleInspect(paths, positionals, flags, { env, platform, arch })
           supportsVerify: typeof item.verify === "function",
         })),
         domainsCount: index.entries.length,
+        bundledEnvsCount: Object.keys(manifest.environments).length,
         cacheRoot: paths.cacheRoot,
       },
     };
@@ -199,7 +258,8 @@ async function handleInspect(paths, positionals, flags, { env, platform, arch })
   const id = positionals[0];
   if (!id) throw new Error("inspect requires <id>, --list, --config, or --search <query>");
   const experiment = getExperiment(id);
-  const domainEntry = await findDomainEntry(paths, id);
+  const domainEntry = (await findDomainEntry(paths, id))
+    ?? (experiment?.capabilityId ? await findDomainEntry(paths, experiment.capabilityId) : null);
   const envId = experiment
     ? (experiment.envId ?? (typeof experiment.execute === "function" ? null : domainEntry?.sdkId ?? null))
     : (domainEntry?.sdkId ?? id);
@@ -211,7 +271,11 @@ async function handleInspect(paths, positionals, flags, { env, platform, arch })
   const sdkMeta = envId && domainEntry?.sdkId
     ? { id: domainEntry.sdkId, language: domainEntry.language ?? "unknown" }
     : null;
-  const environment = await inspectEnvironment(paths, envSpec, { env, platform, arch, sdkMeta });
+  const requestedGroups = [
+    ...(envSpec?.groups?.length && domainEntry?.dependencyGroups?.length ? domainEntry.dependencyGroups : []),
+    ...(flags.group ?? []),
+  ];
+  const environment = await inspectEnvironment(paths, envSpec, { env, platform, arch, sdkMeta, groups: requestedGroups });
   const exampleAbsPath = experiment?.examplePath
     ? path.join(paths.skillRoot, experiment.examplePath)
     : null;
@@ -268,10 +332,14 @@ async function handlePrepare(paths, positionals, flags, { env, platform, arch, s
   const id = positionals[0];
   if (!id) throw new Error("prepare requires <id>");
   const experiment = getExperiment(id);
-  const domainEntry = await findDomainEntry(paths, id);
+  const domainEntry = (await findDomainEntry(paths, id))
+    ?? (experiment?.capabilityId ? await findDomainEntry(paths, experiment.capabilityId) : null);
   const envId = experiment?.envId ?? domainEntry?.sdkId ?? id;
   assertNotProhibited(paths, [id, experiment?.id, experiment?.capabilityId, domainEntry?.id, domainEntry?.sdkId]);
-  if (experiment && experiment.envId === null) {
+  if (experiment && experiment.envId === null && typeof experiment.execute === "function") {
+    if (flags.all || flags.group?.length) {
+      throw new Error(`SDK "${experiment.id}" does not declare optional dependency groups.`);
+    }
     return {
       exitCode: 0,
       payload: {
@@ -289,6 +357,12 @@ async function handlePrepare(paths, positionals, flags, { env, platform, arch, s
   if (!envSpec) {
     throw new Error(`No bundled dependency lock available for "${id}" (state: not_bundled). Use native SDK setup under explicit user authorization.`);
   }
+  const groups = flags.all
+    ? (flags.group ?? [])
+    : [
+        ...(envSpec.groups?.length && domainEntry?.dependencyGroups?.length ? domainEntry.dependencyGroups : []),
+        ...(flags.group ?? []),
+      ];
   const result = await prepareEnvironment(paths, envSpec, {
     env,
     platform,
@@ -297,8 +371,47 @@ async function handlePrepare(paths, positionals, flags, { env, platform, arch, s
     verifyPython,
     offline: Boolean(flags.offline),
     repair: Boolean(flags.repair),
+    groups,
+    allGroups: Boolean(flags.all),
   });
   return { exitCode: 0, payload: result };
+}
+
+async function handleExec(paths, positionals, flags, passthrough, { env, platform, arch, spawn, stdio = "inherit" }) {
+  assertNoExtraPositionals(positionals, 1, "exec");
+  const id = positionals[0];
+  if (!id) throw new Error('exec requires <sdk-id> -- <script-or-args...>');
+  if (passthrough.length === 0) {
+    throw new Error(`exec requires command arguments after "--" (for example: oq exec ${id} -- script.py)`);
+  }
+  const argSecrets = findSecretViolations(passthrough, "$.exec.args");
+  if (argSecrets.length > 0) {
+    throw new PolicyError(`Refusing to execute with probable credential in command arguments: ${argSecrets.join("; ")}`, "CREDENTIAL_LEAK_BLOCKED");
+  }
+  const experiment = getExperiment(id);
+  const domainEntry = (await findDomainEntry(paths, id))
+    ?? (experiment?.capabilityId ? await findDomainEntry(paths, experiment.capabilityId) : null);
+  const envId = experiment?.envId ?? domainEntry?.sdkId ?? id;
+  assertNotProhibited(paths, [id, experiment?.id, experiment?.capabilityId, domainEntry?.id, domainEntry?.sdkId]);
+  const envSpec = await findEnvSpec(paths, envId);
+  if (!envSpec) {
+    throw new Error(`No bundled environment lock available for "${id}" (state: not_bundled).`);
+  }
+  const groups = [
+    ...(envSpec.groups?.length && domainEntry?.dependencyGroups?.length ? domainEntry.dependencyGroups : []),
+    ...(flags.group ?? []),
+  ];
+  const execCwd = flags.cwd ? resolveWorkspacePath(paths, flags.cwd) : paths.workspaceRoot;
+  const result = await execInEnvironment(paths, envSpec, passthrough, {
+    env,
+    platform,
+    arch,
+    cwd: execCwd,
+    groups,
+    spawn,
+    stdio,
+  });
+  return { exitCode: result.exitCode, payload: null };
 }
 
 async function handleRun(paths, positionals, flags, { env, platform, arch, signal, runProcess }) {
@@ -385,7 +498,6 @@ async function handleVerify(paths, positionals, flags, { env, platform, arch, si
     }
   }
 
-  // Strictly read-only by default (H2); persist only when --verification-out is explicitly passed.
   if (flags["verification-out"]) {
     verifyOutput.observationsPath = await writeVerificationOutput({
       targetPath: resolveWorkspacePath(paths, flags["verification-out"]),
@@ -395,6 +507,75 @@ async function handleVerify(paths, positionals, flags, { env, platform, arch, si
   return { exitCode: verificationExitCode(verifyOutput), payload: verifyOutput };
 }
 
+async function handleDoctor(paths, positionals, { env, homeDir, platform, arch, spawn }) {
+  assertNoExtraPositionals(positionals, 0, "doctor");
+  const [index, manifest, installedHosts] = await Promise.all([
+    loadDomainIndex(paths),
+    loadEnvManifest(paths),
+    inspectInstalledHosts({ homeDir }),
+  ]);
+  const envSpecs = Object.values(manifest.environments);
+  const statuses = await Promise.all(
+    envSpecs.map((spec) => inspectEnvironment(paths, spec, { env, platform, arch })),
+  );
+  const preparedCount = statuses.filter((status) => status.state === "prepared").length;
+  return {
+    exitCode: 0,
+    payload: {
+      schemaVersion: 1,
+      platform: `${platform}-${arch}`,
+      toolchains: {
+        node: { available: true, version: process.version },
+        uv: probeBinary("uv", ["--version"], { env, spawn }),
+        julia: probeBinary(env.OPENQUANTUM_JULIA || "julia", ["--version"], { env, spawn }),
+        lean: probeBinary("lean", ["--version"], { env, spawn }),
+        lake: probeBinary("lake", ["--version"], { env, spawn }),
+      },
+      config: {
+        configPath: paths.configPath,
+        configExists: paths.configExists,
+        cacheRoot: paths.cacheRoot,
+        cacheSource: paths.cacheSource,
+        prohibited: [...paths.prohibited].sort(),
+        executionDefaults: paths.executionDefaults,
+      },
+      catalog: {
+        capabilitiesCount: index.entries.length,
+        bundledEnvsCount: envSpecs.length,
+        preparedEnvsCount: preparedCount,
+        experiments: listExperiments().map((item) => item.id),
+      },
+      hosts: installedHosts,
+    },
+  };
+}
+
+async function handleInstall(paths, positionals, flags, { homeDir }) {
+  assertNoExtraPositionals(positionals, 0, "install");
+  const sourceSkillsRoot = flags.source
+    ? resolveWorkspacePath(paths, flags.source)
+    : path.dirname(paths.skillRoot);
+  const payload = await installSkillSuite({
+    sourceSkillsRoot,
+    hosts: flags.host ?? [],
+    targetDir: flags.target ? resolveWorkspacePath(paths, flags.target) : null,
+    homeDir,
+    dryRun: Boolean(flags["dry-run"]),
+  });
+  return { exitCode: 0, payload };
+}
+
+async function handleUninstall(paths, positionals, flags, { homeDir }) {
+  assertNoExtraPositionals(positionals, 0, "uninstall");
+  const payload = await uninstallSkillSuite({
+    hosts: flags.host ?? [],
+    targetDir: flags.target ? resolveWorkspacePath(paths, flags.target) : null,
+    homeDir,
+    dryRun: Boolean(flags["dry-run"]),
+  });
+  return { exitCode: 0, payload };
+}
+
 export async function runCli(
   argv,
   {
@@ -402,11 +583,12 @@ export async function runCli(
     skillRoot,
     env = process.env,
     cwd = process.cwd(),
-    homeDir,
+    homeDir = os.homedir(),
     platform = process.platform,
     arch = process.arch,
     signal,
     spawn,
+    stdio = "inherit",
     verifyPython,
     runProcess,
     referenceImplementation,
@@ -422,12 +604,15 @@ export async function runCli(
   }
   try {
     if (!Object.hasOwn(ALLOWED_FLAGS_BY_COMMAND, command)) {
-      throw new Error(`Unknown command "${command}". Expected inspect, prepare, run, or verify.`);
+      throw new Error(`Unknown command "${command}". Expected inspect, prepare, exec, run, verify, doctor, install, or uninstall.`);
     }
-    const { positionals, flags } = parseFlags(rest, command);
+    const { positionals, flags, passthrough } = parseFlags(rest, command);
     if (flags.help || flags.h) {
       stdout.write(usageText());
       return 0;
+    }
+    if (command !== "exec") {
+      assertNoPassthrough(passthrough, command);
     }
     const paths = resolveRuntimePaths({ entryUrl, skillRoot, env, cwd, homeDir });
     let result;
@@ -435,9 +620,11 @@ export async function runCli(
       result = await handleInspect(paths, positionals, flags, { env, platform, arch });
     } else if (command === "prepare") {
       result = await handlePrepare(paths, positionals, flags, { env, platform, arch, spawn, verifyPython });
+    } else if (command === "exec") {
+      result = await handleExec(paths, positionals, flags, passthrough, { env, platform, arch, spawn, stdio });
     } else if (command === "run") {
       result = await handleRun(paths, positionals, flags, { env, platform, arch, signal, runProcess });
-    } else {
+    } else if (command === "verify") {
       result = await handleVerify(paths, positionals, flags, {
         env,
         platform,
@@ -447,8 +634,16 @@ export async function runCli(
         referenceImplementation,
         replayImplementation,
       });
+    } else if (command === "doctor") {
+      result = await handleDoctor(paths, positionals, { env, homeDir, platform, arch, spawn });
+    } else if (command === "install") {
+      result = await handleInstall(paths, positionals, flags, { homeDir });
+    } else {
+      result = await handleUninstall(paths, positionals, flags, { homeDir });
     }
-    stdout.write(boundedStdoutJson(result.payload));
+    if (result.payload !== null) {
+      stdout.write(boundedStdoutJson(result.payload));
+    }
     return result.exitCode;
   } catch (error) {
     const exitCode = Number.isInteger(error?.exitCode) ? error.exitCode : 1;
