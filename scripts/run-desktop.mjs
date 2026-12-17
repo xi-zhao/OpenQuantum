@@ -14,14 +14,19 @@ const { loadProjectEnv } = await import("./lib/load-project-env.mjs");
 const { desktopLaunchEnvironment } = await import("./lib/desktop-environment.mjs");
 const { DESKTOP_MODEL_ROUTES } = await import("./lib/desktop-profile-bundle.mjs");
 const args = process.argv.slice(2);
-if (args.length && !["--version", "--help", "--source"].includes(args[0])) throw new Error("Usage: npm run desktop -- [--source|--version|--help]");
+const allowedFlags = new Set(["--source", "--rebuild-extensions"]);
+const isInfoFlag = args.length === 1 && ["--version", "--help"].includes(args[0]);
+if (args.length && !isInfoFlag && !args.every(arg => allowedFlags.has(arg))) {
+  throw new Error("Usage: npm run desktop -- [--source|--rebuild-extensions|--version|--help]");
+}
 const native = process.env.DSH_DESKTOP_EXECUTABLE || (process.platform === "darwin" ? "/Applications/DSH Desktop.app/Contents/MacOS/DSH Desktop" : path.join(process.env.LOCALAPPDATA || "", "Programs/DSH Desktop/DSH Desktop.exe"));
 if (args[0] === "--version") {
   console.log(`OpenQuantum capability package; compatible original DSH Desktop ${DESKTOP_SOURCE.version}, Harness ${DESKTOP_SOURCE.harnessVersion}`);
 } else if (args[0] === "--help") {
-  console.log(`Install the original DSH Desktop ${DESKTOP_SOURCE.version}, then run npm run desktop. Set DSH_DESKTOP_EXECUTABLE for a custom installation. --source uses the pinned source build with the reviewed native menu extension.`);
+  console.log(`Install the original DSH Desktop ${DESKTOP_SOURCE.version}, then run npm run desktop. Set DSH_DESKTOP_EXECUTABLE for a custom installation. --source uses the pinned source build with the reviewed native menu extension. --rebuild-extensions forces extension rebuild.`);
 } else {
-  const source = args[0] === "--source";
+  const source = args.includes("--source");
+  const rebuildExtensions = args.includes("--rebuild-extensions") || process.env.OPENQUANTUM_REBUILD_EXTENSIONS === "1";
   if (!source && !existsSync(native)) throw new Error(`Install the original DSH Desktop ${DESKTOP_SOURCE.version}: https://github.com/anywhere-labs/dsh-desktop/releases/tag/v${DESKTOP_SOURCE.version}`);
   if (!source) await verifyNativeDesktop(native);
   const desktopArtifacts = path.join(projectRoot, "dist/desktop");
@@ -35,7 +40,7 @@ if (args[0] === "--version") {
   loadProjectEnv(projectRoot);
   const harnessHome = process.env.DSH_HOME ?? path.join(projectRoot, ".openquantum", "dsh");
   await assertSelectedDesktopHome(harnessHome);
-  await prepareOpenQuantumHarnessHome({ harnessHome, projectRoot, profileName: "desktop" });
+  await prepareOpenQuantumHarnessHome({ harnessHome, projectRoot, profileName: "desktop", rebuildExtensions });
   const environment = desktopLaunchEnvironment(projectRoot, await Promise.all([
     readFile(path.join(harnessHome, DESKTOP_MODEL_ROUTES), "utf8"),
     readFile(path.join(harnessHome, ".agent-presets/openquantum/agent.cordis.yml"), "utf8"),
