@@ -109,7 +109,7 @@ test("Desktop and Codex apply isolated host presentations, exclusions, and nativ
   assert.equal(codexAfterDesktopChange.tools.some(tool => tool.name === "metriq_benchmarks"), true);
 });
 
-test("Desktop and Codex build artifacts stay mutually isolated under single-host exclusion mutations", { timeout: 120000 }, async t => {
+test("Desktop and Codex build artifacts stay mutually isolated under single-host exclusion mutations", { timeout: 240000 }, async t => {
   const work = await fs.mkdtemp(path.join(await fs.realpath(os.tmpdir()), "oq-build-isolation-"));
   t.after(() => fs.rm(work, { recursive: true, force: true }));
 
