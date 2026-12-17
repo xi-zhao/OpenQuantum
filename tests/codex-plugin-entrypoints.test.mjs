@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
-import { createMcpServer, OPENER, SETTINGS_TOOL, settingsResourceUri, prepareSettingsDocument } from "../runtime/chatgpt/server.mjs";
+import { createMcpServer, OPENER, SETTINGS_TOOL, settingsResourceUri, prepareSettingsDocument, extractUiSession } from "../runtime/chatgpt/server.mjs";
 import { fixture } from "./fixtures/codex-settings.mjs";
 import { createCredentialWindow } from "../src/settings/codex/credential-window.mjs";
 import { componentNavigation } from "../scripts/lib/component-directory.mjs";
@@ -41,7 +41,10 @@ test("the only advertised entrypoint opens the existing settings document", asyn
   assert.deepEqual(opened.content, []);
   assert.deepEqual(opened._meta.openquantumSettings.skills, []);
   const [resource] = (await client.readResource({ uri })).contents;
-  assert.equal(resource.text, html);
+  const uiSession = extractUiSession(resource.text);
+  assert.match(uiSession ?? "", /^[a-f0-9]{64}$/);
+  assert.equal(resource.text, prepareSettingsDocument(html, undefined, uiSession));
+  assert.equal(settingsResourceUri(resource.text), uri);
   assert.equal(resource.mimeType, RESOURCE_MIME_TYPE);
   assert.equal(resource._meta["openai/ui"].preferredDisplayMode, "fullscreen");
   for (const [tab, label] of [["runtime", "首页"], ["skills", "Skills"], ["mcp", "MCP"]]) {
@@ -81,14 +84,16 @@ test("changed settings HTML gets a new resource identity and legacy requests ret
   const legacy = await current.callTool({ name: "open_openquantum", arguments: {} });
   assert.deepEqual(legacy, await current.callTool({ name: OPENER, arguments: {} }));
   const legacyResource = await current.readResource({ uri: "ui://openquantum/workbench.html" });
-  assert.equal(legacyResource.contents[0].text, currentHtml);
+  const currentSession = extractUiSession(legacyResource.contents[0].text);
+  assert.match(currentSession ?? "", /^[a-f0-9]{64}$/);
+  assert.equal(legacyResource.contents[0].text, prepareSettingsDocument(currentHtml, undefined, currentSession));
   const previousUri = await uri(old);
   const cached = (await current.readResource({ uri: previousUri })).contents[0];
   assert.equal(cached.uri, previousUri);
-  assert.equal(cached.text, currentHtml);
+  assert.equal(cached.text, prepareSettingsDocument(currentHtml, undefined, currentSession));
   // Include the exact URI reported by the installed host before this fix.
   const brokenUri = "ui://openquantum/settings/e115081103faee51de9881ff92b97ccc1ba8ae34b0010031450e88b25e64905f.html";
-  assert.equal((await current.readResource({ uri: brokenUri })).contents[0].text, currentHtml);
+  assert.equal((await current.readResource({ uri: brokenUri })).contents[0].text, prepareSettingsDocument(currentHtml, undefined, currentSession));
   for (const unknown of ["ui://openquantum/unknown.html", "ui://foreign/settings/" + "a".repeat(64) + ".html",
     "ui://openquantum/settings/../credentials", "ui://openquantum/settings/short.html", previousUri + "?other=1", previousUri + "/extra"]) {
     await assert.rejects(current.readResource({ uri: unknown }), /Unknown resource/);
@@ -109,10 +114,12 @@ test("a cached process-bound URI gets the current app's CSP and credential capab
   const oldHtml = prepareSettingsDocument(html, discovery.window.origin);
   const cachedUri = `ui://openquantum/settings/${createHash("sha256").update(oldHtml).digest("hex")}.html`;
   const [resource] = (await app.client.readResource({ uri: cachedUri })).contents;
-  assert.equal(resource.text, prepareSettingsDocument(html, app.window.origin));
+  const uiSession = extractUiSession(resource.text);
+  assert.match(uiSession ?? "", /^[a-f0-9]{64}$/);
+  assert.equal(resource.text, prepareSettingsDocument(html, app.window.origin, uiSession));
   assert.deepEqual(resource._meta.ui.csp.connectDomains, [app.window.origin]);
   const result = await app.client.callTool({ name: SETTINGS_TOOL, arguments: {
-    action: "credential.field.issue", id: "fieldqkit", field: "QUAFU_API_TOKEN", operation: "set", origin: "null",
+    action: "credential.field.issue", id: "fieldqkit", field: "QUAFU_API_TOKEN", operation: "set", origin: "null", uiSession,
   } });
   const permission = result._meta.openquantumSettings;
   assert.equal(new URL(permission.url).origin, app.window.origin);

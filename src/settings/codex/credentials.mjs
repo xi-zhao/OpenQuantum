@@ -1,8 +1,14 @@
 import { AsyncEntry } from "@napi-rs/keyring";
 
+export const DEFAULT_CREDENTIAL_SERVICE = "org.openquantum.codex-plugin";
+
+export function isDefaultCredentialService(service) {
+  return typeof service !== "string" || !service.trim() || service.trim().toLowerCase() === DEFAULT_CREDENTIAL_SERVICE.toLowerCase();
+}
+
 // The UI can only describe/write/delete. Secret resolution stays in reviewed execution adapters.
 export class Credentials {
-  constructor({ service = "org.openquantum.codex-plugin", entry = (ref) => new AsyncEntry(service, ref) } = {}) { this.entry = entry; }
+  constructor({ service = DEFAULT_CREDENTIAL_SERVICE, entry = (ref) => new AsyncEntry(service, ref) } = {}) { this.entry = entry; }
   async resolve(ref) {
     try { return await this.entry(ref).getPassword() ?? null; }
     catch (error) {

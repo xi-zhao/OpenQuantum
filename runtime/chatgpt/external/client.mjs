@@ -10,6 +10,7 @@ import { externalPaths } from "./setup.mjs";
 import { digest } from "../../../src/settings/codex/storage.mjs";
 import { serviceById } from "../../../src/settings/codex/service-catalog.mjs";
 import { redactToolResult } from "../../../src/settings/codex/redaction.mjs";
+import { validateHardwareToolArguments } from "../../../src/lib/mcp-hardware-guard.mjs";
 
 const ajv = new Ajv({ strict: false, allErrors: true });
 const validateCache = new Map();
@@ -41,56 +42,71 @@ export async function validateExternal(root, entry, input) {
   const validate = validateCache.get(key) ?? ajv.compile(tool.inputSchema);
   validateCache.set(key, validate);
   if (!validate(input.arguments)) throw new Error(`MCP 操作参数无效：${ajv.errorsText(validate.errors)}`);
-  // Secrets cannot be smuggled into flexible upstream dictionaries either.
-  const inspect = value => {
-    if (Array.isArray(value)) return value.forEach(inspect);
-    if (!value || typeof value !== "object") return;
-    for (const [key, child] of Object.entries(value)) {
-      if (/^(?:token|api_key|password|authorization|config_path|access_token|secret)$/i.test(key)) throw new Error("凭据和账户文件不能放入 Tool 参数，请使用设置页");
-      inspect(child);
-    }
-  };
-  inspect(input.arguments);
+  // Enforce shared secret-smuggling, resource-bound, path-traversal and SSRF guards.
+  validateHardwareToolArguments(entry.id, input.operation, input.arguments);
 }
 
-export async function connectExternal(root, entry, values = {}, { signal, nodeExecutable = process.execPath } = {}) {
+export async function connectExternal(root, entry, values = {}, { signal, nodeExecutable = process.execPath, confine } = {}) {
   signal?.throwIfAborted();
   const paths = externalPaths(root, entry.id, values);
   if ((await fs.readFile(paths.marker, "utf8")).trim() !== digest(await fs.readFile(path.join(paths.project, "uv.lock")))) throw new Error("MCP 环境尚未准备或已变化");
   const runDirectory = path.join(paths.directory, "runs", randomUUID());
-  await fs.mkdir(path.join(runDirectory, "home"), { recursive: true, mode: 0o700 });
-  let cwd = runDirectory;
-  if (entry.id === "quantum_hardware") {
-    cwd = path.join(paths.directory, "state");
-    await fs.mkdir(cwd, { recursive: true, mode: 0o700 });
-    const manifest = JSON.parse(await fs.readFile(path.join(paths.project, "source.json"), "utf8"));
-    for (const [file, expected] of Object.entries(manifest.files)) {
-      const bytes = await fs.readFile(path.join(paths.directory, "source", file));
-      if (digest(bytes) !== expected) throw new Error("MCP 固定源码摘要变化，请重新准备");
-      await fs.mkdir(path.dirname(path.join(cwd, file)), { recursive: true, mode: 0o700 });
-      await fs.writeFile(path.join(cwd, file), bytes, { mode: 0o600 });
-    }
-  }
-  const allowed = ["PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR", "SSL_CERT_FILE", "SSL_CERT_DIR", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY"];
-  const env = { ...Object.fromEntries(allowed.filter(key => process.env[key]).map(key => [key, process.env[key]])),
-    PATH: `${path.dirname(paths.python)}${path.delimiter}${path.dirname(nodeExecutable)}${path.delimiter}${process.env.PATH ?? ""}`,
-    HOME: path.join(runDirectory, "home"), USERPROFILE: path.join(runDirectory, "home"),
-    PYTHONNOUSERSITE: "1", PYTHONDONTWRITEBYTECODE: "1", PYTHON_DOTENV_DISABLED: "1", IBM_SHOW_ACCOUNT_INFO: "false", DO_NOT_TRACK: "1",
-    OMP_NUM_THREADS: "2", OPENBLAS_NUM_THREADS: "2", MKL_NUM_THREADS: "2",
-    QISKIT_GYM_MODEL_DIR: path.join(paths.directory, "models"), QISKIT_GYM_TENSORBOARD_DIR: path.join(paths.directory, "training-logs"),
-    ...Object.fromEntries(["QISKIT_IBM_TOKEN", "QISKIT_IBM_RUNTIME_MCP_INSTANCE", "IONQ_API_KEY"].filter(key => values[key]).map(key => [key, values[key]])),
-    ...(entry.id === "quantum_hardware" && values.QISKIT_IBM_TOKEN ? { IBM_QUANTUM_TOKEN: values.QISKIT_IBM_TOKEN } : {}),
-  };
-  const transport = new StdioClientTransport({ command: nodeExecutable,
-    args: [path.join(root, "runtime/chatgpt/external/process.mjs"), paths.python, "-B", path.join(root, "runtime/chatgpt/external/launch.py"), entry.id, entry.module ?? "", cwd],
-    cwd, env, stderr: "pipe", maxBufferSize: 4 * 1024 * 1024 });
-  transport.stderr?.resume();
+  let launch;
+  let transport;
   const client = new Client({ name: "openquantum-external", version: "1.0.0" });
   let closing;
   const close = () => closing ??= (async () => {
-    try { await client.close(); } finally { await transport.close(); await fs.rm(runDirectory, { recursive: true, force: true }); }
+    try { await client.close(); } finally {
+      try { await transport?.close(); } finally {
+        try { await launch?.dispose?.(); } finally {
+          await fs.rm(runDirectory, { recursive: true, force: true });
+        }
+      }
+    }
   })();
   try {
+    await fs.mkdir(path.join(runDirectory, "home"), { recursive: true, mode: 0o700 });
+    let cwd = runDirectory;
+    let launchTarget = runDirectory;
+    if (entry.id === "quantum_hardware") {
+      cwd = path.join(paths.directory, "state");
+      await fs.mkdir(cwd, { recursive: true, mode: 0o700 });
+      const stateStat = await fs.lstat(cwd);
+      if (!stateStat.isDirectory() || stateStat.isSymbolicLink()) throw new Error("MCP 状态目录必须是普通目录");
+      const sourceDir = path.join(runDirectory, "source");
+      await fs.mkdir(sourceDir, { recursive: true, mode: 0o700 });
+      const manifest = JSON.parse(await fs.readFile(path.join(paths.project, "source.json"), "utf8"));
+      for (const [file, expected] of Object.entries(manifest.files)) {
+        if (typeof file !== "string" || !file || path.isAbsolute(file) || file.includes("\\") || file.includes("\0")
+            || file.split("/").some(part => !part || part === "." || part === "..")) {
+          throw new Error("MCP 固定源码清单路径无效");
+        }
+        const sourceFile = path.join(paths.directory, "source", file);
+        const sourceStat = await fs.lstat(sourceFile);
+        if (!sourceStat.isFile() || sourceStat.isSymbolicLink()) throw new Error("MCP 固定源码文件必须是普通文件");
+        const bytes = await fs.readFile(sourceFile);
+        if (digest(bytes) !== expected) throw new Error("MCP 固定源码摘要变化，请重新准备");
+        const targetFile = path.join(sourceDir, file);
+        await fs.mkdir(path.dirname(targetFile), { recursive: true, mode: 0o700 });
+        await fs.writeFile(targetFile, bytes, { mode: 0o600, flag: "wx" });
+      }
+      launchTarget = sourceDir;
+    }
+    const launchArgs = [path.join(root, "runtime/chatgpt/external/process.mjs"), paths.python, "-B", path.join(root, "runtime/chatgpt/external/launch.py"), entry.id, entry.module ?? "", launchTarget];
+    launch = confine ? await confine({ command: nodeExecutable, args: launchArgs, cwd }) : { command: nodeExecutable, args: launchArgs };
+    const allowed = ["PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR", "SSL_CERT_FILE", "SSL_CERT_DIR", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY"];
+    const env = { ...Object.fromEntries(allowed.filter(key => process.env[key]).map(key => [key, process.env[key]])),
+      PATH: `${path.dirname(paths.python)}${path.delimiter}${path.dirname(nodeExecutable)}${path.delimiter}${process.env.PATH ?? ""}`,
+      HOME: path.join(runDirectory, "home"), USERPROFILE: path.join(runDirectory, "home"),
+      PYTHONNOUSERSITE: "1", PYTHONDONTWRITEBYTECODE: "1", PYTHON_DOTENV_DISABLED: "1", IBM_SHOW_ACCOUNT_INFO: "false", DO_NOT_TRACK: "1",
+      OMP_NUM_THREADS: "2", OPENBLAS_NUM_THREADS: "2", MKL_NUM_THREADS: "2",
+      QISKIT_GYM_MODEL_DIR: path.join(paths.directory, "models"), QISKIT_GYM_TENSORBOARD_DIR: path.join(paths.directory, "training-logs"),
+      ...Object.fromEntries(["QISKIT_IBM_TOKEN", "QISKIT_IBM_RUNTIME_MCP_INSTANCE", "IONQ_API_KEY"].filter(key => values[key]).map(key => [key, values[key]])),
+      ...(entry.id === "quantum_hardware" && values.QISKIT_IBM_TOKEN ? { IBM_QUANTUM_TOKEN: values.QISKIT_IBM_TOKEN } : {}),
+      ...launch.env,
+    };
+    transport = new StdioClientTransport({ command: launch.command, args: launch.args, cwd, env, stderr: "pipe", maxBufferSize: 4 * 1024 * 1024 });
+    transport.stderr?.resume();
     signal?.throwIfAborted();
     await client.connect(transport, { timeout: 90000, signal });
     signal?.throwIfAborted();

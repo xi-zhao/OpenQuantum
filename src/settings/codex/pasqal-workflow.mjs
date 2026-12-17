@@ -2,7 +2,7 @@ import path from "node:path";
 import os from "node:os";
 import { skillEnabled } from "./application.mjs";
 import { Environments } from "./environments.mjs";
-import { Credentials } from "./credentials.mjs";
+import { Credentials, isDefaultCredentialService } from "./credentials.mjs";
 import { serviceById, serviceValues, missingFields } from "./service-catalog.mjs";
 import { preparedPythonLaunch } from "../../lib/prepared-python.mjs";
 import { runLocalJsonProcess } from "../../lib/local-json-process.mjs";
@@ -34,13 +34,27 @@ export function validatePasqalCommand(args) {
   if (required[args[0]].some(key => !seen.has(key))) throw new Error("Pasqal 操作缺少必要参数或明确确认。");
 }
 
+const STRIPPED_PASQAL_ENV = new Set([
+  "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
+  "http_proxy", "https_proxy", "all_proxy", "no_proxy",
+  "SSL_CERT_FILE", "SSL_CERT_DIR", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE",
+  "NETRC", "PYTHONPATH", "PYTHONSTARTUP", "PYTHONHOME", "PYTHONINSPECT",
+  "NODE_OPTIONS", "LD_PRELOAD", "DYLD_INSERT_LIBRARIES",
+]);
+
+function stripUntrustedPasqalEnv(source = {}) {
+  return Object.fromEntries(Object.entries(source).filter(([key]) => !STRIPPED_PASQAL_ENV.has(key)));
+}
+
 // A credential boundary for the existing reviewed workflow, invoked by the
 // host's code Tool. Never a generic SDK executor or a secret-export endpoint.
 export async function runPasqalWorkflow(args, {
   root, pluginRoot, directory = process.env.OPENQUANTUM_PLUGIN_SETTINGS_HOME || path.join(os.homedir(), ".openquantum/plugins/codex"),
   settings,
-  credentials = new Credentials(process.env.OPENQUANTUM_PLUGIN_CREDENTIAL_SERVICE ? { service: process.env.OPENQUANTUM_PLUGIN_CREDENTIAL_SERVICE } : {}),
-  environments = new Environments({ root, directory }), execute = runLocalJsonProcess, launch = preparedPythonLaunch,
+  credentials = new Credentials(isDefaultCredentialService(process.env.OPENQUANTUM_PLUGIN_CREDENTIAL_SERVICE)
+    ? {} : { service: process.env.OPENQUANTUM_PLUGIN_CREDENTIAL_SERVICE.trim() }),
+  environments = new Environments({ root, directory, environment: Object.fromEntries(Object.entries(process.env).filter(([key]) => key !== "OPENQUANTUM_PYTHON_ENV_ROOT")) }),
+  execute = runLocalJsonProcess, launch = preparedPythonLaunch,
   cwd = process.cwd(), signal, stateRoot = process.env.OPENQUANTUM_PASQAL_STATE_ROOT, authorizeOperation = async () => true,
 } = {}) {
   validatePasqalCommand(args);
@@ -69,9 +83,20 @@ export async function runPasqalWorkflow(args, {
     // -I excludes cwd, user site and PYTHON* injection. Only the fixed bundled
     // directory is re-added; no caller script/module can run with these secrets.
     const bootstrap = "import pathlib,runpy,sys; p=sys.argv.pop(1); sys.path.insert(0,str(pathlib.Path(p).parent)); runpy.run_path(p,run_name='__main__')";
+    const baseChildEnv = stripUntrustedPasqalEnv(environments.environment);
+    const expectedPythonRoot = path.resolve(directory, "environments/python");
+    if (launch === preparedPythonLaunch) {
+      baseChildEnv.OPENQUANTUM_PYTHON_ENV_ROOT = expectedPythonRoot;
+    }
     const python = await launch({ skillRoot: path.join(root, ".agents/skills/pulser-dynamics"),
-      environment: environments.environment, args: ["-I", "-c", bootstrap, runner, ...args] });
-    const env = { ...environments.environment, ...(stateRoot ? { OPENQUANTUM_PASQAL_STATE_ROOT: stateRoot } : {}), ...authentication };
+      environment: baseChildEnv, args: ["-I", "-c", bootstrap, runner, ...args] });
+    if (launch === preparedPythonLaunch) {
+      const expectedPulserDir = path.join(expectedPythonRoot, "pulser-dynamics");
+      if (!path.resolve(python.command).startsWith(`${expectedPulserDir}${path.sep}`)) {
+        throw new Error("Pasqal Python 解释器路径不在受控插件环境目录内。");
+      }
+    }
+    const env = { ...baseChildEnv, ...(stateRoot ? { OPENQUANTUM_PASQAL_STATE_ROOT: stateRoot } : {}), ...authentication };
     let result;
     try {
       await authorize();

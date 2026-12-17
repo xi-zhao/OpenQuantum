@@ -14,10 +14,14 @@ export async function readOptional(file) {
 }
 export async function atomicWrite(file, text, { expected } = {}) {
   await fs.mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
+  const existing = await fs.lstat(file).catch(error => { if (error.code === "ENOENT") return null; throw error; });
+  if (existing && (!existing.isFile() || existing.isSymbolicLink())) throw new Error("配置必须是普通文件");
   const temporary = `${file}.${randomUUID()}.tmp`;
   try {
     await fs.writeFile(temporary, text, { mode: 0o600, flag: "wx" });
     if (expected !== undefined && await readOptional(file) !== expected) throw new Error("配置正在变化，请刷新后重试");
+    const target = await fs.lstat(file).catch(error => { if (error.code === "ENOENT") return null; throw error; });
+    if (target && (!target.isFile() || target.isSymbolicLink())) throw new Error("配置必须是普通文件");
     await fs.rename(temporary, file);
   } finally { await fs.rm(temporary, { force: true }); }
 }

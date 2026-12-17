@@ -25,6 +25,7 @@ import {
 } from "./project-settings-catalog.mjs";
 
 import { inspectPinnedSource } from "./pinned-source.mjs";
+import { isSafeCredentialEnvName } from "../../lib/mcp-hardware-guard.mjs";
 
 const SKILL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SERVER_NAME = /^[A-Za-z0-9_-]{1,32}$/;
@@ -91,6 +92,9 @@ function optionalCredentialRef(value) {
   if (value === undefined || value === null || value === "") return null;
   if (typeof value !== "string" || !CREDENTIAL_REF.test(value)) {
     throw new TypeError("credentialRef 必须是 POSIX 环境变量名");
+  }
+  if (!isSafeCredentialEnvName(value)) {
+    throw new TypeError("credentialRef 不能使用系统或运行器保留环境变量名");
   }
   return value;
 }
