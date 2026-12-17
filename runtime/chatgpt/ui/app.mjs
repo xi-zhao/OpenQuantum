@@ -617,6 +617,22 @@ githubLink.onclick = async event => {
   }
 };
 try {
+  if (desktop && window.parent && window.parent !== window) {
+    try {
+      const parentBody = window.parent.document?.body;
+      if (parentBody) {
+        const syncDesktopTheme = () => {
+          applyDocumentTheme(parentBody.hasAttribute("data-ds-dark-theme") ? "dark" : "light");
+        };
+        syncDesktopTheme();
+        const themeObserver = new MutationObserver(syncDesktopTheme);
+        themeObserver.observe(parentBody, { attributes: true, attributeFilter: ["data-ds-dark-theme"] });
+        window.addEventListener("pagehide", () => themeObserver.disconnect(), { once: true });
+      }
+    } catch {
+      // Cross-origin host frames fall back to system prefers-color-scheme.
+    }
+  }
   if (!preview && !desktop) {
     app = new App({ name: "OpenQuantum Settings", version: "__RELEASE_VERSION__" });
     const theme = context => { if (context?.theme) applyDocumentTheme(context.theme); if (context?.styles?.variables) applyHostStyleVariables(context.styles.variables); };

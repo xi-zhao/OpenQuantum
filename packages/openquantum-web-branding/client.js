@@ -5,6 +5,77 @@ globalThis.__ModuleLoader__.load({
     const React = require("react");
     const h = React.createElement;
 
+    const OQ_MODES = Object.freeze([
+      {
+        id: "oq-mode",
+        accent: "cyan",
+        zh: { label: "科研总入口", desc: "端到端量子建模、仿真与可追溯验收" },
+        en: { label: "Research Hub", desc: "End-to-end quantum modeling, simulation & verification" },
+      },
+      {
+        id: "grill",
+        accent: "navy",
+        zh: { label: "方案审问", desc: "写代码或跑实验前先拷问假设与边界" },
+        en: { label: "Stress-Test", desc: "Interrogate assumptions and boundaries before building" },
+      },
+      {
+        id: "madscientists",
+        accent: "violet",
+        zh: { label: "疯狂科学家", desc: "高维重构问题与大胆科学直觉探索" },
+        en: { label: "Mad Scientists", desc: "High-leverage reframing and bold scientific ideation" },
+      },
+      {
+        id: "lean-verify",
+        accent: "cyan",
+        zh: { label: "Lean 4 证明", desc: "数学与物理命题的 Lean 4 形式化机检" },
+        en: { label: "Lean 4 Proof", desc: "Machine-checked formal verification in Lean 4" },
+      },
+      {
+        id: "literature-check",
+        accent: "navy",
+        zh: { label: "文献核查", desc: "论文出处、公式推导与引用证据核验" },
+        en: { label: "Literature Audit", desc: "Verify citations, derivations and empirical claims" },
+      },
+      {
+        id: "oq-setup",
+        accent: "violet",
+        zh: { label: "环境与凭据", desc: "检查工具链、110 开源 SDK 锁与外部密钥" },
+        en: { label: "Setup & SDKs", desc: "Inspect toolchains, 110 SDK locks and credentials" },
+      },
+    ]);
+
+    const OQ_MODE_PREFIX = /^\/(oq-mode|grill|madscientists|lean-verify|literature-check|oq-setup)(?:\s+|$)/;
+
+    function activeOqMode(draft) {
+      const match = String(draft ?? "").trimStart().match(OQ_MODE_PREFIX);
+      return match ? match[1] : null;
+    }
+
+    function nextModeDraft(currentDraft, modeId) {
+      const raw = String(currentDraft ?? "");
+      const trimmedStart = raw.trimStart();
+      if (trimmedStart.trim() === `/${modeId}`) return "";
+      const match = trimmedStart.match(OQ_MODE_PREFIX);
+      if (match) {
+        const rest = trimmedStart.slice(match[0].length);
+        return rest ? `/${modeId} ${rest}` : `/${modeId} `;
+      }
+      return trimmedStart ? `/${modeId} ${trimmedStart}` : `/${modeId} `;
+    }
+
+    function focusComposerAtEnd(position) {
+      const textarea = globalThis.document?.querySelector?.('[data-composer-seat] textarea:not(:disabled)');
+      if (!textarea || typeof textarea.focus !== "function") return;
+      textarea.focus();
+      if (typeof textarea.setSelectionRange === "function") {
+        const place = () => {
+          try { textarea.setSelectionRange(position, position); } catch { /* ignore detached selection */ }
+        };
+        if (typeof globalThis.requestAnimationFrame === "function") globalThis.requestAnimationFrame(place);
+        else place();
+      }
+    }
+
     function OpenQuantumBrandMark({ size, className }) {
       return h("img", {
         className: ["oq-brand-mark", className].filter(Boolean).join(" "),
@@ -93,6 +164,85 @@ globalThis.__ModuleLoader__.load({
       });
     }
 
+    function OpenQuantumDesktopTitlebar() {
+      return h("div", { className: "oq-desktop-titlebar" },
+        h("span", { className: "oq-titlebar-pill" },
+          h("img", { className: "oq-titlebar-mark oq-titlebar-mark-light", src: "/openquantum/mark.svg", alt: "", width: 16, height: 16 }),
+          h("img", { className: "oq-titlebar-mark oq-titlebar-mark-dark", src: "/openquantum/mark-inverse.svg", alt: "", width: 16, height: 16 }),
+          h("span", { className: "oq-titlebar-wordmark" }, "OpenQuantum"),
+          h("span", { className: "oq-titlebar-badge", "aria-hidden": "true" }, "OQ"),
+        ),
+      );
+    }
+
+    function installOqModeLauncher(ctx) {
+      if (typeof ctx.inject !== "function") return;
+      ctx.slots.inject("conversation.input.dock", () => {
+        const fiber = ctx.inject(["locale"], (scope) => {
+          function OqModeLauncher({ session, input, useSession, useInput, inputActions }) {
+            const localeSnapshot = React.useSyncExternalStore(
+              (notify) => scope.locale.subscribe(notify),
+              () => scope.locale.getSnapshot(),
+            );
+            const livePhase = typeof useSession === "function" ? useSession((s) => s?.composerPhase) : undefined;
+            const composerPhase = livePhase ?? session?.composerPhase;
+            const liveDraft = typeof useInput === "function" ? useInput((s) => s?.draft) : undefined;
+            const draft = String(liveDraft ?? input?.draft ?? "");
+            if (composerPhase !== "blank") return null;
+            const zh = String(localeSnapshot?.active ?? "").toLowerCase().startsWith("zh");
+            const activeMode = activeOqMode(draft);
+            return h("section", {
+              className: "oq-mode-dock",
+              "aria-label": zh ? "OpenQuantum 科研模式" : "OpenQuantum Research Modes",
+            },
+              h("div", { className: "oq-mode-dock-head" },
+                h("span", { className: "oq-mode-dock-title" },
+                  zh ? "选择科研模式开始" : "Start with a Research Mode",
+                ),
+                h("span", { className: "oq-mode-dock-pill" },
+                  zh ? "6 显式入口 · 110 开源 SDK 锁" : "6 Explicit Modes · 110 Open SDK Locks",
+                ),
+              ),
+              h("div", { className: "oq-mode-grid" },
+                ...OQ_MODES.map((mode) => {
+                  const copy = zh ? mode.zh : mode.en;
+                  const active = activeMode === mode.id;
+                  return h("button", {
+                    key: mode.id,
+                    type: "button",
+                    className: "oq-mode-card",
+                    "data-mode": mode.id,
+                    "data-accent": mode.accent,
+                    "aria-pressed": active ? "true" : "false",
+                    onClick: () => {
+                      const nextDraft = nextModeDraft(draft, mode.id);
+                      inputActions?.setDraft?.(nextDraft);
+                      focusComposerAtEnd(nextDraft.length);
+                    },
+                  },
+                    h("span", { className: "oq-mode-card-head" },
+                      h("span", { className: "oq-mode-cmd" },
+                        h("span", { className: "oq-mode-dot", "aria-hidden": "true" }),
+                        `/${mode.id}`,
+                      ),
+                      h("span", { className: "oq-mode-label" }, copy.label),
+                    ),
+                    h("span", { className: "oq-mode-desc" }, copy.desc),
+                  );
+                }),
+              ),
+            );
+          }
+          scope.effect(() => scope.slots.register({
+            name: "conversation.input.dock",
+            id: "openquantum-oq-modes",
+            order: -100,
+          }, OqModeLauncher), "openquantum: OQ mode quick launcher");
+        });
+        return () => fiber.dispose();
+      });
+    }
+
     // Own only the settings navigator. The Desktop composition disables the
     // upstream navigator so these child slots have exactly one lifetime owner.
     // Forms, credentials, preferences and their write paths remain native.
@@ -160,7 +310,7 @@ globalThis.__ModuleLoader__.load({
       // Preserve native window geometry and traffic lights without its developer menu.
       ctx.slots.inject("shell.overlay", () => ctx.slots.register({
         name: "shell.overlay", id: "desktop-frame-titlebar", priority: -1000,
-      }, () => h("div", { className: "oq-desktop-titlebar" }, "OpenQuantum")));
+      }, OpenQuantumDesktopTitlebar));
     }
 
     const inject = ["slots"];
@@ -172,6 +322,7 @@ globalThis.__ModuleLoader__.load({
       if (globalThis.document?.querySelector('meta[name="openquantum-minimal-settings"][content="true"]')) {
         installMinimalSettings(ctx);
       }
+      installOqModeLauncher(ctx);
       ctx.slots.inject("sidebar.brand.mark", () =>
         ctx.slots.inject("sidebar.brand.name", function* () {
           yield ctx.slots.register(
