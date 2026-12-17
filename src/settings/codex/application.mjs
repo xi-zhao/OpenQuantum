@@ -11,6 +11,7 @@ import { Environments } from "./environments.mjs";
 import { skillRelations, toolCredential } from "./relations.mjs";
 import { executionPreparation, recentSkills, recordSkill } from "./preparation.mjs";
 import { externalMcp, externalContract, ACCOUNT_OPERATIONS, operationCredential, operationPresentation } from "../../../runtime/chatgpt/external/catalog.mjs";
+import { GUARDED_HARDWARE_SERVERS, classifyHardwareRisk, isSafeCredentialEnvName } from "../../lib/mcp-hardware-guard.mjs";
 
 const NAME = /^[a-z][a-z0-9_-]{0,31}$/;
 const ENV = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
@@ -37,7 +38,7 @@ export function validateConnection(input) {
   }
   if (input.transport !== "stdio" || typeof input.command !== "string" || !input.command.trim() || input.command.length > 1024 || /[\r\n\0]/.test(input.command)) throw new Error("stdio 命令无效");
   if (!Array.isArray(input.args) || input.args.length > 32 || input.args.some(arg => typeof arg !== "string" || arg.length > 2048 || /[\r\n\0]/.test(arg))) throw new Error("启动参数无效");
-  if (input.authentication === "token" && (typeof input.tokenEnv !== "string" || !ENV.test(input.tokenEnv))) throw new Error("请填写接收 Token 的环境变量名");
+  if (input.authentication === "token" && (typeof input.tokenEnv !== "string" || !ENV.test(input.tokenEnv) || !isSafeCredentialEnvName(input.tokenEnv))) throw new Error("请填写安全的接收 Token 环境变量名（禁止系统或运行器保留变量）");
   return { id: input.id, transport: "stdio", command: input.command, args: input.args, authentication: input.authentication,
     ...(input.authentication === "token" ? { tokenEnv: input.tokenEnv } : {}), enabled: false, tools: [] };
 }
@@ -59,7 +60,7 @@ export class Settings {
     try { config = raw ? JSON.parse(raw) : fresh(); }
     catch { throw new Error("OpenQuantum 配置无法解析，请保留文件并检查升级说明"); }
     if (config.schemaVersion !== 1 || !Array.isArray(config.disabledTools) || !Array.isArray(config.disabledProviders) || !Array.isArray(config.connections)) throw new Error("设置版本不受支持，请保留文件并检查升级说明");
-    for (const key of ["enabledProviders", "enabledTools"]) {
+    for (const key of ["enabledProviders", "enabledTools", "enabledExternalWriteProviders"]) {
       if (config[key] !== undefined && (!Array.isArray(config[key]) || config[key].some(id => typeof id !== "string"))) throw new Error("设置启用清单无效");
     }
     const codex = this.skillPolicy.parse(codexRaw);
@@ -197,15 +198,36 @@ export class Settings {
     const capability = this.capabilityFor(name);
     return capability?.sdkIds?.length === 1 ? capability.sdkIds[0] : null;
   }
-  async callBuiltin(name, args, signal, context = {}) {
-    await this.backend.validateCall?.(name, args);
-    const external = externalMcp(this.backend.providerFor(name));
+  externalWriteAllowed(config, providerKey, name, args = {}) {
+    if (!providerKey || !GUARDED_HARDWARE_SERVERS.has(providerKey)) return true;
+    const external = externalMcp(providerKey);
+    const operation = external ? args?.operation : name;
+    const opArgs = external ? (args?.arguments ?? {}) : args;
+    const risk = classifyHardwareRisk(providerKey, operation, opArgs);
+    if (risk !== "external-write") return true;
+    if (process.env.OPENQUANTUM_HARDWARE_WRITE_MODE === "read-only") return false;
+    return process.env.OPENQUANTUM_ALLOW_HARDWARE_EXTERNAL_WRITE === "1"
+      || Boolean(config.enabledExternalWriteProviders?.includes(providerKey));
+  }
+  async callBuiltin(name, args = {}, signal, context = {}) {
+    const providerKey = this.backend.providerFor(name);
+    const external = externalMcp(providerKey);
     const authorize = async () => {
       const { config, codex } = await this.read();
-      return this.builtinAllowed(config, codex, name, context.skillId) && (!external || !config.disabledTools.includes(args.operation));
+      if (!this.builtinAllowed(config, codex, name, context.skillId)) return false;
+      if (external && typeof args?.operation === "string" && config.disabledTools.includes(args.operation)) return false;
+      if (!this.externalWriteAllowed(config, providerKey, name, args)) return false;
+      return true;
     };
     const initial = await this.read();
     if (!this.builtinAllowed(initial.config, initial.codex, name, context.skillId)) throw new Error("用户已禁止此 Skill、Tool 或 MCP；不能自动恢复");
+    if (external && typeof args?.operation === "string" && initial.config.disabledTools.includes(args.operation)) {
+      return { isError: true, content: [{ type: "text", text: JSON.stringify({ code: "operation_blocked", state: "blocked", message: "用户已禁止此操作；不能通过关联 Tool 绕过。" }) }] };
+    }
+    if (!this.externalWriteAllowed(initial.config, providerKey, name, args)) {
+      throw new Error("此硬件/云端操作属于 external-write 外部写入风险（可能提交或取消真实量子任务、消耗配额）；默认保持只读保护，请先在设置中显式启用该服务的外部写入授权");
+    }
+    await this.backend.validateCall?.(name, args);
     signal?.throwIfAborted();
     const preparation = args.operation === "close_session" && externalMcp(this.backend.providerFor(name))?.persistent ? null : await executionPreparation(this, name, args, { skillId: context.skillId });
     if (preparation) {
@@ -299,6 +321,13 @@ export class Settings {
           if (!this.backend.providers.some(provider => provider.key === input.id)) throw new Error("未知内置 MCP 连接");
           config.enabledProviders = toggle(config.enabledProviders ?? [], input.id, !bool(input.enabled));
           config.disabledProviders = toggle(config.disabledProviders, input.id, bool(input.enabled)); break;
+        }
+        case "provider.externalWrite.set": {
+          if (!this.backend.providers.some(provider => provider.key === input.id) || !GUARDED_HARDWARE_SERVERS.has(input.id)) {
+            throw new Error("未知硬件 MCP 连接或不支持外部写入授权");
+          }
+          config.enabledExternalWriteProviders = toggle(config.enabledExternalWriteProviders ?? [], input.id, !bool(input.enabled));
+          break;
         }
         case "connection.add": {
           const connection = validateConnection(input.connection);

@@ -1,6 +1,7 @@
 import { credentialCardCss } from "../../../src/settings/credential-card.mjs";
 import { credentialField } from "../../../src/settings/credential-field.mjs";
 import { sealCredentialField } from "../../../src/settings/credential-seal.mjs";
+import { validateSafeUrl } from "./open-link.mjs";
 export { credentialEntries } from "./credential-groups.mjs";
 
 const style = document.createElement("style"); style.textContent = credentialCardCss; document.head.append(style);
@@ -72,9 +73,13 @@ export function renderCredentialCards(container, entries, { request, refresh, no
     const help = h("details", { className: "technical-details" }, h("summary", null, "配置说明与变量"));
     const documents = new Map();
     for (const field of entry.fields) if (field.documentationUrl) documents.set(field.documentationUrl, [...(documents.get(field.documentationUrl) ?? []), field]);
-    for (const [url, fields] of documents) help.append(h("a", {
-      className: "oq-cap-link", href: url, target: "_blank", rel: "noreferrer", onClick: event => { event.preventDefault(); void openLink(url); },
-    }, `${documents.size === 1 || fields.length > 1 ? entry.title : fields[0].title}配置说明`));
+    for (const [url, fields] of documents) {
+      let safeUrl;
+      try { safeUrl = validateSafeUrl(url); } catch { continue; }
+      help.append(h("a", {
+        className: "oq-cap-link", href: safeUrl, target: "_blank", rel: "noopener noreferrer", onClick: event => { event.preventDefault(); void openLink(safeUrl); },
+      }, `${documents.size === 1 || fields.length > 1 ? entry.title : fields[0].title}配置说明`));
+    }
     for (const field of entry.fields) help.append(h("p", { className: "oq-cap-secret-help" }, `${field.title}：`, h("code", null, field.name)));
     fields.append(help);
     details.append(fields); card.append(details); grid.append(card);

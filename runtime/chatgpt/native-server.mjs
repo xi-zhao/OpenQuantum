@@ -7,9 +7,20 @@ import { providerGroups, readCapabilities } from "./catalog.mjs";
 // Shared definitions have no Harness registration or model runtime dependency.
 const root = process.cwd();
 process.env.OPENQUANTUM_PROJECT_ROOT = root;
-const projection = process.env.OPENQUANTUM_NATIVE_PROJECTION
+const rawProjection = process.env.OPENQUANTUM_NATIVE_PROJECTION
   ? JSON.parse(process.env.OPENQUANTUM_NATIVE_PROJECTION)
   : {};
+if (!rawProjection || typeof rawProjection !== "object" || Array.isArray(rawProjection)) {
+  throw new Error("Invalid native projection configuration");
+}
+const projection = rawProjection;
+if (projection.nativeToolDescriptions !== undefined) {
+  if (!projection.nativeToolDescriptions || typeof projection.nativeToolDescriptions !== "object"
+      || Array.isArray(projection.nativeToolDescriptions)
+      || Object.values(projection.nativeToolDescriptions).some(value => typeof value !== "string")) {
+    throw new Error("Invalid nativeToolDescriptions in projection");
+  }
+}
 const host = projection.host === "desktop" ? "desktop" : "codex";
 const baseProvider = providerGroups(await readCapabilities(root, { host }))
   .find((item) => item.key === process.argv[2] && item.kind === "native");

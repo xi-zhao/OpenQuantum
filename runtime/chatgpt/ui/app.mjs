@@ -1,5 +1,5 @@
 import { App, applyHostStyleVariables, applyDocumentTheme } from "@modelcontextprotocol/ext-apps";
-import { openHostLink } from "./open-link.mjs";
+import { openHostLink, validateSafeUrl } from "./open-link.mjs";
 import { credentialEntries, renderCredentialCards } from "./credential-cards.mjs";
 import { environmentLabel, environmentPanel } from "./environment-cards.mjs";
 import { SETTINGS_TABS, skillPresentation, shortDescription, toolState, skillPreparation, skillEnvironment, skillIssue, environmentState, providerState, connectionState } from "./settings-model.mjs";
@@ -9,6 +9,7 @@ import { PreparationPoller } from "./preparation-poller.mjs";
 import "./style.css";
 
 const desktop = document.querySelector('meta[name="openquantum-host"]')?.content === "Desktop";
+const uiSession = document.querySelector('meta[name="openquantum-ui-session"]')?.content || null;
 const hostName = desktop ? "Desktop" : "Codex";
 const $ = selector => document.querySelector(selector);
 const filterToolbar = $("#toolbar");
@@ -73,7 +74,7 @@ async function request(input) {
     const response = await fetch(desktop ? "/openquantum/api/preparation" : "/settings", { method: "POST", headers: { "Content-Type": "application/json", ...(preview ? { Authorization: `Bearer ${previewToken}` } : {}) }, body: JSON.stringify(input) });
     const value = await response.json(); if (!response.ok) throw new Error(value.error); return value;
   }
-  const result = await app.callServerTool({ name: "openquantum_settings", arguments: input });
+  const result = await app.callServerTool({ name: "openquantum_settings", arguments: uiSession ? { ...input, uiSession } : input });
   if (result.isError) throw new Error(result.content?.find(item => item.type === "text")?.text || "操作失败");
   const value = result._meta?.openquantumSettings;
   if (!value) throw new Error("宿主未返回设置数据，请检查插件版本");
@@ -219,7 +220,7 @@ function disclosure(key, title, className = "setup-details") {
 function credentialOptions(scope) {
   return { scope, request, notice,
     refresh: async () => { try { await updateSnapshot({ action: "snapshot" }); } finally { render(); } },
-    openLink: async url => { try { if (preview || desktop) window.open(url, "_blank", "noopener,noreferrer"); else await openHostLink(app, url); } catch { notice(`未能打开文档：${url}`, true); } },
+    openLink: async url => { try { const safe = validateSafeUrl(url); if (preview || desktop) window.open(safe, "_blank", "noopener,noreferrer"); else await openHostLink(app, safe); } catch { notice(`未能打开文档：${url}`, true); } },
     fallback: (id, card) => openCredential(id, card, true) };
 }
 function showSkill(id) { setTab("skills"); $("#state").value = "all"; $("#search").value = id; selectedEntry = `skill:${id}`; showDetail = true;
@@ -322,24 +323,25 @@ async function openCredential(id, container, service = false) {
   busy = true;
   try {
     const { url } = await request({ action: service ? "service.credentials.open" : "credentials.open", id });
+    const safeUrl = validateSafeUrl(url);
     container.querySelector(".credential-window")?.remove();
     const panel = element("div", undefined, "credential-window");
-    const link = element("a", "打开本机凭据窗口", "credential-link"); link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer";
+    const link = element("a", "打开本机凭据窗口", "credential-link"); link.href = safeUrl; link.target = "_blank"; link.rel = "noopener noreferrer";
     const label = element("label", "窗口未打开时，复制本机地址到浏览器：");
-    const address = element("input"); address.type = "text"; address.readOnly = true; address.value = url;
+    const address = element("input"); address.type = "text"; address.readOnly = true; address.value = safeUrl;
     address.setAttribute("aria-label", "本机凭据窗口地址"); address.onclick = () => address.select(); label.append(address);
     panel.append(link, label, element("p", "地址 10 分钟内有效。保存后返回这里刷新状态。", "hint"), button("我已保存，刷新状态", () => run({ action: "snapshot" })));
     container.append(panel);
     const open = async () => {
       try {
-        await openHostLink(app, url);
+        await openHostLink(app, safeUrl);
         notice("已请求打开本机凭据窗口。若没有弹出，请复制卡片中的地址到浏览器。");
       } catch { notice("未能打开本机凭据窗口，请复制卡片中的地址到浏览器继续。", true); }
     };
     link.onclick = async event => { if (!preview && !desktop) { event.preventDefault(); await open(); } };
     if (!preview && !desktop) await open();
     else {
-      window.open(url, "_blank", "noopener,noreferrer");
+      window.open(safeUrl, "_blank", "noopener,noreferrer");
       notice("请在本机凭据窗口保存；若没有弹出，请复制卡片中的地址到浏览器。");
     }
   } catch (error) { notice(error.message, true); }
@@ -436,9 +438,12 @@ function serviceCard(server) {
     const info = disclosure(`provider-info:${server.id}`, "详情", "technical-details");
     info.append(element("code", server.id), element("p", server.transport ? `${server.transport} · ${server.target ?? server.id}` : "连接由当前宿主管理", "hint"));
     if (server.sourceUrl) {
-      const link = element("a", "源码"); link.href = server.sourceUrl; link.target = "_blank"; link.rel = "noopener noreferrer";
-      link.onclick = event => { if (!preview && !desktop) { event.preventDefault(); void openHostLink(app, link.href).catch(() => notice(`未能打开源码：${link.href}`, true)); } };
-      info.append(link);
+      try {
+        const safeSource = validateSafeUrl(server.sourceUrl);
+        const link = element("a", "源码"); link.href = safeSource; link.target = "_blank"; link.rel = "noopener noreferrer";
+        link.onclick = event => { if (!preview && !desktop) { event.preventDefault(); void openHostLink(app, safeSource).catch(() => notice(`未能打开源码：${safeSource}`, true)); } };
+        info.append(link);
+      } catch { /* Ignore unsafe external source URLs. */ }
     }
     body.append(info);
   });
