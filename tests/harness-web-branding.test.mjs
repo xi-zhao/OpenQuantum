@@ -10,6 +10,7 @@ import {
   brandHarnessIndex,
 } from "../packages/openquantum-web-branding/index.mjs";
 import { OPENQUANTUM_BRAND } from "../packages/openquantum-web-branding/identity.mjs";
+import { SUITE_TOP_LEVEL_SKILLS } from "../src/skill-suite/runtime/installer.mjs";
 
 const HARNESS_INDEX = `<!doctype html>
 <html>
@@ -567,4 +568,141 @@ test("the pinned legacy brand adapter matches both shipped decorative marks", as
   assert.match(primitives, /viewBox: "0 0 23.16 17.04"/);
   assert.match(conversation, /\.FishLogo/);
   assert.match(conversation, /"data-phase":/);
+});
+
+test("OpenQuantum brand theme overrides DSH light and dark semantic tokens without hash coupling", () => {
+  const branded = brandHarnessIndex(HARNESS_INDEX);
+  assert.match(branded, /html body \{[\s\S]*--dsw-alias-bg-base:\s*#f8fbfd/);
+  assert.match(branded, /html body \{[\s\S]*--dsw-alias-brand-primary:\s*#0a2438/);
+  assert.match(branded, /--dsw-static-deepseek-500:\s*#0b6d8a/);
+  assert.match(branded, /html body\[data-ds-dark-theme\] \{[\s\S]*--dsw-alias-bg-base:\s*#0c141d/);
+  assert.match(branded, /html body\[data-ds-dark-theme\] \{[\s\S]*--dsw-alias-brand-primary:\s*#dcecf5/);
+  assert.match(branded, /\[data-phase="hero"\] svg\[viewBox="0 0 1051 468"\] ellipse/);
+  assert.match(branded, /\.oq-mode-dock/);
+  assert.match(branded, /\.oq-desktop-titlebar/);
+  assert.doesNotMatch(branded, /wSkVaW_|uV2eYG_|VOzbGW_|hVGvvW_/, "must not couple to hashed DSH CSS modules");
+  assert.doesNotMatch(branded, /content:\s*"OQ"/);
+});
+
+test("Desktop titlebar renders OpenQuantum light/dark marks, wordmark and OQ pill", async () => {
+  const client = await readFile(new URL("../packages/openquantum-web-branding/client.js", import.meta.url), "utf8");
+  const occupants = new Map();
+  let plugin;
+  runInNewContext(client, {
+    document: { querySelector: selector => selector.includes("minimal-settings") ? {} : null },
+    __ModuleLoader__: { load({ factory }) {
+      plugin = factory(name => name === "react"
+        ? { createElement: (type, props, ...children) => ({ type, props, children }) }
+        : { Modal: "native-modal", IconSettingsOutline16: "native-icon" });
+    } },
+  });
+  plugin.apply({
+    slots: {
+      inject(name, register) { if (name === "shell.overlay") return register(); return () => {}; },
+      register(entry, component) { occupants.set(entry.id ?? entry.name, { entry, component }); return () => {}; },
+    },
+  });
+  const titlebar = occupants.get("desktop-frame-titlebar").component();
+  assert.equal(titlebar.props.className, "oq-desktop-titlebar");
+  const pill = titlebar.children[0];
+  assert.equal(pill.props.className, "oq-titlebar-pill");
+  const imgs = pill.children.filter(child => child.type === "img");
+  assert.deepEqual(imgs.map(img => img.props.src), [OPENQUANTUM_BRAND.mark.svgPath, OPENQUANTUM_BRAND.mark.inverseSvgPath]);
+  const text = pill.children.filter(child => child.type === "span").map(span => span.children.join(""));
+  assert.deepEqual(text, ["OpenQuantum", "OQ"]);
+});
+
+test("OQ 6-mode hero launcher stays synced with canonical skills and updates composer draft via inputActions", async () => {
+  const client = await readFile(new URL("../packages/openquantum-web-branding/client.js", import.meta.url), "utf8");
+  const locale = { active: "zh-CN" };
+  let registered = null;
+  let plugin;
+  let focused = false;
+  let selectionRange = null;
+  runInNewContext(client, {
+    document: {
+      querySelector(selector) {
+        if (selector.includes("textarea")) {
+          return {
+            focus() { focused = true; },
+            setSelectionRange(start, end) { selectionRange = [start, end]; },
+          };
+        }
+        return null;
+      },
+    },
+    __ModuleLoader__: { load({ factory }) {
+      plugin = factory(() => ({
+        createElement: (type, props, ...children) => ({ type, props, children }),
+        useSyncExternalStore: (_subscribe, snapshot) => snapshot(),
+      }));
+    } },
+  });
+  const ctx = {
+    slots: {
+      inject(name, register) {
+        if (name === "conversation.input.dock") return register();
+        return () => {};
+      },
+      register(entry, component) {
+        registered = { entry, component };
+        return () => { registered = null; };
+      },
+    },
+    inject(_names, callback) { callback(ctx); return { dispose() {} }; },
+    effect(fn) { return fn(); },
+    locale: { subscribe: () => () => {}, getSnapshot: () => locale },
+  };
+  plugin.apply(ctx);
+  assert.ok(registered, "must register OQ mode launcher in conversation.input.dock");
+  assert.equal(registered.entry.id, "openquantum-oq-modes");
+  assert.equal(registered.entry.order, -100);
+
+  // Active (non-blank) session hides the hero launcher completely.
+  assert.equal(registered.component({ session: { composerPhase: "active" }, input: { draft: "" } }), null);
+
+  // Blank hero session displays all 6 canonical OQ modes in zh.
+  const drafts = [];
+  const inputActions = { setDraft: text => drafts.push(text) };
+  const treeZh = registered.component({ session: { composerPhase: "blank" }, input: { draft: "" }, inputActions });
+  assert.equal(treeZh.props.className, "oq-mode-dock");
+  const grid = treeZh.children.find(child => child.props?.className === "oq-mode-grid");
+  const buttons = grid.children;
+  assert.deepEqual(
+    buttons.map(btn => btn.props["data-mode"]).sort(),
+    [...SUITE_TOP_LEVEL_SKILLS].sort(),
+    "launcher modes must match canonical SUITE_TOP_LEVEL_SKILLS",
+  );
+
+  // Clicking /oq-mode populates composer draft and focuses textarea.
+  buttons[0].props.onClick();
+  assert.equal(drafts.at(-1), "/oq-mode ");
+  assert.equal(focused, true);
+  assert.deepEqual(selectionRange, [9, 9]);
+
+  // Clicking another mode swaps prefix while preserving existing prompt text.
+  const treePrefilled = registered.component({
+    session: { composerPhase: "blank" },
+    input: { draft: "/oq-mode compute Bell state fidelity" },
+    inputActions,
+  });
+  const prefilledButtons = treePrefilled.children.find(c => c.props?.className === "oq-mode-grid").children;
+  assert.equal(prefilledButtons.find(b => b.props["data-mode"] === "oq-mode").props["aria-pressed"], "true");
+  prefilledButtons.find(b => b.props["data-mode"] === "lean-verify").props.onClick();
+  assert.equal(drafts.at(-1), "/lean-verify compute Bell state fidelity");
+
+  // Clicking an already-active empty mode toggles it off cleanly.
+  const treeToggle = registered.component({
+    session: { composerPhase: "blank" },
+    input: { draft: "/grill " },
+    inputActions,
+  });
+  treeToggle.children.find(c => c.props?.className === "oq-mode-grid").children
+    .find(b => b.props["data-mode"] === "grill").props.onClick();
+  assert.equal(drafts.at(-1), "");
+
+  // English locale renders English headings and descriptions.
+  locale.active = "en-US";
+  const treeEn = registered.component({ session: { composerPhase: "blank" }, input: { draft: "" }, inputActions });
+  assert.equal(treeEn.props["aria-label"], "OpenQuantum Research Modes");
 });

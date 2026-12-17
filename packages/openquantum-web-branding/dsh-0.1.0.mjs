@@ -6,7 +6,8 @@ export const legacyBrandStyles = `
   /* 2.0.0 has no brand slots. Style its two decorative marks through tapIndex;
      keep the original buttons, handlers and React-owned SVG nodes intact. */
   :root { --oq-lockup: url("/openquantum/lockup.svg"); --oq-mark: url("/openquantum/mark.svg"); }
-  :root[style*="color-scheme: dark"] { --oq-lockup: url("/openquantum/lockup-inverse.svg"); --oq-mark: url("/openquantum/mark-inverse.svg"); }
+  :root[style*="color-scheme: dark"],
+  body[data-ds-dark-theme] { --oq-lockup: url("/openquantum/lockup-inverse.svg"); --oq-mark: url("/openquantum/mark-inverse.svg"); }
   [data-slot="sidebar"] button:has(> svg[viewBox="0 0 182 24"]) { background-image: var(--oq-lockup); background-position: left center; background-repeat: no-repeat; background-size: contain; }
   [data-slot="sidebar"] button > svg[viewBox="0 0 182 24"] { visibility: hidden; }
   [data-slot="sidebar"] button:has(> svg[viewBox="0 0 23.16 17.04"]):not(:hover) { background-image: var(--oq-mark); background-position: center; background-repeat: no-repeat; background-size: 24px; }

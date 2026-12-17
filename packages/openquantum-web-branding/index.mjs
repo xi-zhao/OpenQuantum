@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import { legacyBrandStyles } from "./dsh-0.1.0.mjs";
 import { OPENQUANTUM_BRAND } from "./identity.mjs";
+import { openQuantumBrandThemeStyles } from "./theme.mjs";
 
 const BRAND_MARKER = "data-openquantum-branding";
 const BRAND_ASSET_ROOT = fileURLToPath(new URL("assets/", import.meta.url));
@@ -177,6 +178,7 @@ const BRAND_METADATA = `
 const BRAND_STYLES = `
 <style ${BRAND_MARKER}>
   ${legacyBrandStyles}
+  ${openQuantumBrandThemeStyles}
 
   /* Use brand slots when a compatible host supplies them. */
   .oq-brand-mark {
@@ -193,10 +195,6 @@ const BRAND_STYLES = `
     white-space: nowrap;
   }
 
-  .oq-desktop-titlebar {
-    position: fixed; inset: 0 0 auto; height: 40px; display: grid; place-items: center;
-    font: 600 13px system-ui; -webkit-app-region: drag; pointer-events: auto;
-  }
   .oq-settings-trigger { background: none; color: inherit; border: 0; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 10px; width: 100%; }
   .oq-settings { width: min(760px, calc(100vw - 24px)); max-height: calc(100vh - 56px); }
   .oq-settings:has(.oq-plugin-settings) { width: calc(100vw - 24px); height: calc(100vh - 56px); }
@@ -204,11 +202,11 @@ const BRAND_STYLES = `
   .oq-settings-content > :has(> .oq-settings-nav):has(.oq-plugin-settings) { display: flex; flex-direction: column; flex: 1; min-height: 0; }
   .oq-settings:has(.oq-plugin-settings) .oq-settings-nav { flex-shrink: 0; }
   .oq-settings-content { min-height: 200px; overflow: auto; }
-  .oq-settings-nav { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; overflow-x: auto; }
+  .oq-settings-nav { display: flex; align-items: center; gap: 8px; padding-bottom: 10px; overflow-x: auto; }
   .oq-settings-license { margin-left: auto; padding: 8px 0 8px 12px; font-size: 12px; white-space: nowrap; }
   .oq-settings-nav button { background: transparent; color: inherit; font: inherit; border: 1px solid transparent; border-radius: 8px; padding: 8px 12px; cursor: pointer; flex-shrink: 0; }
-  .oq-settings-nav button[aria-current] { background: var(--dsw-alias-interactive-bg-hover); }
-  .oq-settings-nav button:focus-visible, .oq-settings-trigger:focus-visible { outline: 2px solid #8872db; outline-offset: 2px; }
+  .oq-settings-nav button[aria-current] { background: var(--oq-action, #0a2438); color: var(--dsw-alias-label-primary-foreground, #ffffff); border-color: var(--oq-action, #0a2438); }
+  .oq-settings-nav button:focus-visible, .oq-settings-trigger:focus-visible { outline: 2px solid var(--oq-cyan, #0b7d99); outline-offset: 2px; }
   .oq-settings a { color: inherit; }
   @media (max-width: 600px) {
     .oq-settings [data-slot="settings.general.item"] > div:has(> span > button[aria-haspopup="menu"]) { flex-direction: column; align-items: stretch; gap: 10px; }
