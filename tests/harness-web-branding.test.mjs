@@ -546,6 +546,8 @@ test("Desktop settings keeps native forms and the shared OpenQuantum section wit
   assert.equal(modal.props.footer, undefined, "license navigation does not consume a second settings footer");
   assert.equal(forms[0].name, "settings.section");
   assert.equal(forms[0].options.only, "general");
+  assert.equal(modal.children[1].props.className, "oq-settings-stage");
+  assert.equal(modal.children[1].props["data-section"], "general");
   render(occupants.get("settings.section"));
   assert.equal(forms[1].name, "settings.general.item");
   assert.equal(typeof modal.props.onClose, "function");
@@ -580,6 +582,9 @@ test("OpenQuantum brand theme overrides DSH light and dark semantic tokens witho
   assert.match(branded, /\[data-phase="hero"\] svg\[viewBox="0 0 1051 468"\] ellipse/);
   assert.match(branded, /\.oq-mode-dock/);
   assert.match(branded, /\.oq-desktop-titlebar/);
+  assert.match(branded, /\.oq-settings-content > :has\(> \.oq-settings-nav\) \{[^}]*grid-template-columns: 204px minmax\(0, 1fr\)/);
+  assert.match(branded, /\.oq-settings-stage:has\(\.oq-plugin-settings\) \{[^}]*padding: 0;/);
+  assert.match(branded, /@media \(max-width: 680px\)/);
   assert.doesNotMatch(branded, /wSkVaW_|uV2eYG_|VOzbGW_|hVGvvW_/, "must not couple to hashed DSH CSS modules");
   assert.doesNotMatch(branded, /content:\s*"OQ"/);
 });
@@ -705,4 +710,5 @@ test("OQ 6-mode hero launcher stays synced with canonical skills and updates com
   locale.active = "en-US";
   const treeEn = registered.component({ session: { composerPhase: "blank" }, input: { draft: "" }, inputActions });
   assert.equal(treeEn.props["aria-label"], "OpenQuantum Research Modes");
+  assert.doesNotMatch(client, /显式入口|SDK 锁|占位网关|原生表单/, "user-visible client copy must stay free of internal jargon");
 });

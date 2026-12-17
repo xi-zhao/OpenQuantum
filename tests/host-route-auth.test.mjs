@@ -14,6 +14,7 @@ import { harnessHttpCookie, redactHarnessLaunchTokens } from "../scripts/lib/har
 import { createCapabilitySettingsHandler } from "../runtime/openquantum/web-capabilities/index.mjs";
 import { createLearningHandler } from "../runtime/openquantum/web-learning/index.mjs";
 import { apply as applyUpdates, createUpdateHandler } from "../runtime/openquantum/web-updates/index.mjs";
+import { createDoctorHandler } from "../src/settings/desktop/host.mjs";
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -23,6 +24,7 @@ test("custom handlers fail closed when Harness authentication is not supplied", 
     createCapabilitySettingsHandler({ dispatch }),
     createLearningHandler({ dispatch, openUi: dispatch }),
     createUpdateHandler({ dispatch }),
+    createDoctorHandler({ root: process.cwd(), collect: dispatch }),
   ]) {
     let status;
     await handler({
@@ -117,6 +119,7 @@ test("real Harness cookies protect settings and preparation from a different wor
     ["/openquantum/api/updates", { action: "snapshot" }],
     ["/openquantum/api/preparation", { action: "snapshot" }],
     ["/openquantum/api/preparation", { action: "credential.field.prepare", id: "pasqal_cloud", field: "PASQAL_AUTH_TOKEN", operation: "set" }],
+    ["/openquantum/api/oq-doctor", { action: "snapshot" }],
   ];
   const request = (endpoint, command, headers = {}) => fetch(`${base}${endpoint}`, {
     method: "POST", headers: { "content-type": "application/json", origin: base, ...headers },
@@ -137,6 +140,14 @@ test("real Harness cookies protect settings and preparation from a different wor
       assert.equal(result.encryption, "A256GCM");
       assert.equal(result.publicKey.kty, "RSA");
       assert.equal(result.publicKey.d, undefined, "only the public encryption key crosses the route");
+    }
+    if (endpoint === "/openquantum/api/oq-doctor") {
+      assert.equal(result.schemaVersion, 1);
+      assert.equal(result.toolchains.node.available, true);
+      assert.equal(typeof result.toolchains.uv.available, "boolean");
+      assert.equal(typeof result.toolchains.julia.available, "boolean");
+      assert.equal(typeof result.toolchains.lean.available, "boolean");
+      assert.equal(typeof result.config.cacheRoot, "string");
     }
     const foreign = await request(endpoint, command, { cookie, origin: "https://foreign.example" });
     assert.equal(foreign.status, 403, endpoint);
@@ -163,6 +174,9 @@ test("real Harness cookies protect settings and preparation from a different wor
   });
   assert.equal(forwarded.status, 200, diagnostics());
   assert.ok(Array.isArray((await forwarded.json()).services));
+  const badDoctor = await request("/openquantum/api/oq-doctor", { action: "mutate" }, { cookie });
+  assert.equal(badDoctor.status, 400, diagnostics());
+  await badDoctor.arrayBuffer();
   const state = JSON.parse(await readFile(updateState, "utf8"));
   assert.equal(state.automatic, false);
 });

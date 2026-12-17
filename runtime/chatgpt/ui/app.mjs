@@ -9,11 +9,13 @@ import { PreparationPoller } from "./preparation-poller.mjs";
 import "./style.css";
 
 const desktop = document.querySelector('meta[name="openquantum-host"]')?.content === "Desktop";
+if (desktop) document.documentElement.dataset.host = "desktop";
 const uiSession = document.querySelector('meta[name="openquantum-ui-session"]')?.content || null;
 const hostName = desktop ? "Desktop" : "Codex";
 const $ = selector => document.querySelector(selector);
 const filterToolbar = $("#toolbar");
 let snapshot, tab = "runtime", busy = false, app;
+let doctorSnapshot = null, doctorBusy = false, doctorError = null;
 let selectedEntry, detailPane, showDetail = false;
 let catalogScroll = 0;
 let preparationFocus = desktop && location.hash.startsWith("#skill=") ? { skillId: decodeURIComponent(location.hash.slice(7)) } : undefined;
@@ -359,7 +361,133 @@ function setTab(value) {
   notice("");
   render();
 }
+function shortToolchainVersion(entry) {
+  if (!entry) return doctorBusy ? "检测中…" : "未检测";
+  if (!entry.available) return "按需安装";
+  const match = String(entry.version ?? "").match(/\bv?\d+\.\d+(?:\.\d+)?\b/);
+  return match ? match[0] : (entry.version || "已安装");
+}
+async function refreshDoctor() {
+  if (!desktop || doctorBusy) return;
+  doctorBusy = true;
+  doctorError = null;
+  if (snapshot && tab === "runtime") render();
+  try {
+    const response = await fetch("/openquantum/api/oq-doctor", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "snapshot" }),
+    });
+    const value = await response.json();
+    if (!response.ok) throw new Error(value.error || "环境检测暂时不可用");
+    doctorSnapshot = value;
+  } catch {
+    doctorError = "暂无法读取本机工具链状态，可点击重新检测。";
+  } finally {
+    doctorBusy = false;
+    if (snapshot && tab === "runtime") render();
+  }
+}
+function renderDesktopRuntime(container) {
+  const wrap = element("section", undefined, "oq-desk-overview");
+
+  const head = element("div", undefined, "oq-desk-head");
+  const titleGroup = element("div", undefined, "oq-desk-head-copy");
+  titleGroup.append(
+    element("h2", "OpenQuantum"),
+    element("p", "本地优先的开源量子科研环境，支持按需准备算法与仿真依赖。", "oq-desk-sub"),
+  );
+  const recheck = button(doctorBusy ? "检测中…" : "重新检测", () => { void refreshDoctor(); }, "oq-desk-recheck");
+  recheck.disabled = doctorBusy || busy;
+  head.append(titleGroup, recheck);
+  wrap.append(head);
+
+  const toolchainSection = element("section", undefined, "oq-desk-section");
+  toolchainSection.append(element("h3", "本机工具链", "oq-desk-section-label"));
+  const strip = element("div", undefined, "oq-toolchain-strip");
+  const tc = doctorSnapshot?.toolchains;
+  const tools = [
+    ["Node", tc?.node],
+    ["uv", tc?.uv],
+    ["Julia", tc?.julia],
+    ["Lean 4", tc?.lean],
+  ];
+  for (const [label, entry] of tools) {
+    const cell = element("div", undefined, "oq-toolchain-cell");
+    const state = !entry ? "checking" : entry.available ? "ready" : "optional";
+    const rowTop = element("div", undefined, "oq-toolchain-top");
+    const dot = element("span", "", "oq-toolchain-dot");
+    dot.dataset.state = state;
+    dot.setAttribute("aria-hidden", "true");
+    rowTop.append(dot, element("span", label, "oq-toolchain-name"));
+    const ver = element("span", shortToolchainVersion(entry), "oq-toolchain-ver");
+    ver.dataset.state = state;
+    if (entry?.version) ver.title = entry.version;
+    cell.append(rowTop, ver);
+    strip.append(cell);
+  }
+  toolchainSection.append(strip);
+  if (doctorError) {
+    toolchainSection.append(element("p", doctorError, "oq-desk-caption oq-desk-caption-error"));
+  } else if (doctorSnapshot) {
+    const parts = [];
+    if (doctorSnapshot.catalog) {
+      parts.push(`已准备 ${doctorSnapshot.catalog.preparedEnvsCount} / ${doctorSnapshot.catalog.bundledEnvsCount} 个开源 SDK 环境`);
+    }
+    if (doctorSnapshot.config?.cacheRoot) {
+      parts.push(`缓存目录 ${doctorSnapshot.config.cacheRoot}`);
+    }
+    if (parts.length) {
+      const cap = element("p", parts.join(" · "), "oq-desk-caption");
+      cap.title = parts.join(" · ");
+      toolchainSection.append(cap);
+    }
+  }
+  wrap.append(toolchainSection);
+
+  const policySection = element("section", undefined, "oq-desk-section");
+  policySection.append(element("h3", "运行边界", "oq-desk-section-label"));
+  const policyList = element("div", undefined, "oq-desk-group");
+  const policies = [
+    ["本地模拟与验证", "在当前工作区内运行本地计算、验证与脚本检查", "允许", "allow"],
+    ["按需安装开源环境", "首次使用缺失的 Python 或 Julia 依赖时先向你确认", "执行前询问", "ask"],
+    ["量子云真机作业", "提交、取消或删除外部云端量子任务前必须单独确认", "默认拦截", "block"],
+  ];
+  for (const [title, desc, badgeText, tone] of policies) {
+    const row = element("div", undefined, "oq-desk-row");
+    const copy = element("div", undefined, "oq-desk-row-copy");
+    copy.append(element("strong", title), element("span", desc));
+    const pill = element("span", badgeText, "oq-policy-pill");
+    pill.dataset.tone = tone;
+    row.append(copy, pill);
+    policyList.append(row);
+  }
+  policySection.append(policyList);
+  wrap.append(policySection);
+
+  const navSection = element("section", undefined, "oq-desk-section");
+  navSection.append(element("h3", "能力与服务", "oq-desk-section-label"));
+  const navGroup = element("div", undefined, "oq-desk-group");
+  const links = [
+    ["浏览能力与开源 SDK", `${skillEntries().length} 项科研方法、算法与本地依赖`, () => setTab("skills")],
+    ["管理云服务与密钥", `${mcpEntries().length} 项外部服务连接与本机加密凭据`, () => setTab("mcp")],
+  ];
+  for (const [title, desc, onClick] of links) {
+    const row = button("", onClick, "oq-desk-row oq-desk-row-action");
+    const copy = element("div", undefined, "oq-desk-row-copy");
+    copy.append(element("strong", title), element("span", desc));
+    const chevron = element("span", "›", "oq-desk-chevron");
+    chevron.setAttribute("aria-hidden", "true");
+    row.append(copy, chevron);
+    navGroup.append(row);
+  }
+  navSection.append(navGroup);
+  wrap.append(navSection);
+
+  container.append(wrap);
+}
 function renderRuntime(container) {
+  if (desktop) { renderDesktopRuntime(container); return; }
   const introduction = element("section", undefined, "overview-introduction");
   introduction.append(element("p", "OpenQuantum 是开源开放的量子科研 AI 平台，连接开源社区的优秀软件、算法与公开研究成果，让 AI 围绕你的研究问题开展分析、选择方法、执行计算并核对结果，把专业积累转化为实际的科研能力。", "overview-description"));
   const links = element("div", undefined, "home-paths");
@@ -581,7 +709,10 @@ function render() {
   const restored = focusedFilter?.isConnected ? focusedFilter : focusedDraft ? [...document.querySelectorAll("[data-focus-key]")].find(input => input.dataset.focusKey === focusedDraft) : null;
   if (restored) { restored.focus({ preventScroll: true }); if (selection && restored.setSelectionRange) restored.setSelectionRange(...selection); }
 }
-document.querySelectorAll("button[data-tab]").forEach(node => { node.textContent = SETTINGS_TABS.find(([id]) => id === node.dataset.tab)?.[1]; });
+const DESKTOP_TAB_LABELS = { runtime: "总览", skills: "能力与 SDK", mcp: "服务与凭据" };
+document.querySelectorAll("button[data-tab]").forEach(node => {
+  node.textContent = (desktop && DESKTOP_TAB_LABELS[node.dataset.tab]) || SETTINGS_TABS.find(([id]) => id === node.dataset.tab)?.[1];
+});
 document.querySelectorAll("button[data-tab]").forEach(node => {
   node.tabIndex = node.dataset.tab === tab ? 0 : -1;
   node.onclick = () => setTab(node.dataset.tab);
@@ -647,6 +778,7 @@ try {
     };
     await app.connect(); theme(app.getHostContext());
   }
+  if (desktop) void refreshDoctor();
   await run({ action: "snapshot" });
   if (preparationFocus?.skillId) showSkill(preparationFocus.skillId);
 } catch (error) { notice(error.message, true); }

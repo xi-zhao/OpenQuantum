@@ -470,7 +470,7 @@ export const openQuantumBrandThemeStyles = `
     overflow: hidden;
   }
 
-  /* OpenQuantum branded settings modal chrome */
+  /* OpenQuantum calm 3-rail settings shell */
   .oq-settings-trigger {
     border-radius: 10px;
     transition: background-color 140ms ease;
@@ -480,35 +480,85 @@ export const openQuantumBrandThemeStyles = `
     background: var(--dsw-specific-sidebar-nav-item-hover);
   }
 
+  .oq-settings {
+    border-radius: 16px;
+    border: 1px solid var(--dsw-alias-border-l2);
+    background: var(--dsw-alias-bg-base);
+    box-shadow: 0 24px 64px -20px rgba(6, 31, 56, 0.28);
+  }
+
+  body[data-ds-dark-theme] .oq-settings {
+    box-shadow: 0 28px 72px -16px rgba(0, 0, 0, 0.62);
+  }
+
+  .oq-settings-content > :has(> h2) {
+    background: var(--dsw-alias-bg-layer-1);
+  }
+
+  .oq-settings-content > :has(> h2) h2 {
+    font-size: 14.5px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    color: var(--dsw-alias-label-primary);
+  }
+
   .oq-settings-nav {
-    border-bottom: 1px solid var(--dsw-alias-border-l2);
-    margin-bottom: 10px;
+    background: var(--dsw-specific-sidebar-fill);
+    border-right: 1px solid var(--dsw-alias-border-l2);
   }
 
   .oq-settings-nav button {
-    font-size: 13px;
-    font-weight: 550;
+    display: flex;
+    align-items: center;
+    background: transparent;
+    font-size: 13.5px;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--dsw-alias-label-secondary);
     transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
   }
 
   .oq-settings-nav button:hover:not([aria-current]) {
-    background: var(--dsw-alias-interactive-bg-hover);
+    background: var(--dsw-specific-sidebar-nav-item-hover);
+    color: var(--dsw-alias-label-primary);
   }
 
   .oq-settings-nav button[aria-current] {
-    background: var(--oq-action);
-    color: var(--dsw-alias-label-primary-foreground);
-    border-color: var(--oq-action);
+    background: var(--oq-surface-selected);
+    color: var(--oq-ink);
+    border-color: color-mix(in srgb, var(--oq-cyan) 24%, transparent);
+    font-weight: 600;
   }
 
   .oq-settings-license {
-    color: var(--dsw-alias-label-tertiary);
+    border-top: 1px solid var(--dsw-alias-border-l1);
+    color: var(--dsw-alias-label-caption);
     text-decoration: none;
   }
 
   .oq-settings-license:hover {
     color: var(--dsw-alias-state-business-primary);
     text-decoration: underline;
+  }
+
+  .oq-settings-stage {
+    background: var(--dsw-alias-bg-base);
+    color: var(--dsw-alias-label-primary);
+  }
+
+  .oq-settings-stage:not(:has(.oq-plugin-settings)) > * {
+    width: 100%;
+    max-width: 740px;
+  }
+
+  @media (max-width: 680px) {
+    .oq-settings-nav {
+      border-right: 0;
+      border-bottom: 1px solid var(--dsw-alias-border-l2);
+    }
+    .oq-settings-license {
+      border-top: 0;
+    }
   }
 
   @media (max-width: 680px) {

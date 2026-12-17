@@ -196,18 +196,24 @@ const BRAND_STYLES = `
   }
 
   .oq-settings-trigger { background: none; color: inherit; border: 0; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 10px; width: 100%; }
-  .oq-settings { width: min(760px, calc(100vw - 24px)); max-height: calc(100vh - 56px); }
-  .oq-settings:has(.oq-plugin-settings) { width: calc(100vw - 24px); height: calc(100vh - 56px); }
-  .oq-settings:has(.oq-plugin-settings) .oq-settings-content { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
-  .oq-settings-content > :has(> .oq-settings-nav):has(.oq-plugin-settings) { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-  .oq-settings:has(.oq-plugin-settings) .oq-settings-nav { flex-shrink: 0; }
-  .oq-settings-content { min-height: 200px; overflow: auto; }
-  .oq-settings-nav { display: flex; align-items: center; gap: 8px; padding-bottom: 10px; overflow-x: auto; }
-  .oq-settings-license { margin-left: auto; padding: 8px 0 8px 12px; font-size: 12px; white-space: nowrap; }
-  .oq-settings-nav button { background: transparent; color: inherit; font: inherit; border: 1px solid transparent; border-radius: 8px; padding: 8px 12px; cursor: pointer; flex-shrink: 0; }
-  .oq-settings-nav button[aria-current] { background: var(--oq-action, #0a2438); color: var(--dsw-alias-label-primary-foreground, #ffffff); border-color: var(--oq-action, #0a2438); }
+  .oq-settings { width: min(1040px, calc(100vw - 32px)); max-width: calc(100vw - 32px); height: min(760px, calc(100vh - 56px)); max-height: calc(100vh - 56px); padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+  .oq-settings-content { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; padding: 0; }
+  .oq-settings-content > :has(> h2) { flex-shrink: 0; margin: 0; padding: 12px 18px; border-bottom: 1px solid var(--dsw-alias-border-l2); }
+  .oq-settings-content > :has(> .oq-settings-nav) { display: grid; grid-template-columns: 204px minmax(0, 1fr); flex: 1; min-height: 0; overflow: hidden; padding: 0; margin: 0; }
+  .oq-settings-nav { display: flex; flex-direction: column; align-items: stretch; gap: 3px; padding: 14px 10px 12px; min-height: 0; overflow-y: auto; }
+  .oq-settings-license { margin-top: auto; padding: 12px 12px 4px; font-size: 11.5px; white-space: nowrap; }
+  .oq-settings-nav button { font: inherit; border: 1px solid transparent; border-radius: 9px; padding: 9px 12px; text-align: start; cursor: pointer; flex-shrink: 0; }
   .oq-settings-nav button:focus-visible, .oq-settings-trigger:focus-visible { outline: 2px solid var(--oq-cyan, #0b7d99); outline-offset: 2px; }
+  .oq-settings-stage { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; padding: 24px 28px 28px; }
+  .oq-settings-stage:has(.oq-plugin-settings) { padding: 0; overflow: hidden; }
+  .oq-settings-stage:has(.oq-plugin-settings) > * { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .oq-settings a { color: inherit; }
+  @media (max-width: 680px) {
+    .oq-settings-content > :has(> .oq-settings-nav) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    .oq-settings-nav { flex-direction: row; align-items: center; gap: 6px; padding: 8px 12px; overflow-x: auto; overflow-y: hidden; }
+    .oq-settings-license { margin-top: 0; margin-left: auto; padding: 6px 0 6px 8px; }
+    .oq-settings-stage { padding: 16px; }
+  }
   @media (max-width: 600px) {
     .oq-settings [data-slot="settings.general.item"] > div:has(> span > button[aria-haspopup="menu"]) { flex-direction: column; align-items: stretch; gap: 10px; }
   }

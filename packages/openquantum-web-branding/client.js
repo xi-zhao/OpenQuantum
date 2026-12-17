@@ -39,8 +39,8 @@ globalThis.__ModuleLoader__.load({
       {
         id: "oq-setup",
         accent: "violet",
-        zh: { label: "环境与凭据", desc: "检查工具链、110 开源 SDK 锁与外部密钥" },
-        en: { label: "Setup & SDKs", desc: "Inspect toolchains, 110 SDK locks and credentials" },
+        zh: { label: "环境与凭据", desc: "检查工具链、110 个开源 SDK 与外部密钥" },
+        en: { label: "Setup & SDKs", desc: "Inspect toolchains, 110 open SDKs and credentials" },
       },
     ]);
 
@@ -200,7 +200,7 @@ globalThis.__ModuleLoader__.load({
                   zh ? "选择科研模式开始" : "Start with a Research Mode",
                 ),
                 h("span", { className: "oq-mode-dock-pill" },
-                  zh ? "6 显式入口 · 110 开源 SDK 锁" : "6 Explicit Modes · 110 Open SDK Locks",
+                  zh ? "6 个科研模式 · 110 个开源量子 SDK" : "6 Research Modes · 110 Open Quantum SDKs",
                 ),
               ),
               h("div", { className: "oq-mode-grid" },
@@ -251,7 +251,7 @@ globalThis.__ModuleLoader__.load({
         const fiber = ctx.inject(["locale", "connection"], (scope) => {
           const { Modal, IconSettingsOutline16 } = require("@deepseek-ai/dsh-client-ui-primitives");
           scope.effect(() => scope.locale.register("settings", {
-            zh: { trigger: "设置", title: "设置", close: "关闭", "general.nav": "通用设置",
+            zh: { trigger: "设置", title: "设置", close: "关闭", "general.nav": "通用",
               "connection.error": "连接异常", "connection.retry": "立即重连", "connection.connecting": "自动重连中",
               "connection.reconnect": "连接异常，点击立即重连", "connection.restart": "连接中断，正在自动重试，点击立即重连" },
             en: { trigger: "Settings", title: "Settings", close: "Close", "general.nav": "General",
@@ -287,9 +287,12 @@ globalThis.__ModuleLoader__.load({
                 className: "oq-settings", contentClassName: "oq-settings-content",
               },
                 h("nav", { className: "oq-settings-nav", ref: navigation }, ...sections.map(section => h("button", { key: section.id, type: "button",
+                  "data-section": section.id,
                   "aria-current": section.id === active ? "page" : undefined, onClick: () => select(section.id) }, section.label)),
-                  h("a", { className: "oq-settings-license", href: "https://github.com/xi-zhao/OpenQuantum/blob/main/THIRD_PARTY_NOTICES.md", target: "_blank", rel: "noreferrer" }, "OpenQuantum · © / MIT")),
-                active && renderSlot("settings.section", { close }, { only: active }),
+                  h("a", { className: "oq-settings-license", href: "https://github.com/xi-zhao/OpenQuantum/blob/main/THIRD_PARTY_NOTICES.md", target: "_blank", rel: "noreferrer" }, "OpenQuantum · MIT")),
+                h("div", { className: "oq-settings-stage", "data-section": active ?? "" },
+                  active && renderSlot("settings.section", { close }, { only: active }),
+                ),
               ),
             );
           }
