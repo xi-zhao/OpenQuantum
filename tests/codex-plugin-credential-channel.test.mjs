@@ -10,7 +10,7 @@ import { createCredentialWindow } from "../src/settings/codex/credential-window.
 import { sealCredentialField } from "../src/settings/credential-seal.mjs";
 import { Credentials } from "../src/settings/codex/credentials.mjs";
 import { serviceById, serviceValues, serviceCredentialRef } from "../src/settings/codex/service-catalog.mjs";
-import { createMcpServer, SETTINGS_TOOL } from "../runtime/chatgpt/server.mjs";
+import { createMcpServer, SETTINGS_TOOL, extractUiSession } from "../runtime/chatgpt/server.mjs";
 
 const target = { id: "fieldqkit", field: "QUAFU_API_TOKEN", operation: "set" };
 const value = "synthetic-secret-only";
@@ -33,9 +33,12 @@ test("app-only MCP prepare and commit never carry plaintext; only the store rece
   const [a, b] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(a), client.connect(b)]);
   t.after(async () => { await client.close(); await server.close(); await window.close(); });
+  const [{ uri }] = (await client.listResources()).resources;
+  const uiSession = extractUiSession((await client.readResource({ uri })).contents[0].text);
+  assert.match(uiSession ?? "", /^[a-f0-9]{64}$/);
   const transcript = [];
   const call = async args => {
-    const request = { name: SETTINGS_TOOL, arguments: args };
+    const request = { name: SETTINGS_TOOL, arguments: args.action === "snapshot" ? args : { ...args, uiSession } };
     transcript.push(request);
     const response = await client.callTool(request); transcript.push(response);
     assert.ok(!response.isError);
@@ -50,7 +53,7 @@ test("app-only MCP prepare and commit never carry plaintext; only the store rece
   assert.ok(snapshot.services.find(service => service.id === target.id).fields.find(field => field.name === target.field).configured);
   assert.doesNotMatch(JSON.stringify(transcript), /synthetic-secret-only/);
   assert.equal((await serviceValues(f.credentials, serviceById(target.id)))[target.field], value);
-  const raw = await client.callTool({ name: SETTINGS_TOOL, arguments: { action: "credential.field.commit", value } });
+  const raw = await client.callTool({ name: SETTINGS_TOOL, arguments: { action: "credential.field.commit", value, uiSession } });
   assert.equal(raw.isError, true);
   assert.doesNotMatch(JSON.stringify(raw), /synthetic-secret-only/);
 });

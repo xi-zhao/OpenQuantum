@@ -29,9 +29,10 @@ const noopCredentials = () => ({
 async function linkRuntimeRoot(t, distChatgptDir) {
   const dir = await fs.mkdtemp(path.join(await fs.realpath(os.tmpdir()), "oq-linked-host-root-"));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));
-  for (const name of [".agents", "examples", "src", "runtime", "packages", "distributions", "node_modules"]) {
+  for (const name of [".agents", "examples", "runtime", "packages", "distributions", "node_modules"]) {
     await fs.symlink(path.join(root, name), path.join(dir, name), "dir");
   }
+  await fs.cp(path.join(root, "src"), path.join(dir, "src"), { recursive: true });
   await fs.mkdir(path.join(dir, "dist"), { recursive: true });
   await fs.cp(distChatgptDir, path.join(dir, "dist/chatgpt"), { recursive: true });
   return dir;

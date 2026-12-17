@@ -8,6 +8,13 @@ const gymCommon = words(`list_environments_tool get_environment_info_tool
   list_saved_models_tool list_loaded_models_tool get_model_info_tool`);
 const hardwareDevices = words(`list_devices get_device_details best_qubits compare_devices queue_status
   device_history device_profile device_on_date ionq_devices get_alerts check_chip_identity`);
+const hardwareReadOnly = [...hardwareDevices, ...words(`job_status job_results list_jobs
+  circuit_report debug_circuit ionq_job_status ionq_job_results estimate_ionq_gates estimate_ionq_cost
+  repro_score job_analytics estimate_runtime route_job check_routing_overhead estimate_hardware_gates
+  recommend_error_mitigation estimate_circuit_error_ceiling analyze_molecule plan_quantum_chemistry_run
+  build_forged_circuits collect_forged_energy encode_search_problem get_amplification
+  discover_collision_candidates encode_collision_problem find_collision_candidates sieve_singmaster_space
+  certify_ising_gate_optimality verify_stabilizer_circuit verify_stabilizer_hardware_result`)];
 const hardwareJobs = [...hardwareDevices, ...words(`submit_job job_status job_results cancel_job list_jobs
   circuit_report debug_circuit ionq_submit_job ionq_job_status ionq_job_results estimate_ionq_gates
   estimate_ionq_cost start_repro_experiment repro_score job_analytics estimate_runtime route_job
@@ -31,6 +38,7 @@ export const profiles = {
     conversion: words(`convert_qpy_to_qasm3_tool convert_qasm3_to_qpy_tool`),
   },
   quantum_hardware: {
+    readonly: hardwareReadOnly,
     devices: hardwareDevices,
     jobs: hardwareJobs,
     chemistry: [...hardwareJobs, ...words(`run_vqe estimate_expectation analyze_molecule
