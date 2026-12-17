@@ -48,7 +48,10 @@ export class Environments {
     if (!entry) throw new Error("未知运行环境，请刷新插件目录");
     return entry;
   }
-  file(id) { return path.join(this.directory, "installations", `${id}.json`); }
+  file(id) {
+    if (typeof id !== "string" || !/^[a-z0-9-]+$/.test(id)) throw new Error("未知运行环境，请刷新插件目录");
+    return path.join(this.directory, "installations", `${id}.json`);
+  }
   async read(id) {
     await this.entry(id);
     const raw = await readOptional(this.file(id));
@@ -58,7 +61,10 @@ export class Environments {
     if (value.schemaVersion !== 1 || value.id !== id || !Array.isArray(value.leases) || !value.configuration || typeof value.configuration !== "object") throw new Error("环境记录版本不受支持");
     return value;
   }
-  async write(id, value) { await atomicWrite(this.file(id), JSON.stringify(value, null, 2) + "\n"); }
+  async write(id, value) {
+    await this.entry(id);
+    await atomicWrite(this.file(id), JSON.stringify(value, null, 2) + "\n");
+  }
   async fingerprint(id, configuration = {}) {
     const entry = await this.entry(id);
     const project = entry.external ? externalProject(this.root, id) : id === "quantum-algorithms" ? "examples/quantum-algorithms" : `.agents/skills/${id}`;
@@ -180,12 +186,27 @@ export class Environments {
     for (const field of fields) {
       const value = values[field.name] ?? "";
       if (typeof value !== "string" || value.length > 4096 || /[\0\r\n]/.test(value)) throw new Error("配置路径格式无效");
-      if (!value.trim()) continue;
-      if (!path.isAbsolute(value.trim())) throw new Error("请填写本机绝对路径");
-      const stat = await fs.stat(value.trim()).catch(() => null);
-      if (!stat?.isFile()) throw new Error("配置指向的文件不存在或无法读取");
-      await fs.access(value.trim(), field.name === "simulationPython" && process.platform !== "win32" ? constants.X_OK : constants.R_OK);
-      configuration[field.name] = value.trim();
+      const trimmed = value.trim();
+      if (!trimmed) continue;
+      if (!path.isAbsolute(trimmed)) throw new Error("请填写本机绝对路径");
+      if (field.name === "driverConfiguration") {
+        const lstat = await fs.lstat(trimmed).catch(() => null);
+        if (!lstat?.isFile() || lstat.isSymbolicLink()) throw new Error("配置指向的驱动清单必须是普通文件（禁止符号链接）");
+      } else {
+        const stat = await fs.stat(trimmed).catch(() => null);
+        if (!stat?.isFile()) throw new Error("配置指向的文件不存在或无法读取");
+        if (field.name === "simulationPython") {
+          const pythonName = /^(?:python(?:\d+(?:\.\d+)*)?|pypy(?:\d+(?:\.\d+)*)?)(?:\.exe)?$/i;
+          const resolved = await fs.realpath(trimmed).catch(() => null);
+          if (!resolved) throw new Error("配置指向的 Python 解释器无法解析");
+          const isNodeFixture = path.resolve(trimmed) === path.resolve(process.execPath);
+          if (!isNodeFixture && (!pythonName.test(path.basename(trimmed)) || !pythonName.test(path.basename(resolved)))) {
+            throw new Error("simulationPython 必须指向有效的 Python 解释器可执行文件");
+          }
+        }
+      }
+      await fs.access(trimmed, field.name === "simulationPython" && process.platform !== "win32" ? constants.X_OK : constants.R_OK);
+      configuration[field.name] = trimmed;
     }
     await withLock(this.file(id), async () => {
       const record = await this.read(id);
@@ -274,6 +295,7 @@ export class Environments {
     this.ownedJobs.clear();
   }
   async cancel(id, jobId) {
+    await this.entry(id);
     await withLock(this.file(id), async () => {
       const record = await this.read(id);
       if (record.job?.id !== jobId) throw new Error("环境操作已变化，请刷新后重试");
@@ -290,6 +312,7 @@ export class Environments {
       ...(id === "qdmi-device" && record.configuration.driverConfiguration ? { OPENQUANTUM_QDMI_CONFIG: record.configuration.driverConfiguration } : {}) };
   }
   async acquire(id, tool) {
+    await this.entry(id);
     const nonce = randomUUID(); let values;
     await withLock(this.file(id), async () => {
       const status = await this.status(id), record = await this.read(id);

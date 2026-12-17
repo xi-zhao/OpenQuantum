@@ -32,14 +32,35 @@ const ALLOWED_SETUP_ENV = Object.freeze([
   "WINDIR",
 ]);
 
+const ALLOWED_EXEC_ENV = Object.freeze([
+  "HOME",
+  "PATH",
+  "LANG",
+  "LC_ALL",
+  "LC_CTYPE",
+  "SSL_CERT_FILE",
+  "SSL_CERT_DIR",
+  "REQUESTS_CA_BUNDLE",
+  "CURL_CA_BUNDLE",
+  "SYSTEMROOT",
+  "TEMP",
+  "TMP",
+  "TMPDIR",
+  "WINDIR",
+]);
+
 function sha256Buffer(buffer) {
   return createHash("sha256").update(buffer).digest("hex");
 }
 
-function allowlistedEnv(env) {
+function allowlistedEnv(env, allowlist = ALLOWED_SETUP_ENV) {
   return Object.fromEntries(
-    ALLOWED_SETUP_ENV.filter((key) => env[key]).map((key) => [key, env[key]]),
+    allowlist.filter((key) => env[key]).map((key) => [key, env[key]]),
   );
+}
+
+export function allowlistedProbeEnv(env = process.env) {
+  return allowlistedEnv(env, ALLOWED_EXEC_ENV);
 }
 
 function isProcessAlive(pid) {
@@ -50,6 +71,37 @@ function isProcessAlive(pid) {
   } catch (error) {
     return error.code === "EPERM";
   }
+}
+
+export function normalizeEnvGroups(envSpec, requestedGroups = [], { all = false } = {}) {
+  const supported = Array.isArray(envSpec?.groups) ? envSpec.groups : [];
+  if (!supported.length) {
+    if (all || (requestedGroups && requestedGroups.length > 0)) {
+      throw new Error(`SDK "${envSpec?.id ?? "unknown"}" does not declare optional dependency groups.`);
+    }
+    return [];
+  }
+  const selected = new Set(all ? supported : []);
+  for (const group of requestedGroups ?? []) {
+    if (!supported.includes(group)) {
+      throw new Error(`Unknown dependency group "${group}" for "${envSpec.id}". Valid groups: ${supported.join(", ")}`);
+    }
+    selected.add(group);
+  }
+  const implications = envSpec.groupImplications ?? {};
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const group of [...selected]) {
+      for (const implied of implications[group] ?? []) {
+        if (supported.includes(implied) && !selected.has(implied)) {
+          selected.add(implied);
+          changed = true;
+        }
+      }
+    }
+  }
+  return supported.filter((group) => selected.has(group));
 }
 
 // Ownership-verified cross-platform directory mutex (works on APFS, ext4, NTFS, exFAT, FAT32).
@@ -82,7 +134,6 @@ export async function acquirePrepareLock(lockDir, { fsOps = fs, isAlive = isProc
           throw new Error(`Another prepare process is initializing ${lockDir}; wait a moment and retry.`);
         }
       }
-      // Atomically claim the stale lock directory via rename so at most ONE process recovers it.
       const graveyard = `${lockDir}.stale.${token}`;
       try {
         await fsOps.rename(lockDir, graveyard);
@@ -114,12 +165,48 @@ export function pythonExecutableFor(cacheDir, platform = process.platform) {
   return path.join(cacheDir, platform === "win32" ? "Scripts/python.exe" : "bin/python");
 }
 
+async function readGroupsRecord(cacheDir, envSpec) {
+  const recordPath = path.join(cacheDir, "openquantum-groups.json");
+  const raw = await fs.readFile(recordPath, "utf8").catch((error) => {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  });
+  if (raw === null) return { valid: false, groups: [] };
+  try {
+    const parsed = JSON.parse(raw);
+    if (
+      parsed?.schemaVersion === 1
+      && parsed.lockSha256 === envSpec.lockSha256
+      && Array.isArray(parsed.groups)
+      && new Set(parsed.groups).size === parsed.groups.length
+      && parsed.groups.every((g) => envSpec.groups.includes(g))
+    ) {
+      const closed = normalizeEnvGroups(envSpec, parsed.groups);
+      if (closed.every((g) => parsed.groups.includes(g))) {
+        return { valid: true, groups: closed };
+      }
+    }
+  } catch {
+    return { valid: false, groups: [] };
+  }
+  return { valid: false, groups: [] };
+}
+
 export async function inspectEnvironment(
   paths,
   envSpec,
-  { env = process.env, platform = process.platform, arch = process.arch, sdkMeta = null } = {},
+  {
+    env = process.env,
+    platform = process.platform,
+    arch = process.arch,
+    sdkMeta = null,
+    groups = [],
+  } = {},
 ) {
   if (!envSpec) {
+    if (groups && groups.length > 0) {
+      throw new Error(`SDK "${sdkMeta?.id ?? "unknown"}" does not declare optional dependency groups.`);
+    }
     if (sdkMeta) {
       return {
         state: "not_bundled",
@@ -131,6 +218,7 @@ export async function inspectEnvironment(
     }
     return { state: "not_required", cacheDir: null, interpreter: null, lockSha256: null };
   }
+  const requestedGroups = normalizeEnvGroups(envSpec, groups);
   const currentPlatform = platformKey(platform, arch);
   if (Array.isArray(envSpec.platforms) && envSpec.platforms.length && !envSpec.platforms.includes(currentPlatform)) {
     return {
@@ -142,21 +230,37 @@ export async function inspectEnvironment(
     };
   }
   const cacheDir = envCacheDir(paths, envSpec, { platform, arch });
-  if (envSpec.language === "julia") {
-    return {
-      state: "requires_julia_check",
-      cacheDir,
-      interpreter: env.OPENQUANTUM_JULIA || "julia",
-      lockSha256: envSpec.lockSha256,
-    };
-  }
   const markerPath = path.join(cacheDir, "openquantum-lock.sha256");
   const actualMarker = await fs.readFile(markerPath, "utf8").catch((error) => {
     if (error.code === "ENOENT") return null;
     throw error;
   });
+
+  if (envSpec.language === "julia") {
+    const interpreter = env.OPENQUANTUM_JULIA || "julia";
+    if (actualMarker === null) {
+      return { state: "not_prepared", cacheDir, interpreter, lockSha256: envSpec.lockSha256, language: "julia" };
+    }
+    if (actualMarker.trim() !== envSpec.lockSha256) {
+      return { state: "stale", cacheDir, interpreter, lockSha256: envSpec.lockSha256, actualSha256: actualMarker.trim(), language: "julia" };
+    }
+    return { state: "prepared", cacheDir, interpreter, lockSha256: envSpec.lockSha256, language: "julia" };
+  }
+
   if (actualMarker === null) {
-    return { state: "not_prepared", cacheDir, interpreter: null, lockSha256: envSpec.lockSha256 };
+    return {
+      state: "not_prepared",
+      cacheDir,
+      interpreter: null,
+      lockSha256: envSpec.lockSha256,
+      ...(envSpec.groups?.length
+        ? {
+            availableGroups: [],
+            supportedGroups: [...envSpec.groups],
+            ...(requestedGroups.length ? { requestedGroups } : {}),
+          }
+        : {}),
+    };
   }
   const trimmed = actualMarker.trim();
   if (trimmed !== envSpec.lockSha256) {
@@ -171,6 +275,44 @@ export async function inspectEnvironment(
     }
     throw error;
   }
+
+  if (Array.isArray(envSpec.groups) && envSpec.groups.length > 0) {
+    const groupsRecord = await readGroupsRecord(cacheDir, envSpec);
+    if (!groupsRecord.valid) {
+      return {
+        state: "stale",
+        cacheDir,
+        interpreter: null,
+        lockSha256: envSpec.lockSha256,
+        reason: "Dependency groups metadata is missing or invalid; re-prepare environment.",
+        supportedGroups: [...envSpec.groups],
+      };
+    }
+    const availableGroups = groupsRecord.groups;
+    const missingGroups = requestedGroups.filter((g) => !availableGroups.includes(g));
+    if (missingGroups.length > 0) {
+      return {
+        state: "missing_groups",
+        cacheDir,
+        interpreter,
+        lockSha256: envSpec.lockSha256,
+        availableGroups,
+        requestedGroups,
+        missingGroups,
+        supportedGroups: [...envSpec.groups],
+      };
+    }
+    return {
+      state: "prepared",
+      cacheDir,
+      interpreter,
+      lockSha256: envSpec.lockSha256,
+      availableGroups,
+      ...(requestedGroups.length ? { requestedGroups } : {}),
+      supportedGroups: [...envSpec.groups],
+    };
+  }
+
   return { state: "prepared", cacheDir, interpreter, lockSha256: envSpec.lockSha256 };
 }
 
@@ -185,6 +327,8 @@ export async function prepareEnvironment(
     verifyPython = assertInstalledPythonFiles,
     offline = false,
     repair = false,
+    groups = [],
+    allGroups = false,
   } = {},
 ) {
   if (!envSpec) {
@@ -199,7 +343,8 @@ export async function prepareEnvironment(
     };
   }
   const started = Date.now();
-  const initial = await inspectEnvironment(paths, envSpec, { env, platform, arch });
+  const normalizedGroups = normalizeEnvGroups(envSpec, groups, { all: allGroups });
+  const initial = await inspectEnvironment(paths, envSpec, { env, platform, arch, groups: normalizedGroups });
   if (initial.state === "unsupported_platform") {
     throw new PolicyError(initial.reason, "UNSUPPORTED_PLATFORM");
   }
@@ -215,6 +360,7 @@ export async function prepareEnvironment(
       cacheDir: initial.cacheDir,
       interpreter: initial.interpreter,
       lockSha256: envSpec.lockSha256,
+      ...(initial.availableGroups ? { groups: initial.availableGroups } : {}),
       durationMs: Date.now() - started,
     };
   }
@@ -226,49 +372,19 @@ export async function prepareEnvironment(
     throw new Error(`Bundled lock digest mismatch for ${envSpec.id}: expected ${envSpec.lockSha256}, got ${actualLockSha}`);
   }
 
+  const finalDir = initial.cacheDir;
+  const markerPath = path.join(finalDir, "openquantum-lock.sha256");
+
   if (envSpec.language === "julia") {
     const juliaCommand = env.OPENQUANTUM_JULIA || "julia";
     const juliaVersion = envSpec.juliaVersion || "1.12.7";
     if (!/^\d+\.\d+\.\d+$/.test(juliaVersion)) {
       throw new Error(`Invalid Julia version specification for ${envSpec.id}: ${juliaVersion}`);
     }
-    const modules = envSpec.modules ?? [];
-    const juliaProgram = `using Pkg; VERSION == v"${juliaVersion}" || error("Use Julia ${juliaVersion} for this lock"); ${effectiveOffline ? "Pkg.offline(true); " : ""}Pkg.instantiate(;allow_autoprecomp=false); Pkg.precompile(${JSON.stringify(modules)}); ${modules.map((name) => `Base.require(Main, Symbol(${JSON.stringify(name)}))`).join("; ")}`;
-    const run = await spawn(juliaCommand, ["--startup-file=no", `--project=${projectDir}`, "-e", juliaProgram], {
-      cwd: projectDir,
-      stdio: ["ignore", "pipe", "pipe"],
-      encoding: "utf8",
-      timeout: 1_800_000,
-      env: {
-        ...baseEnv,
-        JULIA_NUM_PRECOMPILE_TASKS: "2",
-        JULIA_PKG_PRECOMPILE_AUTO: "0",
-        ...(env.OPENQUANTUM_JULIA_DEPOT_PATH ? { JULIA_DEPOT_PATH: env.OPENQUANTUM_JULIA_DEPOT_PATH } : {}),
-      },
-    });
-    if (run.error || run.status !== 0) {
-      throw new Error(`Julia prepare failed for ${envSpec.id}: ${run.error?.message || run.stderr || `exit ${run.status}`}`);
-    }
-    return {
-      schemaVersion: 1,
-      id: envSpec.id,
-      status: "prepared",
-      cacheDir: initial.cacheDir,
-      interpreter: juliaCommand,
-      lockSha256: envSpec.lockSha256,
-      durationMs: Date.now() - started,
-    };
-  }
-
-  // Build directly in finalDir under an ownership-verified mutex so uv bakes permanent
-  // finalDir shebangs into venv console scripts (bin/stim, bin/activate, etc.).
-  const finalDir = initial.cacheDir;
-  const checkerScript = path.join(paths.assetsRoot, "python", "check_python_install.py");
-  const releaseLock = await acquirePrepareLock(`${finalDir}.lock`);
-  try {
-    const afterLock = await inspectEnvironment(paths, envSpec, { env, platform, arch });
-    if (afterLock.state === "prepared") {
-      if (!repair) {
+    const releaseLock = await acquirePrepareLock(`${finalDir}.lock`);
+    try {
+      const afterLock = await inspectEnvironment(paths, envSpec, { env, platform, arch });
+      if (afterLock.state === "prepared" && !repair) {
         return {
           schemaVersion: 1,
           id: envSpec.id,
@@ -279,7 +395,73 @@ export async function prepareEnvironment(
           durationMs: Date.now() - started,
         };
       }
-      // In --repair mode, verify existing venv health first; rebuild only if damaged.
+      await fs.rm(markerPath, { force: true });
+      await fs.mkdir(finalDir, { recursive: true });
+      const modules = envSpec.modules ?? [];
+      const precompileStep = modules.length > 0
+        ? `Pkg.precompile(${JSON.stringify(modules)}); ${modules.map((name) => `Base.require(Main, Symbol(${JSON.stringify(name)}))`).join("; ")}`
+        : "Pkg.precompile()";
+      const juliaProgram = `using Pkg; VERSION == v"${juliaVersion}" || error("Use Julia ${juliaVersion} for this lock"); ${effectiveOffline ? "Pkg.offline(true); " : ""}Pkg.instantiate(;allow_autoprecomp=false); ${precompileStep}`;
+      const depotPath = env.OPENQUANTUM_JULIA_DEPOT_PATH || path.join(paths.cacheRoot, "julia-depot");
+      const run = await spawn(juliaCommand, ["--startup-file=no", `--project=${projectDir}`, "-e", juliaProgram], {
+        cwd: projectDir,
+        stdio: ["ignore", "pipe", "pipe"],
+        encoding: "utf8",
+        timeout: 1_800_000,
+        env: {
+          ...baseEnv,
+          JULIA_NUM_PRECOMPILE_TASKS: "2",
+          JULIA_PKG_PRECOMPILE_AUTO: "0",
+          JULIA_DEPOT_PATH: depotPath,
+        },
+      });
+      if (run.error || run.status !== 0) {
+        await fs.rm(markerPath, { force: true }).catch(() => {});
+        throw new Error(`Julia prepare failed for ${envSpec.id}: ${run.error?.message || run.stderr || `exit ${run.status}`}`);
+      }
+      const lockBytesAfter = await fs.readFile(lockPath);
+      if (sha256Buffer(lockBytesAfter) !== envSpec.lockSha256) {
+        await fs.rm(markerPath, { force: true }).catch(() => {});
+        throw new Error(`Lock file changed during prepare for ${envSpec.id}`);
+      }
+      const pendingMarker = `${markerPath}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
+      await fs.writeFile(pendingMarker, `${envSpec.lockSha256}\n`, "utf8");
+      await fs.rename(pendingMarker, markerPath);
+      return {
+        schemaVersion: 1,
+        id: envSpec.id,
+        status: repair ? "repaired" : "prepared",
+        offline: effectiveOffline,
+        cacheDir: finalDir,
+        interpreter: juliaCommand,
+        depotPath,
+        lockSha256: envSpec.lockSha256,
+        durationMs: Date.now() - started,
+      };
+    } finally {
+      await releaseLock();
+    }
+  }
+
+  // Build directly in finalDir under an ownership-verified mutex so uv bakes permanent
+  // finalDir shebangs into venv console scripts (bin/stim, bin/activate, etc.).
+  const checkerScript = path.join(paths.assetsRoot, "python", "check_python_install.py");
+  const releaseLock = await acquirePrepareLock(`${finalDir}.lock`);
+  try {
+    const afterLock = await inspectEnvironment(paths, envSpec, { env, platform, arch, groups: normalizedGroups });
+    if (afterLock.state === "prepared") {
+      if (!repair) {
+        return {
+          schemaVersion: 1,
+          id: envSpec.id,
+          status: "already_prepared",
+          cacheDir: afterLock.cacheDir,
+          interpreter: afterLock.interpreter,
+          lockSha256: envSpec.lockSha256,
+          ...(afterLock.availableGroups ? { groups: afterLock.availableGroups } : {}),
+          durationMs: Date.now() - started,
+        };
+      }
       let healthy = true;
       try {
         await verifyPython(afterLock.interpreter, { cwd: projectDir, env: baseEnv, checkerScript });
@@ -294,20 +476,30 @@ export async function prepareEnvironment(
           cacheDir: afterLock.cacheDir,
           interpreter: afterLock.interpreter,
           lockSha256: envSpec.lockSha256,
+          ...(afterLock.availableGroups ? { groups: afterLock.availableGroups } : {}),
           durationMs: Date.now() - started,
         };
       }
     }
 
-    const markerPath = path.join(finalDir, "openquantum-lock.sha256");
+    // Preserve previously installed valid groups (including when repairing an unhealthy venv)
+    // and union with newly requested groups.
+    const existingGroups = Array.isArray(afterLock.availableGroups) ? afterLock.availableGroups : [];
+    const effectiveGroups = envSpec.groups?.length
+      ? normalizeEnvGroups(envSpec, [...existingGroups, ...normalizedGroups])
+      : [];
+
     await fs.rm(markerPath, { force: true });
-    await fs.rm(finalDir, { recursive: true, force: true });
+    if (repair || afterLock.state !== "missing_groups") {
+      await fs.rm(finalDir, { recursive: true, force: true });
+    }
 
     const uvArgs = [
       "sync",
       "--frozen",
       "--no-dev",
       ...(effectiveOffline ? ["--offline"] : []),
+      ...effectiveGroups.flatMap((group) => ["--group", group]),
       "--project",
       projectDir,
       "--python",
@@ -338,11 +530,22 @@ export async function prepareEnvironment(
     await fs.access(finalPython, platform === "win32" ? constants.F_OK : constants.X_OK);
     await verifyPython(finalPython, { cwd: projectDir, env: baseEnv, checkerScript });
 
+    if (envSpec.groups?.length) {
+      const groupsPath = path.join(finalDir, "openquantum-groups.json");
+      const pendingGroups = `${groupsPath}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
+      await fs.writeFile(
+        pendingGroups,
+        `${JSON.stringify({ schemaVersion: 1, lockSha256: envSpec.lockSha256, groups: effectiveGroups }, null, 2)}\n`,
+        "utf8",
+      );
+      await fs.rename(pendingGroups, groupsPath);
+    }
+
     const pendingMarker = `${markerPath}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
     await fs.writeFile(pendingMarker, `${envSpec.lockSha256}\n`, "utf8");
     await fs.rename(pendingMarker, markerPath);
 
-    const ready = await inspectEnvironment(paths, envSpec, { env, platform, arch });
+    const ready = await inspectEnvironment(paths, envSpec, { env, platform, arch, groups: effectiveGroups });
     if (ready.state !== "prepared") {
       throw new Error(`Prepared environment verification failed for ${envSpec.id}: state=${ready.state}`);
     }
@@ -354,6 +557,7 @@ export async function prepareEnvironment(
       cacheDir: ready.cacheDir,
       interpreter: ready.interpreter,
       lockSha256: envSpec.lockSha256,
+      ...(envSpec.groups?.length ? { groups: effectiveGroups } : {}),
       durationMs: Date.now() - started,
     };
   } finally {
@@ -385,4 +589,103 @@ export async function resolvePythonLaunch(paths, envSpec, scriptKey, { env = pro
     dependencyLockSha256: envSpec.lockSha256,
     instruction: `run "oq prepare ${envSpec.id}" after user confirmation`,
   });
+}
+
+export async function execInEnvironment(
+  paths,
+  envSpec,
+  commandArgs,
+  {
+    env = process.env,
+    platform = process.platform,
+    arch = process.arch,
+    cwd = paths.workspaceRoot,
+    groups = [],
+    spawn = spawnSync,
+    stdio = "inherit",
+  } = {},
+) {
+  if (!Array.isArray(commandArgs) || commandArgs.length === 0) {
+    throw new Error(`exec requires command arguments after "--" (for example: oq exec ${envSpec.id} -- script.py)`);
+  }
+  const normalizedGroups = normalizeEnvGroups(envSpec, groups);
+  const status = await inspectEnvironment(paths, envSpec, { env, platform, arch, groups: normalizedGroups });
+  if (status.state === "unsupported_platform") {
+    throw new PolicyError(status.reason, "UNSUPPORTED_PLATFORM");
+  }
+  if (status.state !== "prepared") {
+    const groupHint = status.missingGroups?.length
+      ? ` ${status.missingGroups.map((g) => `--group ${g}`).join(" ")}`
+      : "";
+    throw new EnvironmentNotPreparedError(
+      envSpec.id,
+      status.state,
+      `Environment "${envSpec.id}" is ${status.state}. Ask the user for confirmation and run "oq prepare ${envSpec.id}${groupHint}" before executing.`,
+    );
+  }
+
+  const projectDir = path.join(paths.assetsRoot, envSpec.projectDir);
+  const lockPath = path.join(projectDir, envSpec.lockFile);
+  const lockBytes = await fs.readFile(lockPath);
+  const actualLockSha = sha256Buffer(lockBytes);
+  if (actualLockSha !== envSpec.lockSha256) {
+    throw new Error(`Bundled lock digest mismatch for ${envSpec.id}: expected ${envSpec.lockSha256}, got ${actualLockSha}`);
+  }
+  const resolvedCwd = path.resolve(cwd);
+  const cwdStat = await fs.stat(resolvedCwd).catch(() => null);
+  if (!cwdStat || !cwdStat.isDirectory()) {
+    throw new Error(`Working directory does not exist or is not a directory: ${resolvedCwd}`);
+  }
+
+  const baseEnv = allowlistedEnv(env, ALLOWED_EXEC_ENV);
+  const scriptsDir = path.join(paths.skillRoot, "scripts");
+  const threadCap = paths.executionDefaults?.threads ? String(paths.executionDefaults.threads) : null;
+  const execEnv = {
+    ...baseEnv,
+    OPENQUANTUM_SDK_ID: envSpec.id,
+    OPENQUANTUM_LOCK_SHA256: envSpec.lockSha256,
+    OPENQUANTUM_EVIDENCE_MODULE: path.join(scriptsDir, "evidence.py"),
+    ...(threadCap
+      ? {
+          OMP_NUM_THREADS: threadCap,
+          OPENBLAS_NUM_THREADS: threadCap,
+          MKL_NUM_THREADS: threadCap,
+          NUMEXPR_NUM_THREADS: threadCap,
+          VECLIB_MAXIMUM_THREADS: threadCap,
+        }
+      : {}),
+  };
+
+  let command;
+  let args;
+  if (envSpec.language === "julia") {
+    command = status.interpreter;
+    args = ["--startup-file=no", `--project=${projectDir}`, ...commandArgs];
+    execEnv.JULIA_DEPOT_PATH = env.OPENQUANTUM_JULIA_DEPOT_PATH || path.join(paths.cacheRoot, "julia-depot");
+    if (threadCap) execEnv.JULIA_NUM_THREADS = threadCap;
+  } else {
+    command = status.interpreter;
+    args = ["-B", ...commandArgs];
+    execEnv.UV_PROJECT_ENVIRONMENT = status.cacheDir;
+    execEnv.PYTHONPATH = scriptsDir;
+    execEnv.PYTHONNOUSERSITE = "1";
+  }
+
+  const timeoutMs = paths.executionDefaults?.timeoutMs ?? 600_000;
+  const run = await spawn(command, args, {
+    cwd: resolvedCwd,
+    env: execEnv,
+    stdio,
+    ...(timeoutMs > 0 ? { timeout: timeoutMs } : {}),
+  });
+  if (run.error) {
+    throw new Error(`Failed to execute ${envSpec.id} (${command}): ${run.error.message}`);
+  }
+  return {
+    exitCode: typeof run.status === "number" ? run.status : 1,
+    stdout: run.stdout ?? null,
+    stderr: run.stderr ?? null,
+    interpreter: command,
+    envId: envSpec.id,
+  };
 }

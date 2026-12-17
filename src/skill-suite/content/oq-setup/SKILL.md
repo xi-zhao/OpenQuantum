@@ -8,19 +8,25 @@ disable-model-invocation: true
 
 Inspect local prerequisites, manage non-secret `~/.openquantum/config.json`, safely guide configuration of external API/service tokens (literature APIs, quantum cloud vendors, proxies), and optionally scaffold research/learning discipline files. Do **not** install heavy Python, Julia, or Lean toolchains during setup unless the user explicitly asks to prepare a specific environment.
 
-## Step 1: Read-Only Local Toolchain & Config Probe
+## Step 1: Read-Only Local Toolchain, Host & Config Probe
 
-Run read-only checks via the host shell:
-- `node --version` (requires Node >= 24 for `oq.mjs`)
-- `uv --version` (required for locked Python SDK environments)
-- `julia --version` (optional, for Julia quantum SDKs)
-- `lean --version` and `lake --version` (optional, for `lean-verify` pinned Lean 4.35.0)
-- Effective OpenQuantum config (if `oq-mode` is installed beside this skill):
-  `node <abs-path-to-oq-mode>/scripts/oq.mjs inspect --config`
+Run a single non-blocking read-only probe via the host shell (assuming `oq-mode` is installed beside this skill):
+- `node <abs-path-to-oq-mode>/scripts/oq.mjs doctor`
+  Reports platform, Node (>= 24), `uv`, `julia`, `lean`, `lake` availability/versions, effective `~/.openquantum/config.json`, 202-capability catalog, bundled/prepared SDK counts, and Skill Suite installation state across Codex, Claude Code, OpenCode, Antigravity, and Cursor.
 - Check presence (set vs unset ONLY — **never print secret values**) of relevant external env vars the user cares about (e.g., `OPENALEX_API_KEY`, `USER_EMAIL`, `SEMANTIC_SCHOLAR_API_KEY`, `IBM_QUANTUM_TOKEN`, `IONQ_API_KEY`, `PASQAL_PROJECT_ID`, `IQM_TOKEN`).
 - Check existing workspace convention files (`CONTEXT.md`, `GLOSSARY.md`, `CONVENTIONS.md`, `decisions/`, `experiments/trail.tsv`).
 
-## Step 2: Configure Non-Secret Preferences (`~/.openquantum/config.json`)
+## Step 2: Cross-Host Skill Suite Installation (Optional)
+
+When the user wants to install, refresh, or remove the 6-skill suite across supported coding agents (Codex, Claude Code, OpenCode, Antigravity, Cursor):
+- Preview first with `--dry-run`, then run after user confirmation:
+  `node <abs-path-to-oq-mode>/scripts/oq.mjs install --host codex|claude|opencode|antigravity|cursor|all`
+- Custom directory target: add `--target <dir>`.
+- Clean removal (deletes only OpenQuantum skills, leaving third-party skills intact):
+  `node <abs-path-to-oq-mode>/scripts/oq.mjs uninstall --host codex|claude|opencode|antigravity|cursor|all`
+- The installer refuses symbolic links, prunes retired OpenQuantum skill directories, and preserves third-party skills.
+
+## Step 3: Configure Non-Secret Preferences (`~/.openquantum/config.json`)
 
 Confirm the user's preferences before writing:
 - Cache directory (`cacheDir`, default `~/.openquantum/cache`, overridable via `OPENQUANTUM_CACHE_DIR`).
@@ -39,7 +45,7 @@ Write `~/.openquantum/config.json` atomically with **only non-secret fields**:
 }
 ```
 
-## Step 3: Safe External Link & API Token Configuration
+## Step 4: Safe External Link & API Token Configuration
 
 When the user wants to configure tokens for external links or services (literature APIs for `literature-check`, quantum cloud metadata/hardware APIs, or institutional endpoints):
 
@@ -56,12 +62,11 @@ When the user wants to configure tokens for external links or services (literatu
    - Prefer having the user enter secrets interactively in their own terminal rather than pasting raw tokens into chat transcripts whenever possible.
 3. **Clarify cloud QPU safety gate**: configuring a vendor token does **not** auto-enable real cloud QPU job submission; `oq.mjs` keeps cloud submission disabled in v0, and any real hardware submit/cancel/delete always requires explicit per-action user authorization.
 
-## Step 4: Optional Workspace Scaffolding & Readback Verification
+## Step 5: Optional Workspace Scaffolding & Readback Verification
 
 1. Only if the user asks to scaffold discipline files in a project/study folder (and respecting any existing `CONTEXT.md` or ADR structure):
    - Research workspace: `CONVENTIONS.md`, `decisions/`, `experiments/trail.tsv` (from `../oq-mode/templates/`).
    - Learning workspace: `MISSION.md`, `RESOURCES.md`, `CONVENTIONS.md`, `learning-records/`, `lessons/`, `labs/`, `NOTES.md`.
-2. **Mandatory readback verification**: run BOTH:
-   - `node <abs-path-to-oq-mode>/scripts/oq.mjs inspect --config`
-   - `node <abs-path-to-oq-mode>/scripts/oq.mjs inspect --list`
-   Confirm exit code `0`, effective `cacheRoot`, `prohibited` list, `executionDefaults`, and catalog count (`202` capabilities). Report exact versions, non-secret paths, and env-var presence (`set`/`unset` only).
+2. **Mandatory readback verification**: run:
+   - `node <abs-path-to-oq-mode>/scripts/oq.mjs doctor`
+   Confirm exit code `0`, toolchain versions, effective `cacheRoot`, `prohibited` list, `executionDefaults`, catalog count (`202` capabilities), bundled/prepared SDK counts, and host installation status. Report exact versions, non-secret paths, and env-var presence (`set`/`unset` only).

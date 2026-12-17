@@ -7,29 +7,59 @@ import {
   normalizeAuditRequest,
   REQUEST_DIGEST_VERSION,
 } from "../../../.agents/skills/quantum-information-audit/validators/state-math.mjs";
+import { ALGORITHM_GROUPS } from "../../lib/algorithm-environment.mjs";
 import { readSdkLibraries } from "../../lib/sdk-access.mjs";
 
-const BUNDLED_ENVS = Object.freeze([
-  {
-    id: "quantum-circuit-verification",
-    sourceDir: ".agents/skills/quantum-circuit-verification",
-    scripts: {
-      bridge: { source: "mcp/bridge.py", target: "bridge.py" },
-      reference: { source: "validators/reference.py", target: "reference.py" },
-    },
+// Matches scripts/setup-paper-tools.mjs ABI overrides for older Python packages.
+const PYTHON_VERSION_OVERRIDES = Object.freeze({
+  "mrmustard-optics": "3.11",
+  "mindquantum-differentiable": "3.11",
+  "qcover-optimization": "3.10",
+  "pychemiq-chemistry": "3.10",
+  "qcompute-simulation": "3.10",
+  "netqasm-network": "3.10",
+  "spinqit-simulation": "3.10",
+  "qutrunk-simulation": "3.10",
+});
+
+// Matches scripts/setup-paper-tools.mjs native wheel platform support matrices.
+const PLATFORM_OVERRIDES = Object.freeze({
+  "cudaq-simulation": ["linux-x64", "linux-arm64", "darwin-arm64"],
+  "mimiq-simulation": ["darwin-arm64", "linux-x64", "win32-x64"],
+});
+
+// Bundled deterministic runtime scripts for strict-contract experiments.
+const BUNDLED_EXPERIMENT_SCRIPTS = Object.freeze({
+  "quantum-circuit-verification": {
+    bridge: { source: "mcp/bridge.py", target: "bridge.py" },
+    reference: { source: "validators/reference.py", target: "reference.py" },
   },
-  {
-    id: "qec-memory-experiment",
-    sourceDir: ".agents/skills/qec-memory-experiment",
-    scripts: {
-      bridge: { source: "mcp/bridge.py", target: "bridge.py" },
-      replay: { source: "validators/replay.py", target: "replay.py" },
-    },
+  "qec-memory-experiment": {
+    bridge: { source: "mcp/bridge.py", target: "bridge.py" },
+    replay: { source: "validators/replay.py", target: "replay.py" },
   },
+});
+
+// SDKs intentionally NOT bundled as standalone pure uv/Julia locks:
+// - GPL-3.0-only wrapper (mitiq-error-mitigation)
+// - Native/custom post-install steps (pairinteraction-rydberg DB, qpanda-qubo native C++ build)
+// - Separate Lean 4 template bundled under lean-verify/assets/lean/
+// - sourceProject / native C++ builds (handled in repo setup-sdk.mjs)
+const EXCLUDED_FROM_LOCK_BUNDLE = new Set([
+  "mitiq-error-mitigation",
+  "pairinteraction-rydberg",
+  "qpanda-qubo",
 ]);
 
 function sha256(bytes) {
   return createHash("sha256").update(bytes).digest("hex");
+}
+
+function isBundleableSdk(sdk) {
+  if (EXCLUDED_FROM_LOCK_BUNDLE.has(sdk.id)) return false;
+  if (sdk.language === "lean" || sdk.language === "native" || sdk.nativeProject) return false;
+  if (sdk.sourceProject) return false;
+  return sdk.language === "python" || sdk.language === "julia";
 }
 
 export async function buildEnvAssets({ root, modeOutputDir }) {
@@ -50,39 +80,60 @@ export async function buildEnvAssets({ root, modeOutputDir }) {
   );
 
   const sdkLibraries = await readSdkLibraries(root);
-  const sdkById = new Map(sdkLibraries.map((entry) => [entry.id, entry]));
   const environments = {};
 
-  for (const spec of BUNDLED_ENVS) {
-    const sdk = sdkById.get(spec.id);
-    if (!sdk) throw new Error(`Bundled env "${spec.id}" missing from .agents/sdk-libraries.json`);
-    const sourceRoot = path.join(root, spec.sourceDir);
-    const targetRoot = path.join(assetsRoot, "envs", spec.id);
+  for (const sdk of sdkLibraries) {
+    if (!isBundleableSdk(sdk)) continue;
+    const isJulia = sdk.language === "julia";
+    const sourceRel = sdk.id === "quantum-algorithms"
+      ? "examples/quantum-algorithms"
+      : `.agents/skills/${sdk.id}`;
+    const sourceRoot = path.join(root, sourceRel);
+    const targetRoot = path.join(assetsRoot, "envs", sdk.id);
     await fs.mkdir(targetRoot, { recursive: true });
 
-    const manifestBytes = await fs.readFile(path.join(sourceRoot, "pyproject.toml"));
-    const lockBytes = await fs.readFile(path.join(sourceRoot, "uv.lock"));
-    await fs.writeFile(path.join(targetRoot, "pyproject.toml"), manifestBytes);
-    await fs.writeFile(path.join(targetRoot, "uv.lock"), lockBytes);
+    const manifestFile = isJulia ? "Project.toml" : "pyproject.toml";
+    const lockFile = isJulia ? "Manifest.toml" : "uv.lock";
+    const manifestBytes = await fs.readFile(path.join(sourceRoot, manifestFile));
+    const lockBytes = await fs.readFile(path.join(sourceRoot, lockFile));
+    await fs.writeFile(path.join(targetRoot, manifestFile), manifestBytes);
+    await fs.writeFile(path.join(targetRoot, lockFile), lockBytes);
 
     const scriptMap = {};
-    for (const [key, item] of Object.entries(spec.scripts)) {
-      await fs.copyFile(path.join(sourceRoot, item.source), path.join(targetRoot, item.target));
-      scriptMap[key] = item.target;
+    const extraScripts = BUNDLED_EXPERIMENT_SCRIPTS[sdk.id] ?? null;
+    if (extraScripts) {
+      for (const [key, item] of Object.entries(extraScripts)) {
+        await fs.copyFile(path.join(sourceRoot, item.source), path.join(targetRoot, item.target));
+        scriptMap[key] = item.target;
+      }
     }
-    environments[spec.id] = {
-      id: spec.id,
+
+    environments[sdk.id] = {
+      id: sdk.id,
       language: sdk.language,
-      pythonVersion: sdk.pythonVersion ?? "3.12",
-      juliaVersion: sdk.juliaVersion ?? null,
-      projectDir: `envs/${spec.id}`,
-      lockFile: "uv.lock",
+      pythonVersion: isJulia ? null : (sdk.pythonVersion ?? PYTHON_VERSION_OVERRIDES[sdk.id] ?? "3.12"),
+      juliaVersion: isJulia ? (sdk.juliaVersion ?? "1.12.7") : null,
+      projectDir: `envs/${sdk.id}`,
+      manifestFile,
+      lockFile,
       lockSha256: sha256(lockBytes),
       manifestSha256: sha256(manifestBytes),
       modules: sdk.modules,
-      platforms: null,
+      platforms: PLATFORM_OVERRIDES[sdk.id] ?? null,
+      ...(sdk.id === "quantum-algorithms"
+        ? {
+            groups: [...ALGORITHM_GROUPS],
+            groupImplications: { chemistry: ["tensor"] },
+          }
+        : {}),
       scripts: scriptMap,
     };
+  }
+
+  for (const requiredId of ["quantum-circuit-verification", "qec-memory-experiment"]) {
+    if (!Object.hasOwn(environments, requiredId)) {
+      throw new Error(`Required core environment "${requiredId}" missing from bundled manifest`);
+    }
   }
 
   await fs.writeFile(
@@ -91,7 +142,7 @@ export async function buildEnvAssets({ root, modeOutputDir }) {
     "utf8",
   );
 
-  // Write the 3 canonical killer-scenario example requests for smoke tests and user demos.
+  // Write canonical example requests for smoke tests and user demos.
   const qgsFixture = JSON.parse(
     await fs.readFile(path.join(root, ".agents/skills/quantum-ground-state/evals/fixtures/requests/protocol-fixture.json"), "utf8"),
   );
@@ -153,5 +204,5 @@ export async function buildEnvAssets({ root, modeOutputDir }) {
   await fs.writeFile(path.join(assetsRoot, "examples/density-matrix-bell-request.json"), `${JSON.stringify(bellRequest, null, 2)}\n`);
   await fs.writeFile(path.join(assetsRoot, "examples/density-matrix-bell-facts.json"), `${JSON.stringify(bellFacts, null, 2)}\n`);
 
-  return { bundledEnvIds: Object.keys(environments) };
+  return { bundledEnvIds: Object.keys(environments).sort() };
 }

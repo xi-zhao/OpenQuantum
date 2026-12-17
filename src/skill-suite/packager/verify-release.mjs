@@ -127,6 +127,66 @@ export async function verifySkillSuiteRelease(skillsRoot) {
   assert.ok(domainCards.length >= 6 && domainCards.length <= 12, `Gate 3 failed: expected curated-only domains/, got ${domainCards.length} files`);
   assert.equal(domainCards.includes("mitiq-error-mitigation.md"), false, "Gate 3 failed: GPL mitiq card must not be bundled");
 
+  const envManifest = JSON.parse(await fs.readFile(path.join(modeDir, "assets/envs/manifest.json"), "utf8"));
+  assert.equal(envManifest.schemaVersion, 1, "Gate 3 failed: invalid envs/manifest.json schemaVersion");
+  const envEntries = envManifest.environments ?? {};
+  const bundledEnvIds = Object.keys(envEntries).sort();
+  assert.ok(bundledEnvIds.length >= 105, `Gate 3 failed: expected >= 105 bundled community SDKs, got ${bundledEnvIds.length}`);
+  assert.equal(
+    Object.hasOwn(envEntries, "mitiq-error-mitigation"),
+    false,
+    "Gate 3 failed: GPL mitiq-error-mitigation must NEVER be in assets/envs/manifest.json",
+  );
+  await assert.rejects(
+    fs.access(path.join(modeDir, "assets/envs/mitiq-error-mitigation")),
+    "Gate 3 failed: GPL mitiq-error-mitigation directory must NEVER exist under assets/envs/",
+  );
+
+  // Verify 100% parity between catalog.json actions.prepare === "bundled" and envs/manifest.json keys.
+  const catalogBundledSdkIds = new Set();
+  for (const entry of catalog.entries) {
+    if (entry.actions?.prepare === "bundled") {
+      assert.ok(
+        entry.sdkId && Object.hasOwn(envEntries, entry.sdkId),
+        `Gate 3 failed: catalog entry "${entry.id}" has prepare="bundled" but sdkId "${entry.sdkId}" is missing from envs/manifest.json`,
+      );
+      catalogBundledSdkIds.add(entry.sdkId);
+    } else if (entry.sdkId) {
+      assert.equal(
+        Object.hasOwn(envEntries, entry.sdkId),
+        false,
+        `Gate 3 failed: catalog entry "${entry.id}" maps to bundled sdkId "${entry.sdkId}" but has prepare="${entry.actions?.prepare}"`,
+      );
+    }
+  }
+  assert.deepEqual(
+    [...catalogBundledSdkIds].sort(),
+    bundledEnvIds,
+    "Gate 3 failed: catalog.json prepare=\"bundled\" sdkIds must match envs/manifest.json keys 100%",
+  );
+
+  // Verify every bundled env entry ships its manifest & lock files on disk.
+  for (const [envId, spec] of Object.entries(envEntries)) {
+    assert.ok(spec.projectDir && spec.manifestFile && spec.lockFile, `Gate 3 failed: incomplete env spec for ${envId}`);
+    await fs.access(path.join(modeDir, "assets", spec.projectDir, spec.manifestFile));
+    await fs.access(path.join(modeDir, "assets", spec.projectDir, spec.lockFile));
+  }
+
+  // Verify native platform matrices and quantum-algorithms dependency groups metadata.
+  for (const platformGatedId of ["cudaq-simulation", "mimiq-simulation"]) {
+    const spec = envEntries[platformGatedId];
+    assert.ok(
+      Array.isArray(spec?.platforms) && spec.platforms.length > 0,
+      `Gate 3 failed: ${platformGatedId} must declare platform constraints in envs/manifest.json`,
+    );
+  }
+  assert.ok(
+    Array.isArray(envEntries["quantum-algorithms"]?.groups)
+      && envEntries["quantum-algorithms"].groups.includes("chemistry")
+      && envEntries["quantum-algorithms"].groupImplications?.chemistry?.includes("tensor"),
+    "Gate 3 failed: quantum-algorithms must declare groups and chemistry -> tensor implication",
+  );
+
   for (const leanFile of REQUIRED_LEAN_ASSETS) {
     await fs.access(path.join(resolvedRoot, "lean-verify/assets/lean", leanFile));
   }
@@ -175,10 +235,11 @@ export async function verifySkillSuiteRelease(skillsRoot) {
   // Gate 7: detached /tmp smoke test completely outside the repository and node_modules.
   const isolatedRoot = await fs.mkdtemp(path.join(os.tmpdir(), "oq-skill-suite-smoke-"));
   try {
-    const installedMode = path.join(isolatedRoot, "oq-mode");
+    const installedSuite = path.join(isolatedRoot, "suite");
+    const installedMode = path.join(installedSuite, "oq-mode");
     const isolatedCache = path.join(isolatedRoot, "cache");
     const isolatedWorkspace = path.join(isolatedRoot, "project");
-    await fs.cp(modeDir, installedMode, { recursive: true });
+    await fs.cp(resolvedRoot, installedSuite, { recursive: true });
     await fs.mkdir(isolatedWorkspace, { recursive: true });
 
     const oqBin = path.join(installedMode, "scripts/oq.mjs");
@@ -192,6 +253,7 @@ export async function verifySkillSuiteRelease(skillsRoot) {
     assert.equal(listRun.status, 0, `Gate 7 failed (inspect --list): ${listRun.stderr}`);
     const listPayload = JSON.parse(listRun.stdout);
     assert.equal(listPayload.domainsCount, 202, "Gate 7 failed: expected 202 catalog entries");
+    assert.ok(listPayload.bundledEnvsCount >= 105, `Gate 7 failed: expected >= 105 bundled envs, got ${listPayload.bundledEnvsCount}`);
 
     const cfgRun = runDetachedNode([oqBin, "inspect", "--config"], { cwd: isolatedWorkspace, env: smokeEnv });
     assert.equal(cfgRun.status, 0, `Gate 7 failed (inspect --config): ${cfgRun.stderr}`);
@@ -205,11 +267,95 @@ export async function verifySkillSuiteRelease(skillsRoot) {
 
     const pulserInspect = runDetachedNode([oqBin, "inspect", "pulser-dynamics"], { cwd: isolatedWorkspace, env: smokeEnv });
     assert.equal(pulserInspect.status, 0, `Gate 7 failed (inspect pulser-dynamics): ${pulserInspect.stderr}`);
-    assert.equal(JSON.parse(pulserInspect.stdout).environment.state, "not_bundled");
+    assert.equal(JSON.parse(pulserInspect.stdout).environment.state, "not_prepared");
+
+    const mitiqInspect = runDetachedNode([oqBin, "inspect", "mitiq-error-mitigation"], { cwd: isolatedWorkspace, env: smokeEnv });
+    assert.equal(mitiqInspect.status, 0, `Gate 7 failed (inspect mitiq-error-mitigation): ${mitiqInspect.stderr}`);
+    assert.equal(JSON.parse(mitiqInspect.stdout).environment.state, "not_bundled");
+
+    const dmrgInspect = runDetachedNode([oqBin, "inspect", "quantum-molecular-dmrg"], { cwd: isolatedWorkspace, env: smokeEnv });
+    assert.equal(dmrgInspect.status, 0, `Gate 7 failed (inspect quantum-molecular-dmrg): ${dmrgInspect.stderr}`);
+    const dmrgPayload = JSON.parse(dmrgInspect.stdout);
+    assert.equal(dmrgPayload.environment.state, "not_prepared");
+    assert.deepEqual(dmrgPayload.environment.requestedGroups, ["tensor", "chemistry"]);
+
+    const algInspect = runDetachedNode([oqBin, "inspect", "quantum-algorithms"], { cwd: isolatedWorkspace, env: smokeEnv });
+    assert.equal(algInspect.status, 0, `Gate 7 failed (inspect quantum-algorithms): ${algInspect.stderr}`);
+    assert.equal(JSON.parse(algInspect.stdout).domain.id, "quantum-algorithms");
 
     const qecInspect = runDetachedNode([oqBin, "inspect", "qec-memory"], { cwd: isolatedWorkspace, env: smokeEnv });
     assert.equal(qecInspect.status, 0, `Gate 7 failed (inspect qec-memory): ${qecInspect.stderr}`);
     assert.equal(JSON.parse(qecInspect.stdout).environment.state, "not_prepared");
+
+    // Verify oq exec fails closed when not_prepared (exit 1, never implicit install!).
+    const execFail = runDetachedNode([oqBin, "exec", "pulser-dynamics", "--", "-c", "print(1)"], { cwd: isolatedWorkspace, env: smokeEnv });
+    assert.equal(execFail.status, 1, `Gate 7 failed: oq exec must fail closed with exit 1 when not_prepared, got ${execFail.status}`);
+    assert.match(execFail.stderr, /ENVIRONMENT_NOT_PREPARED/);
+    await assert.rejects(
+      fs.access(path.join(isolatedCache, "envs/pulser-dynamics")),
+      "Gate 7 failed: oq exec must never implicitly install into cache",
+    );
+
+    // Verify oq doctor exits 0 and reports accurate catalog + toolchain summary.
+    const doctorRun = runDetachedNode([oqBin, "doctor"], { cwd: isolatedWorkspace, env: smokeEnv });
+    assert.equal(doctorRun.status, 0, `Gate 7 failed (doctor): ${doctorRun.stderr}`);
+    const doctorPayload = JSON.parse(doctorRun.stdout);
+    assert.equal(doctorPayload.toolchains.node.available, true);
+    assert.equal(doctorPayload.catalog.capabilitiesCount, 202);
+    assert.ok(doctorPayload.catalog.bundledEnvsCount >= 105);
+
+    // Verify oq install / uninstall --target <tmp>: 6 OQ skills installed, retired dirs pruned, non-OQ skills untouched.
+    const installTarget = path.join(isolatedRoot, "host-skills");
+    const retiredDir = path.join(installTarget, "openquantum-mode");
+    const thirdPartyDir = path.join(installTarget, "third-party-custom");
+    await fs.mkdir(retiredDir, { recursive: true });
+    await fs.writeFile(path.join(retiredDir, "SKILL.md"), "# retired\n", "utf8");
+    await fs.mkdir(thirdPartyDir, { recursive: true });
+    await fs.writeFile(path.join(thirdPartyDir, "SKILL.md"), "# keep me\n", "utf8");
+
+    const installRun = runDetachedNode([oqBin, "install", "--target", installTarget], { cwd: isolatedWorkspace, env: smokeEnv });
+    assert.equal(installRun.status, 0, `Gate 7 failed (install): ${installRun.stderr}`);
+    const afterInstall = (await fs.readdir(installTarget)).sort();
+    assert.deepEqual(
+      afterInstall,
+      [...EXPECTED_TOP_LEVEL_SKILLS, "third-party-custom"].sort(),
+      "Gate 7 failed: install must place strictly 6 OQ skills, prune retired dirs, and preserve third-party skills",
+    );
+    assert.equal(await fs.readFile(path.join(thirdPartyDir, "SKILL.md"), "utf8"), "# keep me\n");
+
+    const uninstallRun = runDetachedNode([oqBin, "uninstall", "--target", installTarget], { cwd: isolatedWorkspace, env: smokeEnv });
+    assert.equal(uninstallRun.status, 0, `Gate 7 failed (uninstall): ${uninstallRun.stderr}`);
+    const afterUninstall = (await fs.readdir(installTarget)).sort();
+    assert.deepEqual(afterUninstall, ["third-party-custom"], "Gate 7 failed: uninstall must remove only OQ skills");
+    assert.equal(await fs.readFile(path.join(thirdPartyDir, "SKILL.md"), "utf8"), "# keep me\n");
+
+    // Gate 7 ownership & symlink fail-closed checks: colliding third-party skill, regular file, and ancestor symlink.
+    const collideTarget = path.join(isolatedRoot, "collide-skills");
+    const foreignGrill = path.join(collideTarget, "grill");
+    await fs.mkdir(foreignGrill, { recursive: true });
+    await fs.writeFile(path.join(foreignGrill, "SKILL.md"), "# Third-party grill\n", "utf8");
+    await fs.writeFile(path.join(foreignGrill, "custom.txt"), "do-not-clobber\n", "utf8");
+    const collideInstall = runDetachedNode([oqBin, "install", "--target", collideTarget], { cwd: isolatedWorkspace, env: smokeEnv });
+    assert.equal(collideInstall.status, 1, "Gate 7 failed: install must refuse clobbering third-party colliding skill");
+    assert.equal(await fs.readFile(path.join(foreignGrill, "custom.txt"), "utf8"), "do-not-clobber\n");
+    const collideUninstall = runDetachedNode([oqBin, "uninstall", "--target", collideTarget], { cwd: isolatedWorkspace, env: smokeEnv });
+    assert.equal(collideUninstall.status, 0, `Gate 7 failed (uninstall skipping third-party): ${collideUninstall.stderr}`);
+    assert.equal(await fs.readFile(path.join(foreignGrill, "custom.txt"), "utf8"), "do-not-clobber\n");
+
+    const fileTarget = path.join(isolatedRoot, "file-collision");
+    await fs.mkdir(fileTarget, { recursive: true });
+    await fs.writeFile(path.join(fileTarget, "grill"), "regular-file\n", "utf8");
+    assert.equal(runDetachedNode([oqBin, "install", "--target", fileTarget], { cwd: isolatedWorkspace, env: smokeEnv }).status, 1, "Gate 7 failed: install must refuse regular file at skill path");
+    assert.equal(runDetachedNode([oqBin, "uninstall", "--target", fileTarget], { cwd: isolatedWorkspace, env: smokeEnv }).status, 1, "Gate 7 failed: uninstall must refuse regular file at skill path");
+    assert.equal(await fs.readFile(path.join(fileTarget, "grill"), "utf8"), "regular-file\n");
+
+    const victimDir = path.join(isolatedRoot, "symlink-victim");
+    const symAnchor = path.join(isolatedRoot, "sym-ancestor");
+    await fs.mkdir(victimDir, { recursive: true });
+    await fs.symlink(victimDir, symAnchor);
+    assert.equal(runDetachedNode([oqBin, "install", "--target", path.join(symAnchor, "nested")], { cwd: isolatedWorkspace, env: smokeEnv }).status, 1, "Gate 7 failed: install must refuse ancestor symlink");
+    assert.equal(runDetachedNode([oqBin, "uninstall", "--target", path.join(symAnchor, "nested")], { cwd: isolatedWorkspace, env: smokeEnv }).status, 1, "Gate 7 failed: uninstall must refuse ancestor symlink");
+    assert.deepEqual(await fs.readdir(victimDir), [], "Gate 7 failed: ancestor symlink refusal must leave victim untouched");
 
     const normalReq = path.join(installedMode, "assets/examples/qgs-normal.json");
     const normalOut = path.join(isolatedWorkspace, "experiments/qgs-normal");
@@ -263,6 +409,7 @@ export async function verifySkillSuiteRelease(skillsRoot) {
       topLevelSkills: topEntries,
       modeEntryChars: modeMd.length,
       domainsCount: listPayload.domainsCount,
+      bundledEnvsCount: bundledEnvIds.length,
       bundledPackages: releaseJson.bundledPackages,
     };
   } finally {

@@ -29,9 +29,10 @@ const noopCredentials = () => ({
 async function linkRuntimeRoot(t, distChatgptDir) {
   const dir = await fs.mkdtemp(path.join(await fs.realpath(os.tmpdir()), "oq-linked-host-root-"));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));
-  for (const name of [".agents", "examples", "src", "runtime", "packages", "distributions", "node_modules"]) {
+  for (const name of [".agents", "examples", "runtime", "packages", "distributions", "node_modules"]) {
     await fs.symlink(path.join(root, name), path.join(dir, name), "dir");
   }
+  await fs.cp(path.join(root, "src"), path.join(dir, "src"), { recursive: true });
   await fs.mkdir(path.join(dir, "dist"), { recursive: true });
   await fs.cp(distChatgptDir, path.join(dir, "dist/chatgpt"), { recursive: true });
   return dir;
@@ -109,7 +110,7 @@ test("Desktop and Codex apply isolated host presentations, exclusions, and nativ
   assert.equal(codexAfterDesktopChange.tools.some(tool => tool.name === "metriq_benchmarks"), true);
 });
 
-test("Desktop and Codex build artifacts stay mutually isolated under single-host exclusion mutations", { timeout: 120000 }, async t => {
+test("Desktop and Codex build artifacts stay mutually isolated under single-host exclusion mutations", { timeout: 240000 }, async t => {
   const work = await fs.mkdtemp(path.join(await fs.realpath(os.tmpdir()), "oq-build-isolation-"));
   t.after(() => fs.rm(work, { recursive: true, force: true }));
 

@@ -38,9 +38,9 @@ export async function loadEnvManifest(paths) {
 
 export async function findDomainEntry(paths, id) {
   const index = await loadDomainIndex(paths);
-  const entry = index.entries.find(
-    (item) => item.id === id || item.experimentId === id || item.sdkId === id,
-  );
+  const entry = index.entries.find((item) => item.id === id)
+    ?? index.entries.find((item) => item.experimentId === id)
+    ?? index.entries.find((item) => item.sdkId === id);
   if (!entry) return null;
   return {
     ...entry,

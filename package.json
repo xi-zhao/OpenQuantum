@@ -15,6 +15,9 @@
   "engines": {
     "node": ">=24"
   },
+  "bin": {
+    "oq": "./bin/oq.mjs"
+  },
   "scripts": {
     "homepage:build": "node scripts/build-homepage.mjs",
     "homepage:dev": "node scripts/preview-homepage.mjs",
@@ -81,7 +84,7 @@
     "lint": "eslint .",
     "locales:check": "node scripts/sync-ui-locales.mjs --check && node --test tests/ui-locales.test.mjs",
     "locales:sync": "node scripts/sync-ui-locales.mjs --write",
-    "check": "npm run release:check && npm run lint && npm run locales:check && npm run capability:conformance && npm run governance:audit && npm run sdk:guides:check && npm run sdk:inventory:check && npm run test:p1 && npm run harness:config",
+    "check": "npm run release:check && npm run lint && npm run locales:check && npm run capability:conformance && npm run governance:audit && npm run sdk:guides:check && npm run sdk:inventory:check && npm run skill-suite:build && npm run skill-suite:check && npm run test:p1 && npm run harness:config",
     "release:version": "node scripts/release-version.mjs",
     "release:check": "node scripts/release-version.mjs --check",
     "desktop:setup": "node scripts/setup-desktop.mjs",
@@ -122,8 +125,11 @@
     "plugin:install": "node scripts/install-codex-plugin.mjs",
     "plugin:probe": "node scripts/probe-chatgpt.mjs dist/codex-plugin/openquantum",
     "plugin:host-check": "node scripts/verify-codex-plugin-host.mjs",
+    "oq": "node bin/oq.mjs",
     "skill-suite:build": "node scripts/build-skill-suite.mjs",
     "skill-suite:check": "node scripts/build-skill-suite.mjs --verify-only",
+    "skill-suite:install": "node scripts/install-skill-suite.mjs",
+    "skill-suite:uninstall": "node scripts/install-skill-suite.mjs --uninstall",
     "skill-suite:test": "node --test tests/skill-suite-runtime.test.mjs tests/skill-suite-build.test.mjs",
     "skill-suite:live": "OPENQUANTUM_REAL_SKILL_SUITE=1 node --test tests/skill-suite-live.test.mjs",
     "sdk:list": "node scripts/sdk-access.mjs list",

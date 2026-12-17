@@ -1,4 +1,4 @@
-name: Upload verified DSH capability packages
+name: Upload verified release packages (DSH + Skill Suite)
 
 on:
   workflow_dispatch:
@@ -28,6 +28,9 @@ jobs:
   upload:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      commit: ${{ steps.verify-source.outputs.commit }}
+      release_id: ${{ steps.verify-source.outputs.release_id }}
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -48,7 +51,8 @@ jobs:
           ref: refs/tags/${{ inputs.tag }}
           persist-credentials: false
 
-      - name: Verify successful source runs and existing draft
+      - id: verify-source
+        name: Verify successful source runs and existing draft
         shell: bash
         run: |
           set -euo pipefail
@@ -71,6 +75,8 @@ jobs:
           release = gh('release', 'view', tag, '--repo', repo, '--json', 'databaseId,tagName,isDraft,isPrerelease')
           assert release['tagName'] == tag and release['isDraft'] and not release['isPrerelease']
           pathlib.Path('release-upload-context.json').write_text(json.dumps({'releaseId': release['databaseId'], 'tag': tag, 'commit': source}))
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
+              out.write(f"commit={source}\nrelease_id={release['databaseId']}\n")
           PY
 
       - uses: actions/download-artifact@v7
@@ -141,4 +147,210 @@ jobs:
           name: Release-asset-upload-${{ inputs.tag }}
           path: release-asset-upload.json
           if-no-files-found: error
+          retention-days: 14
+
+  skill-suite:
+    name: Package and upload standalone Skill Suite
+    needs: upload
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_TAG: ${{ inputs.tag }}
+      EXPECTED_COMMIT: ${{ needs.upload.outputs.commit }}
+      RELEASE_ID: ${{ needs.upload.outputs.release_id }}
+    steps:
+      - name: Validate release tag and pinned provenance inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          [[ "$EXPECTED_COMMIT" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$RELEASE_ID" =~ ^[1-9][0-9]*$ ]]
+
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        shell: bash
+        run: npm ci
+
+      - name: Build and verify standalone Skill Suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run skill-suite:build
+          npm run skill-suite:check
+
+      - name: Package Skill Suite archives and SHA-256 checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import gzip, hashlib, json, os, pathlib, stat, subprocess, tarfile, zipfile
+
+          tag = os.environ['RELEASE_TAG']
+          version = tag[1:]
+          expected_commit = os.environ['EXPECTED_COMMIT']
+          source = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
+          tagged = subprocess.check_output(['git', 'rev-parse', f'refs/tags/{tag}^{{commit}}'], text=True).strip()
+          assert source == tagged == expected_commit, (
+              f'Checked-out commit {source} does not match tag {tagged} and upload commit {expected_commit}'
+          )
+          pkg_version = json.loads(pathlib.Path('package.json').read_text(encoding='utf-8'))['version']
+          assert pkg_version == version, f'package.json version {pkg_version} != tag version {version}'
+
+          skills_root = pathlib.Path('dist/skills-suite/skills')
+          release_meta = json.loads((skills_root / 'oq-mode/assets/release.json').read_text(encoding='utf-8'))
+          assert release_meta['version'] == version
+          assert release_meta['commit'] == source, f"release.json commit {release_meta['commit']} != {source}"
+          assert release_meta['dirty'] is False, 'Skill Suite release build must come from a clean git tree'
+          expected_skills = sorted(release_meta['topLevelSkills'])
+          assert expected_skills == ['grill', 'lean-verify', 'literature-check', 'madscientists', 'oq-mode', 'oq-setup']
+
+          all_entries = sorted(skills_root.rglob('*'))
+          assert not any(p.is_symlink() for p in all_entries), 'Symlinks are not permitted in Skill Suite release archives'
+          files = [p for p in all_entries if p.is_file()]
+          assert files, 'No files found under dist/skills-suite/skills'
+
+          out_dir = pathlib.Path('dist/skills-suite-release')
+          out_dir.mkdir(parents=True, exist_ok=True)
+          base = f'openquantum-skill-suite-{version}'
+          tar_path = out_dir / f'{base}.tar.gz'
+          zip_path = out_dir / f'{base}.zip'
+          sha_path = out_dir / f'{base}.sha256'
+
+          fixed_mtime = 1767225600  # 2026-01-01T00:00:00Z
+          with tar_path.open('wb') as raw_out:
+              with gzip.GzipFile(filename='', mode='wb', fileobj=raw_out, mtime=fixed_mtime) as gz_out:
+                  with tarfile.open(fileobj=gz_out, mode='w', format=tarfile.PAX_FORMAT) as tf:
+                      for file_path in files:
+                          rel = file_path.relative_to(skills_root).as_posix()
+                          info = tf.gettarinfo(str(file_path), arcname=rel)
+                          info.uid = 0
+                          info.gid = 0
+                          info.uname = ''
+                          info.gname = ''
+                          info.mtime = fixed_mtime
+                          with file_path.open('rb') as stream:
+                              tf.addfile(info, stream)
+
+          with zipfile.ZipFile(zip_path, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+              for file_path in files:
+                  rel = file_path.relative_to(skills_root).as_posix()
+                  zinfo = zipfile.ZipInfo(rel, date_time=(2026, 1, 1, 0, 0, 0))
+                  zinfo.compress_type = zipfile.ZIP_DEFLATED
+                  mode = stat.S_IMODE(file_path.stat().st_mode)
+                  zinfo.external_attr = (stat.S_IFREG | mode) << 16
+                  zf.writestr(zinfo, file_path.read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)
+
+          def sha256_file(path):
+              h = hashlib.sha256()
+              with path.open('rb') as stream:
+                  for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+                      h.update(chunk)
+              return h.hexdigest()
+
+          lines = [
+              f'{sha256_file(tar_path)}  {tar_path.name}',
+              f'{sha256_file(zip_path)}  {zip_path.name}',
+          ]
+          sha_path.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+          PY
+          version="${RELEASE_TAG#v}"
+          (cd dist/skills-suite-release && sha256sum --check "openquantum-skill-suite-${version}.sha256")
+          tmp_extract="$(mktemp -d)"
+          trap 'rm -rf "$tmp_extract"' EXIT
+          tar -xzf "dist/skills-suite-release/openquantum-skill-suite-${version}.tar.gz" -C "$tmp_extract"
+          node --input-type=module -e "import { verifySkillSuiteRelease } from './src/skill-suite/packager/verify-release.mjs'; const summary = await verifySkillSuiteRelease(process.argv[1]); console.log(JSON.stringify(summary));" "$tmp_extract"
+          python3 - <<'PY'
+          import os, pathlib, tarfile, zipfile
+
+          version = os.environ['RELEASE_TAG'][1:]
+          out_dir = pathlib.Path('dist/skills-suite-release')
+          base = f'openquantum-skill-suite-{version}'
+          with tarfile.open(out_dir / f'{base}.tar.gz', 'r:gz') as tf:
+              tar_names = sorted(m.name for m in tf.getmembers() if m.isfile())
+          with zipfile.ZipFile(out_dir / f'{base}.zip', 'r') as zf:
+              assert zf.testzip() is None
+              zip_names = sorted(zf.namelist())
+          assert tar_names == zip_names and 'oq-mode/scripts/oq.mjs' in tar_names
+          PY
+
+      - name: Upload verified Skill Suite assets to draft release
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, subprocess
+
+          repo, tag = os.environ['GH_REPO'], os.environ['RELEASE_TAG']
+          version = tag[1:]
+          release_id = int(os.environ['RELEASE_ID'])
+          expected_commit = os.environ['EXPECTED_COMMIT']
+          source = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
+          assert source == expected_commit
+          def gh(*args):
+              return json.loads(subprocess.check_output(['gh', *args], text=True))
+          def draft():
+              value = gh('api', f'repos/{repo}/releases/{release_id}')
+              assert value['draft'] and not value['prerelease'] and value['tag_name'] == tag
+              return value
+
+          # Validate draft release once up front before uploading any Skill Suite assets.
+          draft()
+
+          out_dir = pathlib.Path('dist/skills-suite-release')
+          base = f'openquantum-skill-suite-{version}'
+          names = [f'{base}.tar.gz', f'{base}.zip', f'{base}.sha256']
+          verified = []
+          for name in names:
+              file_path = out_dir / name
+              assert file_path.is_file() and not file_path.is_symlink()
+              h = hashlib.sha256()
+              with file_path.open('rb') as stream:
+                  for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+                      h.update(chunk)
+              verified.append({'name': name, 'size': file_path.stat().st_size, 'sha256': h.hexdigest(), 'path': str(file_path)})
+
+          for item in verified:
+              assets = draft()['assets']
+              existing = next((a for a in assets if a['name'] == item['name']), None)
+              if existing and existing['state'] == 'starter' and existing['size'] == 0:
+                  subprocess.run(['gh', 'api', '--method', 'DELETE', f'repos/{repo}/releases/assets/{existing["id"]}'], check=True)
+                  existing = None
+              if existing:
+                  assert existing['state'] == 'uploaded' and existing['size'] == item['size'] and existing['digest'] == 'sha256:' + item['sha256']
+              else:
+                  subprocess.run(['gh', 'release', 'upload', tag, item['path'], '--repo', repo], check=True)
+              uploaded = next(a for a in draft()['assets'] if a['name'] == item['name'])
+              assert uploaded['state'] == 'uploaded' and uploaded['size'] == item['size'] and uploaded['digest'] == 'sha256:' + item['sha256']
+              print(item['name'], item['sha256'], 'verified on GitHub')
+
+          pathlib.Path('dist/skills-suite-release/skill-suite-release-upload.json').write_text(
+              json.dumps({'releaseId': release_id, 'tag': tag, 'version': version, 'commit': source, 'published': False, 'assets': [{k: v for k, v in a.items() if k != 'path'} for a in verified]}, indent=2) + '\n',
+              encoding='utf-8',
+          )
+          PY
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: OpenQuantum-skill-suite-${{ inputs.tag }}
+          path: |
+            dist/skills-suite-release/openquantum-skill-suite-*.tar.gz
+            dist/skills-suite-release/openquantum-skill-suite-*.zip
+            dist/skills-suite-release/openquantum-skill-suite-*.sha256
+            dist/skills-suite-release/skill-suite-release-upload.json
+          if-no-files-found: error
+          compression-level: 0
           retention-days: 14

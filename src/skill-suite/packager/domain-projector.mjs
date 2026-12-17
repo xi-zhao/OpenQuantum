@@ -24,7 +24,7 @@ const CLI_VERIFY_CAPABILITIES = new Set([
   "quantum-information-audit",
 ]);
 
-const BUNDLED_ENV_IDS = new Set([
+const DEFAULT_BUNDLED_ENV_IDS = Object.freeze([
   "quantum-circuit-verification",
   "qec-memory-experiment",
 ]);
@@ -201,10 +201,10 @@ function resolveSdkMapping(id, { sdkById, algorithmEntries }) {
   };
 }
 
-function buildActions({ id, sdkId, multiSdk, hasL3Validator }) {
+function buildActions({ id, sdkId, multiSdk, hasL3Validator, bundledEnvSet }) {
   const prepare = id === "quantum-ground-state"
     ? "not_required"
-    : sdkId && BUNDLED_ENV_IDS.has(sdkId)
+    : sdkId && bundledEnvSet.has(sdkId)
       ? "bundled"
       : (sdkId || multiSdk)
         ? "not_bundled"
@@ -230,7 +230,9 @@ export async function projectDomains({
   outputDomainsDir,
   outputCatalogPath,
   commit,
+  bundledEnvIds = DEFAULT_BUNDLED_ENV_IDS,
 }) {
+  const bundledEnvSet = new Set(bundledEnvIds);
   await fs.mkdir(outputDomainsDir, { recursive: true });
   await fs.mkdir(path.dirname(outputCatalogPath), { recursive: true });
 
@@ -325,6 +327,7 @@ export async function projectDomains({
       sdkId: mapping.sdkId,
       multiSdk: mapping.multiSdk,
       hasL3Validator,
+      bundledEnvSet,
     });
     const sdk = mapping.sdkId ? sdkById.get(mapping.sdkId) ?? null : null;
 
