@@ -81,7 +81,7 @@
     "lint": "eslint .",
     "locales:check": "node scripts/sync-ui-locales.mjs --check && node --test tests/ui-locales.test.mjs",
     "locales:sync": "node scripts/sync-ui-locales.mjs --write",
-    "check": "npm run release:check && npm run lint && npm run locales:check && npm run capability:conformance && npm run governance:audit && npm run sdk:guides:check && npm run sdk:inventory:check && npm run test:p1 && npm run harness:config",
+    "check": "npm run release:check && npm run lint && npm run locales:check && npm run capability:conformance && npm run governance:audit && npm run sdk:guides:check && npm run sdk:inventory:check && npm run skill-suite:build && npm run skill-suite:check && npm run test:p1 && npm run harness:config",
     "release:version": "node scripts/release-version.mjs",
     "release:check": "node scripts/release-version.mjs --check",
     "desktop:setup": "node scripts/setup-desktop.mjs",
