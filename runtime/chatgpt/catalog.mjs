@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import { realpathSync } from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
@@ -71,9 +72,29 @@ export function resolveHostProfile(options = {}) {
   };
 }
 
+function canonicalPath(value) {
+  try {
+    return realpathSync(value);
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+    const parent = path.dirname(value);
+    if (parent === value) return value;
+    return path.join(canonicalPath(parent), path.basename(value));
+  }
+}
+
 export function containedPath(root, relative) {
-  const resolved = path.resolve(root, relative);
-  if (resolved === root || !resolved.startsWith(`${path.resolve(root)}${path.sep}`)) {
+  if (typeof relative !== "string" || !relative || relative.includes("\0") || path.isAbsolute(relative)) {
+    throw new Error(`Path must stay inside the source tree: ${relative}`);
+  }
+  const resolvedRoot = path.resolve(root);
+  const resolved = path.resolve(resolvedRoot, relative);
+  if (resolved === resolvedRoot || !resolved.startsWith(`${resolvedRoot}${path.sep}`)) {
+    throw new Error(`Path must stay inside the source tree: ${relative}`);
+  }
+  const realRoot = canonicalPath(resolvedRoot);
+  const realTarget = canonicalPath(resolved);
+  if (realTarget === realRoot || !realTarget.startsWith(`${realRoot}${path.sep}`)) {
     throw new Error(`Path must stay inside the source tree: ${relative}`);
   }
   return resolved;

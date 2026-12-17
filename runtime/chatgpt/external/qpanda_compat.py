@@ -78,7 +78,7 @@ def install_runtime_adapters(upstream, runtime):
         return await query_task(task_id, include_results=True)
 
     async def list_known_tasks(limit=10):
-        if not isinstance(limit, int) or not 1 <= limit <= 100:
+        if type(limit) is not int or not 1 <= limit <= 100:
             raise ValueError("limit must be between 1 and 100")
         ids = list(runtime._task_managers)
         return {"status": "success", "scope": "current_session",

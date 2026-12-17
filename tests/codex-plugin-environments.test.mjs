@@ -298,8 +298,8 @@ test("external installer cancellation reaps a build child that ignores TERM befo
     await fs.rm(directory, { recursive: true, force: true });
   });
   const pidFile = path.join(directory, "build.pid"), file = path.join(directory, "job.json");
-  await fs.writeFile(path.join(directory, "uv"), `#!${process.execPath}\nconst {spawn}=require('node:child_process');\nconst code="process.on('SIGTERM',()=>{});require('node:fs').writeFileSync(process.env.BUILD_PID,String(process.pid));setInterval(()=>{},1000)";\nspawn(process.execPath,['-e',code],{stdio:'inherit'});process.on('SIGTERM',()=>{});setInterval(()=>{},1000);\n`, { mode: 0o700 });
-  const manager = { root: project, environment: { ...process.env, PATH: `${directory}:${process.env.PATH}`, BUILD_PID: pidFile, OPENQUANTUM_PYTHON_ENV_ROOT: path.join(directory, "environments") },
+  await fs.writeFile(path.join(directory, "uv"), `#!${process.execPath}\nconst {spawn}=require('node:child_process');\nconst code="process.on('SIGTERM',()=>{});require('node:fs').writeFileSync(process.argv[1],String(process.pid));setInterval(()=>{},1000)";\nspawn(process.execPath,['-e',code,${JSON.stringify(pidFile)}],{stdio:'inherit'});process.on('SIGTERM',()=>{});setInterval(()=>{},1000);\n`, { mode: 0o700 });
+  const manager = { root: project, environment: { ...process.env, PATH: `${directory}:${process.env.PATH}`, OPENQUANTUM_PYTHON_ENV_ROOT: path.join(directory, "environments") },
     entry: async () => ({}), file: () => file,
     read: async () => JSON.parse(await fs.readFile(file, "utf8")), write: async (_id, value) => fs.writeFile(file, JSON.stringify(value)) };
   await manager.write("mcp-qiskit", { job: { id: "cancel-fixture", operation: "install", status: "starting" } });

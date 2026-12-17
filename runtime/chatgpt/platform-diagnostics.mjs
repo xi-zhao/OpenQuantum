@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -9,14 +10,29 @@ import { Settings, skillEnabled } from "../../src/settings/codex/application.mjs
 
 // Called by the Skill with the host's existing code Tool. This is a bounded
 // diagnostic, not a new scientific Tool or a second Agent runtime.
-export async function diagnoseCodex({ root, pluginRoot, environment = process.env }) {
+export async function diagnoseCodex({ root, pluginRoot, environment = process.env, realHome } = {}) {
   const backend = await createBackend({ root });
   const checks = [];
   const add = (id, layer, status, evidence, nextAction) => checks.push({ id, layer, required: true, status, evidence: [evidence], ...(nextAction ? { nextAction } : {}) });
   try {
-    const settings = new Settings({ backend, directory: environment.OPENQUANTUM_PLUGIN_SETTINGS_HOME, codexHome: environment.CODEX_HOME, skillRoot: path.join(pluginRoot, "skills") });
+    const activeHome = environment.HOME || os.homedir();
+    const activeDirectory = environment.OPENQUANTUM_PLUGIN_SETTINGS_HOME || path.join(activeHome, ".openquantum/plugins/codex");
+    const activeCodexHome = environment.CODEX_HOME || path.join(activeHome, ".codex");
+    const settings = new Settings({ backend, directory: activeDirectory, codexHome: activeCodexHome, skillRoot: path.join(pluginRoot, "skills") });
     const { codex, config } = await settings.read();
     if (!skillEnabled(codex, "platform-diagnostics", settings.skillRoot)) throw new Error("用户已禁止 platform-diagnostics Skill");
+    let resolvedRealHome = realHome;
+    if (!resolvedRealHome) {
+      try { resolvedRealHome = os.userInfo().homedir || os.homedir(); } catch { resolvedRealHome = os.homedir(); }
+    }
+    const defaultDirectory = path.join(resolvedRealHome, ".openquantum/plugins/codex");
+    const defaultCodexHome = path.join(resolvedRealHome, ".codex");
+    if (path.resolve(path.dirname(settings.file)) !== path.resolve(defaultDirectory)
+        || path.resolve(path.dirname(settings.codexFile)) !== path.resolve(defaultCodexHome)) {
+      const defaultSettings = new Settings({ backend, directory: defaultDirectory, codexHome: defaultCodexHome, skillRoot: path.join(pluginRoot, "skills") });
+      const { codex: defaultCodex } = await defaultSettings.read();
+      if (!skillEnabled(defaultCodex, "platform-diagnostics", defaultSettings.skillRoot)) throw new Error("用户已禁止 platform-diagnostics Skill");
+    }
     const release = JSON.parse(await fs.readFile(path.join(root, "dist/chatgpt/release.json"), "utf8"));
     add("codex.package", "skill", "pass", `已校验固定 Tool 合同：${backend.tools.length} 个 Tool；版本 ${release.version}；摘要 ${release.contractDigest}。`);
     add("codex.policy", "skill", "pass", `只读解析设置成功；明确禁用 MCP ${config.disabledProviders.length} 项、Tool ${config.disabledTools.length} 项。未读取凭据值。`);

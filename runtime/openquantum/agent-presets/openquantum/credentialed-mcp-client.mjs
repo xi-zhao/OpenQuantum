@@ -7,10 +7,24 @@
  * enter Cordis YAML, browser snapshots, logs, or Session events.
  */
 
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { projectRoot as openQuantumProjectRoot } from "../../project-root.mjs";
 import { confinedMcpLaunch } from "./execution-boundary.mjs";
 
 import { credentialRef } from "@deepseek-ai/dsh-credentials";
 import { apply as applyMcpClient } from "@deepseek-ai/dsh-mcp-client";
+
+// Presets are copied to DSH_HOME; shared hardware guardrails stay in source.
+const {
+  BLOCKED_ACCOUNT_OPERATIONS,
+  GUARDED_HARDWARE_SERVERS,
+  classifyHardwareRisk,
+  isSafeCredentialEnvName,
+  validateHardwareToolArguments,
+} = await import(pathToFileURL(path.join(
+  openQuantumProjectRoot, "src/lib/mcp-hardware-guard.mjs",
+)).href);
 
 const ENVIRONMENT_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const MAX_CREDENTIALS = 8;
@@ -61,6 +75,11 @@ export async function resolveCredentialedMcpConfig(config, resolveCredential) {
         "credentialEnv names and references must be unique POSIX identifiers",
       );
     }
+    if (!isSafeCredentialEnvName(environmentName)) {
+      throw new TypeError(
+        `credentialEnv target ${environmentName} is a reserved runtime or loader environment variable`,
+      );
+    }
     seenEnvironmentNames.add(environmentName);
     const resolved = await resolveCredential(referenceValue);
     if (required && !resolved?.value) {
@@ -77,9 +96,70 @@ export async function resolveCredentialedMcpConfig(config, resolveCredential) {
 
   const mcpConfig = { ...source };
   delete mcpConfig.scientific;
+  delete mcpConfig.readOnly;
   delete mcpConfig.credentialEnv;
   delete mcpConfig.optionalCredentialEnv;
   return { ...mcpConfig, env };
+}
+
+/**
+ * Register tool-level and parameter-level guards scoped to one credentialed MCP
+ * server. Blocks account mutations, validates arguments/bounds, honors readOnly
+ * mode, and escalates billable/destructive external-write operations to ask.
+ */
+export function installHardwareToolGuards(ctx, config = {}) {
+  const serverName = config.serverName;
+  if (typeof serverName !== "string" || !serverName || !ctx?.tools?.guard) return;
+  const prefix = `mcp__${serverName}__`;
+  const isGuardedHardware = GUARDED_HARDWARE_SERVERS.has(serverName);
+  const parseOperation = toolName => (
+    typeof toolName === "string" && toolName.startsWith(prefix)
+      ? toolName.slice(prefix.length)
+      : null
+  );
+
+  ctx.tools.guard(exec => {
+    const operation = parseOperation(exec?.name);
+    if (!operation) return;
+    if (BLOCKED_ACCOUNT_OPERATIONS.has(operation)) {
+      return "Account management tools are blocked in OpenQuantum; configure credentials only through OpenQuantum settings.";
+    }
+    try {
+      validateHardwareToolArguments(serverName, operation, exec?.arguments ?? {});
+    } catch (error) {
+      return error.message;
+    }
+    if (isGuardedHardware) {
+      const risk = classifyHardwareRisk(serverName, operation, exec?.arguments ?? {});
+      if (risk === "external-write" && (config.readOnly === true || process.env.OPENQUANTUM_HARDWARE_WRITE_MODE === "read-only")) {
+        return `Blocked ${serverName}.${operation}: hardware MCP is in read-only mode (external-write disabled).`;
+      }
+    }
+  });
+
+  if (isGuardedHardware && typeof ctx.on === "function") {
+    ctx.on("tools/pre-execute", async (exec, next) => {
+      const decision = await next();
+      const operation = parseOperation(exec?.name);
+      if (!operation || decision.kind === "deny") return decision;
+      const risk = classifyHardwareRisk(serverName, operation, exec?.arguments ?? {});
+      if (risk === "external-write") {
+        if (config.readOnly === true || process.env.OPENQUANTUM_HARDWARE_WRITE_MODE === "read-only") {
+          return {
+            kind: "deny",
+            reason: `Blocked ${serverName}.${operation}: hardware MCP is in read-only mode (external-write disabled).`,
+          };
+        }
+        if (decision.kind === "allow") {
+          return {
+            kind: "ask",
+            reason: `此操作（${serverName}.${operation}）属于 external-write，可能提交或取消真实量子任务并消耗账户配额，需要明确确认。`,
+          };
+        }
+      }
+      return decision;
+    });
+  }
 }
 
 export async function apply(ctx, config) {
@@ -93,6 +173,7 @@ export async function apply(ctx, config) {
   const resolved = await resolveCredentialedMcpConfig(config, async (reference) =>
     credentials.resolve(credentialRef(reference)),
   );
+  installHardwareToolGuards(ctx, config);
   await applyMcpClient(ctx, { ...resolved, ...(config.scientific ? {
     command: launch.command, args: launch.args, env: { ...resolved.env, ...launch.env },
   } : {}) });
