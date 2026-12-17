@@ -58,14 +58,15 @@ export async function buildSkillSuite({
   }
 
   const modeOut = path.join(skillsOut, "oq-mode");
+  const envAssets = await buildEnvAssets({ root, modeOutputDir: modeOut });
   const domains = await projectDomains({
     root,
     contentDomainsDir: path.join(contentRoot, "domains"),
     outputDomainsDir: path.join(modeOut, "domains"),
     outputCatalogPath: path.join(modeOut, "assets/catalog.json"),
     commit: publishedRef,
+    bundledEnvIds: envAssets.bundledEnvIds,
   });
-  const envAssets = await buildEnvAssets({ root, modeOutputDir: modeOut });
   const cli = await bundleCli({ root, modeOutputDir: modeOut });
 
   // Bundle pinned Lean 4 template project files inside lean-verify/assets/lean/.

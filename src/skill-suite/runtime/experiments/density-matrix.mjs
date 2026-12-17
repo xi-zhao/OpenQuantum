@@ -21,7 +21,7 @@ const REQUIRED_CHECKS = Object.freeze([
 
 const LIMITATIONS = Object.freeze([
   "Independent verification runs in pure Node.js (zero Python dependencies) and replays Hermiticity, unit trace, PSD, purity, numerical rank, partial-transpose spectrum, and negativity.",
-  "Does not bundle the Python toqito runtime; supply request.json and state-analysis facts.json produced by toqito or an equivalent computation.",
+  "Verification does not invoke the Python toqito runtime; supply request.json and state-analysis facts.json produced by toqito (via oq prepare/exec quantum-information-audit) or an equivalent computation.",
   "Partial-transpose negativity certifies entanglement only across the selected bipartition and is not a universal separability criterion above 2x2 / 2x3 dimensions.",
 ]);
 

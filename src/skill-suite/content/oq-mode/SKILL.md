@@ -66,6 +66,6 @@ Quantum:
 
 ## Execution & CLI (`scripts/oq.mjs`)
 
-1. Discover: `node <abs-path>/scripts/oq.mjs inspect --search "<topic>"`, `inspect <id> --schema`, `inspect --config`; read `domainCard` when curated.
-2. Deterministic contracts (`qgs`, `qcec`, `qec-memory`): `oq.mjs run <exp> --input <req.json> --out <dir>` and read-only `oq.mjs verify <exp> --request <req.json> --result <dir|facts.json>`. Zero-Python `density-matrix` runs `oq.mjs verify density-matrix` directly.
-3. Lean proofs -> `../lean-verify/SKILL.md`; citations -> `../literature-check/SKILL.md`; token/env setup -> `../oq-setup/SKILL.md`. Assume no MCP or host plugin.
+1. Probe/Discover: `node <abs-path>/scripts/oq.mjs doctor`, `inspect --search "<topic>"`, `inspect <id> --schema`, `inspect --config`; read `domainCard` when curated.
+2. SDKs & Contracts: user-approved `oq.mjs prepare <id>` then `oq.mjs exec <sdk-id> -- <script>`. Contracts (`qgs`, `qcec`, `qec-memory`): `oq.mjs run <exp> --input <req.json> --out <dir>` and read-only `oq.mjs verify <exp> --request <req.json> --result <dir|facts.json>` (`density-matrix` runs `verify` zero-Python).
+3. Lean -> `../lean-verify/SKILL.md`; citations -> `../literature-check/SKILL.md`; setup -> `../oq-setup/SKILL.md`. Assume no MCP or host plugin.
