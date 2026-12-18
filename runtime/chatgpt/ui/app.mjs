@@ -16,6 +16,7 @@ const $ = selector => document.querySelector(selector);
 const filterToolbar = $("#toolbar");
 let snapshot, tab = "runtime", busy = false, app;
 let doctorSnapshot = null, doctorBusy = false, doctorError = null;
+let doctorCopyState = "idle", doctorCopiedTimer = null;
 let selectedEntry, detailPane, showDetail = false;
 let catalogScroll = 0;
 let preparationFocus = desktop && location.hash.startsWith("#skill=") ? { skillId: decodeURIComponent(location.hash.slice(7)) } : undefined;
@@ -179,6 +180,26 @@ function categoryGroups(container, items, renderItem) {
 function entryKey(item, scope) {
   return scope === "connection" ? `${scope}:${item.id}:${item.instance}` : `${scope}:${item.id}`;
 }
+function desktopStatusLabel(label) {
+  if (!desktop || !label) return label;
+  return String(label)
+    .replace("当前插件不支持", "当前暂不支持")
+    .replace("内置 Tool 已禁止", "内置工具已停用")
+    .replace("内置 Tool 允许按需使用", "已启用 · 按需调用")
+    .replace("MCP 已禁止", "服务已停用")
+    .replace("MCP 允许按需使用", "已启用 · 按需调用")
+    .replace("通过宿主 Tool 执行", "无需额外安装 · 可直接使用")
+    .replace("关联 Tool 已准备", "运行环境已就绪")
+    .replace("关联 Tool 待准备", "首次使用时按需准备")
+    .replace(/^(\d+\s*\/\s*\d+)\s*个\s*Tool\s*已准备$/, "$1 项工具已就绪");
+}
+function desktopStatusTone(item, state) {
+  if (item.supported === false || item.enabled === false || state.key === "disabled") return "muted";
+  const label = state.label ?? "";
+  if (state.key === "credentials" || /待配置|待填写|未读取|失败|中断|失效|修复|需补充/.test(label)) return "attention";
+  if (state.key === "prepared" || /已准备|无需安装|通过宿主/.test(label)) return "ready";
+  return "neutral";
+}
 function catalogItem(item, state, scope, renderBody) {
   const key = entryKey(item, scope), selected = selectedEntry === key;
   const account = accountState(item, snapshot.services ?? []);
@@ -190,12 +211,15 @@ function catalogItem(item, state, scope, renderBody) {
   row.dataset.entryId = item.id; row.dataset.entryKey = key; row.dataset.focusKey = key;
   if (selected) row.setAttribute("aria-current", "true");
   row.setAttribute("aria-controls", "catalog-detail");
+  const accountNode = element("span", account.label, `catalog-account${["missing", "unavailable"].includes(account.key) ? " attention" : ""}`);
+  accountNode.dataset.account = account.key;
+  const permissionNode = element("span", item.supported === false ? (desktop ? "暂不支持" : "当前不支持") : item.enabled === false ? "已关闭" : "允许使用", "catalog-permission");
+  permissionNode.dataset.enabled = String(item.supported !== false && item.enabled !== false);
   row.append(element("strong", item.title ?? item.id, "catalog-title"),
     element("span", shortDescription(item.description ?? item.url ?? item.command), "catalog-summary"),
-    element("span", account.label, `catalog-account${["missing", "unavailable"].includes(account.key) ? " attention" : ""}`),
-    element("span", item.supported === false ? "当前不支持" : item.enabled === false ? "已关闭" : "允许使用", "catalog-permission"));
+    accountNode, permissionNode);
   if (selected) {
-    const back = button("返回列表", () => {
+    const back = button(desktop ? "← 返回列表" : "返回列表", () => {
       showDetail = false; render();
       [...document.querySelectorAll(".catalog-item")].find(node => node.dataset.entryKey === key)?.focus({ preventScroll: true });
     }, "back-to-list quiet");
@@ -206,8 +230,9 @@ function catalogItem(item, state, scope, renderBody) {
     header.append(title);
     if (item.supported !== false) header.append(switchFor(item.enabled !== false, `允许使用 ${item.title ?? item.id}`, action,
       { text: item.enabled === false ? "已关闭" : "允许使用" }));
-    detailPane.append(back, header, element("p", item.description ?? item.url ?? item.command, "description"),
-      element("p", state.label, "hint"));
+    const statusLine = element("p", desktop ? desktopStatusLabel(state.label) : state.label, desktop ? "hint oq-desk-status-pill" : "hint");
+    if (desktop) statusLine.dataset.tone = desktopStatusTone(item, state);
+    detailPane.append(back, header, element("p", item.description ?? item.url ?? item.command, "description"), statusLine);
     const body = element("div", undefined, "catalog-settings"); renderBody(body); detailPane.append(body);
   }
   return row;
@@ -233,18 +258,18 @@ function toolRow(tool, compact = false) {
   const row = element("div", undefined, "tool-row"), info = element("div");
   const state = toolState(tool, snapshot);
   const action = tool.connectionId ? { action: "connection.tool.set", id: tool.connectionId, tool: tool.name } : { action: "tool.set", id: tool.id };
-  info.append(element("strong", tool.title), element("p", state.label, `hint ${state.key === "prepared" ? "prepared" : ""}`));
+  info.append(element("strong", tool.title), element("p", desktop ? desktopStatusLabel(state.label) : state.label, `hint ${state.key === "prepared" ? "prepared" : ""}`));
   if (!compact) row.append(info);
-  row.append(switchFor(tool.enabled, `${tool.title} Tool`, action, { text: tool.enabled ? "允许按需使用" : "已禁止" }));
+  row.append(switchFor(tool.enabled, `${tool.title} ${desktop ? "工具" : "Tool"}`, action, { text: tool.enabled ? "允许按需使用" : "已禁止" }));
   if (!tool.operationOverrides?.length) return row;
   const group = element("div"); group.append(row);
-  const details = disclosure(`tool-overrides:${tool.id}`, `关联 Tool 使用限制（${tool.operationOverrides.length}）`);
-  details.append(element("p", "保留原有的单独选择。关联 Skill、Tool 和 MCP 的禁用仍然有效。", "hint"));
+  const details = disclosure(`tool-overrides:${tool.id}`, desktop ? `细分操作限制（${tool.operationOverrides.length}）` : `关联 Tool 使用限制（${tool.operationOverrides.length}）`);
+  details.append(element("p", desktop ? "保留原有的单独选择。上级能力或服务禁用时仍会生效。" : "保留原有的单独选择。关联 Skill、Tool 和 MCP 的禁用仍然有效。", "hint"));
   for (const operation of tool.operationOverrides) {
     const control = element("div", undefined, "tool-row"), description = element("div");
     description.append(element("code", operation.id), element("p", shortDescription(operation.description), "hint"));
-    if (operation.affectedProviders.length > 1) description.append(element("p", `同名 Tool 共用此选择：${operation.affectedProviders.join("、")}`, "hint"));
-    control.append(description, switchFor(operation.enabled, `${operation.id} 关联 Tool`,
+    if (operation.affectedProviders.length > 1) description.append(element("p", `${desktop ? "同名操作" : "同名 Tool "}共用此选择：${operation.affectedProviders.join("、")}`, "hint"));
+    control.append(description, switchFor(operation.enabled, `${operation.id} ${desktop ? "关联操作" : "关联 Tool"}`,
       { action: "tool.operation.set", id: tool.id, tool: operation.id }, { text: operation.enabled ? "允许按需使用" : "已禁止" }));
     details.append(control);
   }
@@ -253,10 +278,11 @@ function toolRow(tool, compact = false) {
 }
 function providerControl(id) {
   const provider = snapshot.providers.find(item => item.id === id);
-  if (!provider) return element("p", "此 MCP 当前插件不支持。", "hint");
+  if (!provider) return element("p", desktop ? "当前环境暂不支持此服务。" : "此 MCP 当前插件不支持。", "hint");
   const native = id.startsWith("native:");
   const row = element("div", undefined, "provider-control");
-  row.append(element("span", native ? "内置 Tool" : `${provider.title} MCP`), switchFor(provider.enabled, `${provider.title} ${native ? "Tool" : "MCP"}`, { action: "provider.set", id },
+  const label = desktop ? (native ? "内置工具" : `${provider.title} 服务`) : (native ? "内置 Tool" : `${provider.title} MCP`);
+  row.append(element("span", label), switchFor(provider.enabled, label, { action: "provider.set", id },
     { text: provider.enabled ? "允许按需使用" : "已禁止" }));
   return row;
 }
@@ -291,23 +317,23 @@ function skillSetup(skill) {
   relatedCredentials(details, [...new Set([needed, ...relations.credentialServiceIds].filter(Boolean))], `skill-${skill.id}`, preferredFields);
   if (environment) details.append(environmentPanel(environment, { element, button, run, drafts: environmentDrafts, expanded: expandedGroups }));
   else if (environmentId) details.append(element("p", "环境状态未读取，请刷新后重试。", "hint"));
-  const controls = disclosure(`advanced-skill:${skill.id}`, "Tool 与 MCP 使用限制");
+  const controls = disclosure(`advanced-skill:${skill.id}`, desktop ? "工具与服务权限" : "Tool 与 MCP 使用限制");
   for (const id of relations.providerIds) controls.append(providerControl(id));
   const tools = relations.toolIds.map(id => snapshot.tools.find(tool => tool.id === id)).filter(Boolean);
   if (tools.length) {
     const pending = environmentId && !environment?.ready;
-    const list = pending ? disclosure(`skill-tools:${skill.id}`, `关联 Tool（${tools.length}）`) : element("div");
-    if (!pending) list.append(element("h4", "关联 Tool"));
+    const list = pending ? disclosure(`skill-tools:${skill.id}`, desktop ? `关联工具（${tools.length}）` : `关联 Tool（${tools.length}）`) : element("div");
+    if (!pending) list.append(element("h4", desktop ? "关联工具" : "关联 Tool"));
     for (const tool of tools) list.append(toolRow(tool));
     controls.append(list);
-  } else if (relations.usesHostTools) details.append(element("p", `通过 ${hostName} Tool 运行；调用权限由宿主管理。`, "hint"));
+  } else if (relations.usesHostTools) details.append(element("p", desktop ? "在本地工作区直接运行，调用权限遵循 Desktop 权限设置。" : `通过 ${hostName} Tool 运行；调用权限由宿主管理。`, "hint"));
   if (relations.providerIds.length || tools.length) details.append(controls);
   return details;
 }
 function renderSkills(container) {
   categoryGroups(container, skillEntries(), skill => catalogItem(skill, {
     key: skill.enabled === false ? "disabled" : "allowed",
-    label: skill.supported === false ? "当前插件不支持" : skillPreparation(skill, snapshot),
+    label: skill.supported === false ? (desktop ? "当前暂不支持" : "当前插件不支持") : skillPreparation(skill, snapshot),
   }, "skill", body => {
     if (skill.supported !== false) body.append(skillSetup(skill));
     else body.append(element("p", skill.availabilityNote, "hint"));
@@ -316,7 +342,7 @@ function renderSkills(container) {
     body.append(info);
   }));
   if (unlinkedServices().some(matches)) {
-    container.append(element("h2", "内置 Tools", "section-title"));
+    container.append(element("h2", desktop ? "内置工具" : "内置 Tools", "section-title"));
     categoryGroups(container, unlinkedServices(), serviceCard);
   }
 }
@@ -361,6 +387,73 @@ function setTab(value) {
   notice("");
   render();
 }
+function shortenHomePath(value) {
+  if (typeof value !== "string" || !value) return "";
+  return value
+    .replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, "~")
+    .replace(/^[A-Za-z]:\\Users\\[^\\]+(?=\\|$)/, "~");
+}
+function desktopDiagnosticSummary() {
+  const tc = doctorSnapshot?.toolchains;
+  const pack = entry => (entry ? { available: Boolean(entry.available), version: entry.version ?? null } : null);
+  const catalog = doctorSnapshot?.catalog ? {
+    capabilitiesCount: doctorSnapshot.catalog.capabilitiesCount,
+    bundledEnvsCount: doctorSnapshot.catalog.bundledEnvsCount,
+    preparedEnvsCount: doctorSnapshot.catalog.preparedEnvsCount,
+  } : {
+    skillsCount: skillEntries().length,
+    servicesCount: mcpEntries().length,
+  };
+  return {
+    doctorStatus: doctorError ? "unavailable" : doctorSnapshot ? "ok" : "pending",
+    platform: doctorSnapshot?.platform ?? null,
+    toolchains: {
+      node: pack(tc?.node),
+      uv: pack(tc?.uv),
+      julia: pack(tc?.julia),
+      lean: pack(tc?.lean),
+    },
+    catalog,
+    cacheRoot: shortenHomePath(doctorSnapshot?.config?.cacheRoot ?? "") || null,
+  };
+}
+async function copyDoctorDiagnostics() {
+  if (!desktop) return;
+  const payload = JSON.stringify(desktopDiagnosticSummary(), null, 2);
+  let copied = false;
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(payload);
+      copied = true;
+    }
+  } catch {
+    // Fall through to execCommand fallback for restricted iframe contexts.
+  }
+  if (!copied) {
+    try {
+      const area = document.createElement("textarea");
+      area.value = payload;
+      area.setAttribute("readonly", "");
+      area.style.cssText = "position:fixed;inset:0;width:1px;height:1px;opacity:0;pointer-events:none;";
+      document.body.append(area);
+      area.focus({ preventScroll: true });
+      area.select();
+      copied = Boolean(document.execCommand?.("copy"));
+      area.remove();
+    } catch {
+      copied = false;
+    }
+  }
+  doctorCopyState = copied ? "copied" : "failed";
+  pendingFocusKey = "doctor-copy";
+  if (doctorCopiedTimer) clearTimeout(doctorCopiedTimer);
+  doctorCopiedTimer = setTimeout(() => {
+    doctorCopyState = "idle";
+    doctorCopiedTimer = null;
+    if (snapshot && tab === "runtime") render();
+  }, 2200);
+  if (snapshot && tab === "runtime") render();
+}
 function shortToolchainVersion(entry) {
   if (!entry) return doctorBusy ? "检测中…" : "未检测";
   if (!entry.available) return "按需安装";
@@ -397,9 +490,17 @@ function renderDesktopRuntime(container) {
     element("h2", "OpenQuantum"),
     element("p", "本地优先的开源量子科研环境，支持按需准备算法与仿真依赖。", "oq-desk-sub"),
   );
-  const recheck = button(doctorBusy ? "检测中…" : "重新检测", () => { void refreshDoctor(); }, "oq-desk-recheck");
+  const actions = element("div", undefined, "oq-desk-head-actions");
+  const copyLabel = doctorCopyState === "copied" ? "已复制" : doctorCopyState === "failed" ? "复制受限" : "复制诊断";
+  const copyBtn = button(copyLabel, () => { void copyDoctorDiagnostics(); }, "oq-desk-btn oq-desk-btn-ghost");
+  copyBtn.dataset.focusKey = "doctor-copy";
+  copyBtn.dataset.state = doctorCopyState;
+  copyBtn.disabled = busy || (!doctorSnapshot && doctorBusy);
+  const recheck = button(doctorBusy ? "检测中…" : "重新检测", () => { void refreshDoctor(); }, "oq-desk-btn oq-desk-recheck");
+  recheck.dataset.focusKey = "doctor-recheck";
   recheck.disabled = doctorBusy || busy;
-  head.append(titleGroup, recheck);
+  actions.append(copyBtn, recheck);
+  head.append(titleGroup, actions);
   wrap.append(head);
 
   const toolchainSection = element("section", undefined, "oq-desk-section");
@@ -430,16 +531,21 @@ function renderDesktopRuntime(container) {
   if (doctorError) {
     toolchainSection.append(element("p", doctorError, "oq-desk-caption oq-desk-caption-error"));
   } else if (doctorSnapshot) {
-    const parts = [];
+    const displayParts = [];
+    const fullParts = [];
     if (doctorSnapshot.catalog) {
-      parts.push(`已准备 ${doctorSnapshot.catalog.preparedEnvsCount} / ${doctorSnapshot.catalog.bundledEnvsCount} 个开源 SDK 环境`);
+      const envSummary = `已准备 ${doctorSnapshot.catalog.preparedEnvsCount} / ${doctorSnapshot.catalog.bundledEnvsCount} 个开源 SDK 环境`;
+      displayParts.push(envSummary);
+      fullParts.push(envSummary);
     }
     if (doctorSnapshot.config?.cacheRoot) {
-      parts.push(`缓存目录 ${doctorSnapshot.config.cacheRoot}`);
+      const rawCacheRoot = doctorSnapshot.config.cacheRoot;
+      displayParts.push(`缓存目录 ${shortenHomePath(rawCacheRoot)}`);
+      fullParts.push(`缓存目录 ${rawCacheRoot}`);
     }
-    if (parts.length) {
-      const cap = element("p", parts.join(" · "), "oq-desk-caption");
-      cap.title = parts.join(" · ");
+    if (displayParts.length) {
+      const cap = element("p", displayParts.join(" · "), "oq-desk-caption");
+      cap.title = fullParts.join(" · ");
       toolchainSection.append(cap);
     }
   }
@@ -469,11 +575,12 @@ function renderDesktopRuntime(container) {
   navSection.append(element("h3", "能力与服务", "oq-desk-section-label"));
   const navGroup = element("div", undefined, "oq-desk-group");
   const links = [
-    ["浏览能力与开源 SDK", `${skillEntries().length} 项科研方法、算法与本地依赖`, () => setTab("skills")],
-    ["管理云服务与密钥", `${mcpEntries().length} 项外部服务连接与本机加密凭据`, () => setTab("mcp")],
+    ["skills", "浏览能力与开源 SDK", `${skillEntries().length} 项科研方法、算法与本地依赖`, () => setTab("skills")],
+    ["mcp", "管理云服务与密钥", `${mcpEntries().length} 项外部服务连接与本机加密凭据`, () => setTab("mcp")],
   ];
-  for (const [title, desc, onClick] of links) {
+  for (const [id, title, desc, onClick] of links) {
     const row = button("", onClick, "oq-desk-row oq-desk-row-action");
+    row.dataset.focusKey = `desk-nav:${id}`;
     const copy = element("div", undefined, "oq-desk-row-copy");
     copy.append(element("strong", title), element("span", desc));
     const chevron = element("span", "›", "oq-desk-chevron");
@@ -557,14 +664,14 @@ function serviceCard(server) {
       if (environment) body.append(environmentPanel(environment, { element, button, run, drafts: environmentDrafts, expanded: expandedGroups }));
       const tools = snapshot.tools.filter(tool => tool.provider === server.id);
       if (tools.length) {
-        const controls = disclosure(`provider-tools:${server.id}`, `Tools（${tools.length}）`);
+        const controls = disclosure(`provider-tools:${server.id}`, desktop ? `可用操作与权限（${tools.length}）` : `Tools（${tools.length}）`);
         for (const tool of tools) controls.append(toolRow(tool));
         body.append(controls);
       }
-      for (const skill of skillEntries().filter(item => item.relations?.providerIds.includes(server.id))) body.append(button(`关联 Skill · ${skill.title}`, () => showSkill(skill.id)));
+      for (const skill of skillEntries().filter(item => item.relations?.providerIds.includes(server.id))) body.append(button(desktop ? `查看关联能力 · ${skill.title}` : `关联 Skill · ${skill.title}`, () => showSkill(skill.id)));
     } else body.append(element("p", server.availabilityNote, "hint"));
     const info = disclosure(`provider-info:${server.id}`, "详情", "technical-details");
-    info.append(element("code", server.id), element("p", server.transport ? `${server.transport} · ${server.target ?? server.id}` : "连接由当前宿主管理", "hint"));
+    info.append(element("code", server.id), element("p", server.transport ? `${server.transport} · ${server.target ?? server.id}` : desktop ? "由 OpenQuantum 本地托管" : "连接由当前宿主管理", "hint"));
     if (server.sourceUrl) {
       try {
         const safeSource = validateSafeUrl(server.sourceUrl);
@@ -620,7 +727,7 @@ function render() {
   $("#refresh").hidden = false;
   if (!snapshot) {
     const empty = element("div", undefined, "empty");
-    empty.append(element("h2", "暂时无法读取设置"), element("p", "请检查插件连接后刷新。已有配置不会因此改变。", "hint"), button("重新读取", () => run({ action: "snapshot" }), "primary"));
+    empty.append(element("h2", "暂时无法读取设置"), element("p", desktop ? "请点击重新读取重试，已有配置不会受影响。" : "请检查插件连接后刷新。已有配置不会因此改变。", "hint"), button("重新读取", () => run({ action: "snapshot" }), "primary"));
     $("#content").replaceChildren(empty); return;
   }
   const oldCatalog = $(".catalog-pane"), oldDetail = $(".detail-pane");
@@ -642,14 +749,14 @@ function render() {
   }[tab];
   $("#page-title").textContent = intro[0]; $("#page-description").textContent = intro[1];
   $("#page-description").hidden = !intro[1];
-  $("#settings-scope").hidden = tab === "runtime" || !snapshot.scope;
+  $("#settings-scope").hidden = desktop || tab === "runtime" || !snapshot.scope;
   $("#settings-scope").textContent = snapshot.scope ? `生效范围：${snapshot.scope}。已保存的设置在关闭面板后仍会保留。` : "";
   filterToolbar.hidden = tab === "runtime";
-  $("#search").placeholder = "搜索名称或用途";
-  $("#search").setAttribute("aria-label", tab === "mcp" ? "搜索 MCP" : "搜索 Skills");
+  $("#search").placeholder = desktop ? (tab === "mcp" ? "搜索云服务或凭据…" : "搜索科研方法或 SDK…") : "搜索名称或用途";
+  $("#search").setAttribute("aria-label", tab === "mcp" ? (desktop ? "搜索服务与凭据" : "搜索 MCP") : (desktop ? "搜索能力与 SDK" : "搜索 Skills"));
   const items = tab === "skills" ? skillEntries() : tab === "runtime" ? [] : [...(desktop ? [] : snapshot.connections), ...mcpEntries()];
   const extraTools = tab === "skills" ? unlinkedServices() : [];
-  const states = [["all", "全部"], ["enabled", "允许使用"], ["disabled", "已关闭"], ["unsupported", "当前插件不支持"]];
+  const states = [["all", "全部"], ["enabled", "允许使用"], ["disabled", "已关闭"], ["unsupported", desktop ? "当前暂不支持" : "当前插件不支持"]];
   if (tab === "skills") states.push(["recent", "最近选择"], ["attention", "需要处理"]);
   states.push(["accounts", "有账户配置"], ["configured", "凭据已保存"]);
   if (tab === "mcp") states.push(["prepared", "已准备"], ["needs_setup", "待准备"]);
@@ -668,7 +775,9 @@ function render() {
   $("#category").value = selected;
   const applied = [$("#category"), $("#state")].filter(select => select.value !== "all");
   $("#clear-filters").hidden = !applied.length && !$("#search").value;
-  $("#count").textContent = `显示 ${items.filter(matches).length} / ${items.length} ${tab === "skills" ? "个 Skills" : "项"}${extraTools.length ? `，另有 ${extraTools.filter(matches).length} 个内置 Tool` : ""}`;
+  $("#count").textContent = desktop
+    ? `${items.filter(matches).length} / ${items.length} ${tab === "skills" ? "项能力" : "项服务"}${extraTools.length ? ` · ${extraTools.filter(matches).length} 项内置工具` : ""}`
+    : `显示 ${items.filter(matches).length} / ${items.length} ${tab === "skills" ? "个 Skills" : "项"}${extraTools.length ? `，另有 ${extraTools.filter(matches).length} 个内置 Tool` : ""}`;
   const content = $("#content"); content.replaceChildren();
   $("#app").dataset.tab = tab;
   if (tab === "runtime") renderRuntime(content);
@@ -763,6 +872,20 @@ try {
     } catch {
       // Cross-origin host frames fall back to system prefers-color-scheme.
     }
+    const forwardEscape = event => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (!window.location.origin || window.location.origin === "null") return;
+      try {
+        window.parent.postMessage({ type: "openquantum:settings-escape" }, window.location.origin);
+      } catch {
+        // Ignore cross-origin or detached host frames.
+      }
+    };
+    document.addEventListener("keydown", forwardEscape);
+    window.addEventListener("pagehide", () => {
+      document.removeEventListener("keydown", forwardEscape);
+      if (doctorCopiedTimer) { clearTimeout(doctorCopiedTimer); doctorCopiedTimer = null; }
+    }, { once: true });
   }
   if (!preview && !desktop) {
     app = new App({ name: "OpenQuantum Settings", version: "__RELEASE_VERSION__" });

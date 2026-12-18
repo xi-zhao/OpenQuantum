@@ -6,6 +6,14 @@ import { createDesktopApplication } from "./application.mjs";
 import { createCapabilitySettingsHandler } from "../../../runtime/openquantum/web-capabilities/index.mjs";
 import { collectDoctorReport } from "../../skill-suite/runtime/cli.mjs";
 
+function sanitizeToolchain(entry) {
+  if (!entry || typeof entry !== "object") return { available: false, version: null };
+  return {
+    available: Boolean(entry.available),
+    version: typeof entry.version === "string" ? entry.version : null,
+  };
+}
+
 export function createDoctorHandler({ root, requestRejection, collect = collectDoctorReport }) {
   return createCapabilitySettingsHandler({
     requestRejection,
@@ -13,10 +21,37 @@ export function createDoctorHandler({ root, requestRejection, collect = collectD
     surface: "OpenQuantum doctor",
     failureMessage: "环境检测暂时不可用",
     dispatch: async (_root, command) => {
-      if (!command || typeof command !== "object" || command.action !== "snapshot") {
+      if (
+        !command
+        || typeof command !== "object"
+        || Array.isArray(command)
+        || command.action !== "snapshot"
+        || Object.keys(command).some((key) => key !== "action")
+      ) {
         throw new TypeError('Doctor endpoint requires { action: "snapshot" }');
       }
-      return collect({ skillRoot: path.join(root, "dist/skills-suite/skills/oq-mode") });
+      const report = await collect({ skillRoot: path.join(root, "dist/skills-suite/skills/oq-mode") });
+      return {
+        schemaVersion: report?.schemaVersion ?? 1,
+        platform: typeof report?.platform === "string" ? report.platform : `${process.platform}-${process.arch}`,
+        toolchains: {
+          node: sanitizeToolchain(report?.toolchains?.node),
+          uv: sanitizeToolchain(report?.toolchains?.uv),
+          julia: sanitizeToolchain(report?.toolchains?.julia),
+          lean: sanitizeToolchain(report?.toolchains?.lean),
+          lake: sanitizeToolchain(report?.toolchains?.lake),
+        },
+        config: {
+          cacheRoot: typeof report?.config?.cacheRoot === "string" ? report.config.cacheRoot : "",
+          cacheSource: typeof report?.config?.cacheSource === "string" ? report.config.cacheSource : "",
+          configExists: Boolean(report?.config?.configExists),
+        },
+        catalog: report?.catalog ? {
+          capabilitiesCount: Number(report.catalog.capabilitiesCount ?? 0),
+          bundledEnvsCount: Number(report.catalog.bundledEnvsCount ?? 0),
+          preparedEnvsCount: Number(report.catalog.preparedEnvsCount ?? 0),
+        } : null,
+      };
     },
   });
 }
