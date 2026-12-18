@@ -5,7 +5,7 @@ import { parseDocument, stringify } from "yaml";
 // These rows are product entry points. Keep Cordis, MCP and Tool registration intact.
 export const HIDDEN_UPSTREAM_UI = Object.freeze([
   "ui-settings-account", "account-controller", "ui-plugin-manager",
-  "ui-settings-plugin-inventory", "ui-settings-plugins",
+  "ui-settings-plugin-inventory", "ui-settings-plugins", "ui-settings-models",
 ]);
 
 export const HIDDEN_DESKTOP_UI = Object.freeze([

@@ -11,7 +11,9 @@ import {
   apply,
   capabilityRequestBoundary,
   createCapabilitySettingsHandler,
+  createDefaultModelHandler,
   createRuntimeReadinessHandler,
+  dispatchDefaultModelCommand,
   dispatchMessageChannelCommand,
 } from "../runtime/openquantum/web-capabilities/index.mjs";
 
@@ -295,6 +297,150 @@ test("runtime readiness handler delegates only the bounded snapshot command", as
     mode: "passive",
     status: "not_observed",
   });
+});
+
+test("default model handler validates commands, persists trimmed selections, clears cleanly, and masks internal failures", async (t) => {
+  assert.throws(() => createDefaultModelHandler(), TypeError);
+  assert.throws(() => createDefaultModelHandler({ agentDefaultModel: {} }), TypeError);
+
+  let current = { provider: "legacy-provider", model: "legacy-model", reasoningEffort: "high" };
+  const saved = [];
+  let failSave = false;
+  const agentDefaultModel = {
+    currentSelection() {
+      return { ...current };
+    },
+    async saveSelection(next) {
+      if (failSave) throw new Error("disk write failed privately");
+      saved.push(next);
+      current = { provider: next.provider, model: next.model };
+    },
+  };
+  const handler = createDefaultModelHandler({ requestRejection, agentDefaultModel });
+
+  const getReply = response();
+  await handler(request({ action: "get" }), getReply);
+  assert.equal(getReply.result.status, 200);
+  assert.equal(getReply.result.headers["cache-control"], "no-store");
+  assert.deepEqual(JSON.parse(getReply.result.body), {
+    provider: "legacy-provider",
+    model: "legacy-model",
+  });
+
+  const setReply = response();
+  await handler(request({ action: "set", provider: " openai ", model: " gpt-4o " }), setReply);
+  assert.equal(setReply.result.status, 200);
+  assert.equal(setReply.result.headers["cache-control"], "no-store");
+  assert.deepEqual(saved, [{ provider: "openai", model: "gpt-4o" }]);
+  assert.deepEqual(Object.keys(saved[0]).sort(), ["model", "provider"]);
+  assert.deepEqual(JSON.parse(setReply.result.body), {
+    provider: "openai",
+    model: "gpt-4o",
+  });
+
+  const clearReply = response();
+  await handler(request({ action: "set", provider: "", model: "" }), clearReply);
+  assert.equal(clearReply.result.status, 200);
+  assert.deepEqual(saved[1], { provider: "", model: "" });
+  assert.deepEqual(JSON.parse(clearReply.result.body), {
+    provider: "",
+    model: "",
+  });
+
+  for (const invalid of [
+    null,
+    [],
+    "get",
+    123,
+    {},
+    { action: "delete" },
+    { action: "get", extra: 1 },
+    { action: "set", provider: "openai" },
+    { action: "set", provider: "openai", model: "" },
+    { action: "set", provider: "", model: "gpt-4o" },
+    { action: "set", provider: "   ", model: "   " },
+    { action: "set", provider: "   ", model: "gpt-4o" },
+    { action: "set", provider: 42, model: "gpt-4o" },
+    { action: "set", provider: "openai", model: null },
+    { action: "set", provider: "openai", model: "gpt-4o", reasoningEffort: "high" },
+    { action: "set", provider: "a".repeat(257), model: "gpt-4o" },
+    { action: "set", provider: "openai", model: "m".repeat(257) },
+    { action: "set", provider: "open\x00ai", model: "gpt-4o" },
+    { action: "set", provider: "openai", model: "gpt-4o\n" },
+    { action: "set", provider: "openai", model: "gpt-4o\x7f" },
+  ]) {
+    const badReply = response();
+    await handler(request(invalid), badReply);
+    assert.equal(badReply.result.status, 400, `expected 400 for ${JSON.stringify(invalid)}`);
+    assert.equal(badReply.result.headers["cache-control"], "no-store");
+  }
+
+  // Raw JSON payload with __proto__ own key must be rejected as an extra key.
+  const protoReply = response();
+  await handler({
+    method: "POST",
+    headers: SAME_ORIGIN_HEADERS,
+    async *[Symbol.asyncIterator]() {
+      yield Buffer.from('{"action":"get","__proto__":{"polluted":true}}');
+    },
+  }, protoReply);
+  assert.equal(protoReply.result.status, 400);
+
+  await assert.rejects(
+    dispatchDefaultModelCommand({ action: "get" }, {}),
+    /Default model service is unavailable/,
+  );
+
+  t.mock.method(console, "error", () => {});
+  failSave = true;
+  const errReply = response();
+  await handler(request({ action: "set", provider: "openai", model: "gpt-4o" }), errReply);
+  assert.equal(errReply.result.status, 500);
+  assert.deepEqual(JSON.parse(errReply.result.body), { error: "默认模型设置暂时不可用" });
+});
+
+test("apply registers /openquantum/api/default-model via ctx.inject in both Web and adaptive Desktop modes", async () => {
+  for (const options of [{}, { channels: false, adaptive: true }]) {
+    const routes = [];
+    const labels = [];
+    const injectedDeps = [];
+    let current = { provider: "", model: "" };
+    const webServer = {
+      register(route) { routes.push(route); return () => {}; },
+      tapIndex() { return () => {}; },
+    };
+    const effect = (register, label) => {
+      labels.push(label);
+      register();
+    };
+    apply({
+      connection: { requestRejection },
+      webServer,
+      effect,
+      inject(deps, callback) {
+        injectedDeps.push(deps);
+        callback({
+          agentDefaultModel: {
+            currentSelection: () => current,
+            saveSelection: async (next) => { current = { ...next }; },
+          },
+          webServer,
+          effect,
+        });
+      },
+    }, options);
+
+    assert.deepEqual(injectedDeps, [["agentDefaultModel"]]);
+    assert.ok(labels.includes("openquantum: default model API"));
+    const defaultModelRoute = routes.find((route) => route.path === "/openquantum/api/default-model");
+    assert.ok(defaultModelRoute);
+    assert.equal(defaultModelRoute.kind, "exact");
+
+    const setReply = response();
+    await defaultModelRoute.handler(request({ action: "set", provider: "anthropic", model: "claude-sonnet" }), setReply);
+    assert.equal(setReply.result.status, 200);
+    assert.deepEqual(JSON.parse(setReply.result.body), { provider: "anthropic", model: "claude-sonnet" });
+  }
 });
 
 test("client plugin contributes the native settings section and uses Harness credentials", async () => {

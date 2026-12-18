@@ -507,6 +507,59 @@ async function handleVerify(paths, positionals, flags, { env, platform, arch, si
   return { exitCode: verificationExitCode(verifyOutput), payload: verifyOutput };
 }
 
+export async function collectDoctorReport({
+  skillRoot,
+  env = process.env,
+  cwd = process.cwd(),
+  homeDir = os.homedir(),
+  platform = process.platform,
+  arch = process.arch,
+  spawn,
+} = {}) {
+  const paths = resolveRuntimePaths({ entryUrl: import.meta.url, skillRoot, env, cwd, homeDir });
+  const toolchains = {
+    node: { available: true, version: process.version },
+    uv: probeBinary("uv", ["--version"], { env, spawn }),
+    julia: probeBinary(env.OPENQUANTUM_JULIA || "julia", ["--version"], { env, spawn }),
+    lean: probeBinary("lean", ["--version"], { env, spawn }),
+    lake: probeBinary("lake", ["--version"], { env, spawn }),
+  };
+  let catalog = null;
+  try {
+    const [index, manifest] = await Promise.all([
+      loadDomainIndex(paths),
+      loadEnvManifest(paths),
+    ]);
+    const envSpecs = Object.values(manifest.environments);
+    const statuses = await Promise.all(
+      envSpecs.map((spec) => inspectEnvironment(paths, spec, { env, platform, arch })),
+    );
+    const preparedCount = statuses.filter((status) => status.state === "prepared").length;
+    catalog = {
+      capabilitiesCount: index.entries.length,
+      bundledEnvsCount: envSpecs.length,
+      preparedEnvsCount: preparedCount,
+      experiments: listExperiments().map((item) => item.id),
+    };
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error;
+  }
+  return {
+    schemaVersion: 1,
+    platform: `${platform}-${arch}`,
+    toolchains,
+    config: {
+      configPath: paths.configPath,
+      configExists: paths.configExists,
+      cacheRoot: paths.cacheRoot,
+      cacheSource: paths.cacheSource,
+      prohibited: [...paths.prohibited].sort(),
+      executionDefaults: paths.executionDefaults,
+    },
+    catalog,
+  };
+}
+
 async function handleDoctor(paths, positionals, { env, homeDir, platform, arch, spawn }) {
   assertNoExtraPositionals(positionals, 0, "doctor");
   const [index, manifest, installedHosts] = await Promise.all([
