@@ -554,8 +554,11 @@ globalThis.__ModuleLoader__.load({
     const inject = ["slots", "locale", "connection"];
     function apply(ctx) {
       t = ctx.locale.bind(NS);
-      activeLocale = () => ctx.locale.getSnapshot().active;
+      activeLocale = () => ctx.locale.getSnapshot?.()?.active ?? "en";
       const onDemand = Boolean(globalThis.document?.querySelector('meta[name="openquantum-on-demand"]'));
+      const cliSettingsLabel = () => (String(activeLocale() || "en").toLowerCase().startsWith("zh")
+        ? "OpenQuantum CLI 设置"
+        : "OpenQuantum CLI Settings");
       const connection = ctx.get("connection");
       const credentialOperations = {
         describe: async (refs) => unwrap(await connection.api.credentials.describe({ refs })).credentials,
@@ -566,10 +569,10 @@ globalThis.__ModuleLoader__.load({
         name: "settings.section",
         id: "openquantum-capabilities",
         order: 12,
-        label: () => onDemand ? "OpenQuantum" : t("nav"),
+        label: () => (onDemand ? cliSettingsLabel() : t("nav")),
         locale: NS,
         inject: () => ({ credentialOperations, loopback: connection.isLoopback }),
-      }, onDemand ? () => h("iframe", { title: "OpenQuantum", className: "oq-plugin-settings", src: "/openquantum/settings", style: { border: 0, display: "block", width: "100%", height: "100%", flex: 1, minHeight: 280 } }) : CapabilitySettingsSection));
+      }, onDemand ? () => h("iframe", { title: cliSettingsLabel(), className: "oq-plugin-settings", src: "/openquantum/settings", style: { border: 0, display: "block", width: "100%", height: "100%", flex: 1, minHeight: 280 } }) : CapabilitySettingsSection));
       if (!globalThis.document?.querySelector('meta[name="openquantum-channels"][content="disabled"]')) ctx.slots.inject("settings.section", () => ctx.slots.register({
         name: "settings.section",
         id: "openquantum-channels",

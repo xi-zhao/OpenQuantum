@@ -198,10 +198,10 @@ const BRAND_STYLES = `
   .oq-settings { width: min(1040px, calc(100vw - 32px)); max-width: calc(100vw - 32px); height: min(760px, calc(100vh - 56px)); max-height: calc(100vh - 56px); padding: 0; overflow: hidden; display: flex; flex-direction: column; }
   .oq-settings-content { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; padding: 0; }
   .oq-settings-content > :has(> h2) { flex-shrink: 0; min-height: 48px; margin: 0; padding: 10px 14px 10px 20px; border-bottom: 1px solid var(--dsw-alias-border-l2); }
-  .oq-settings-content > :has(> .oq-settings-nav) { display: grid; grid-template-columns: 204px minmax(0, 1fr); flex: 1; min-height: 0; overflow: hidden; padding: 0; margin: 0; }
+  .oq-settings-content > :has(> .oq-settings-nav) { display: grid; grid-template-columns: 248px minmax(0, 1fr); flex: 1; min-height: 0; overflow: hidden; padding: 0; margin: 0; }
   .oq-settings-nav { display: flex; flex-direction: column; align-items: stretch; gap: 3px; padding: 14px 10px 12px; min-height: 0; overflow-y: auto; }
   .oq-settings-license { margin-top: auto; padding: 12px 12px 4px; font-size: 11.5px; white-space: nowrap; }
-  .oq-settings-nav button { font-family: inherit; border: 1px solid transparent; border-radius: 9px; padding: 8px 11px; text-align: start; cursor: pointer; flex-shrink: 0; }
+  .oq-settings-nav button { font-family: inherit; border: 1px solid transparent; border-radius: 9px; padding: 8px 11px; text-align: start; cursor: pointer; flex-shrink: 0; white-space: nowrap; }
   .oq-settings-nav button:focus-visible, .oq-settings-trigger:focus-visible { outline: 2px solid var(--oq-cyan, #0b7d99); outline-offset: 2px; }
   .oq-settings-stage { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; padding: 24px 28px 28px; }
   .oq-settings-stage:has(.oq-plugin-settings) { padding: 0; overflow: hidden; }

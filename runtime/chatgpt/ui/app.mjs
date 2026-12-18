@@ -487,7 +487,7 @@ function renderDesktopRuntime(container) {
   const head = element("div", undefined, "oq-desk-head");
   const titleGroup = element("div", undefined, "oq-desk-head-copy");
   titleGroup.append(
-    element("h2", "OpenQuantum"),
+    element("h2", "OpenQuantum CLI 设置"),
     element("p", "本地优先的开源量子科研环境，支持按需准备算法与仿真依赖。", "oq-desk-sub"),
   );
   const actions = element("div", undefined, "oq-desk-head-actions");

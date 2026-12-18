@@ -667,7 +667,7 @@ test("OpenQuantum brand theme overrides DSH light and dark semantic tokens witho
   assert.match(branded, /\[data-phase="hero"\] svg\[viewBox="0 0 1051 468"\] ellipse/);
   assert.match(branded, /\.oq-mode-dock/);
   assert.match(branded, /\.oq-desktop-titlebar/);
-  assert.match(branded, /\.oq-settings-content > :has\(> \.oq-settings-nav\) \{[^}]*grid-template-columns: 204px minmax\(0, 1fr\)/);
+  assert.match(branded, /\.oq-settings-content > :has\(> \.oq-settings-nav\) \{[^}]*grid-template-columns: 248px minmax\(0, 1fr\)/);
   assert.match(branded, /\.oq-settings-stage:has\(\.oq-plugin-settings\) \{[^}]*padding: 0;/);
   assert.match(branded, /@media \(max-width: 680px\)/);
   assert.doesNotMatch(branded, /wSkVaW_|uV2eYG_|VOzbGW_|hVGvvW_/, "must not couple to hashed DSH CSS modules");
