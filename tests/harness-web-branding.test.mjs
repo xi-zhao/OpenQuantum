@@ -667,7 +667,11 @@ test("OpenQuantum brand theme overrides DSH light and dark semantic tokens witho
   assert.match(branded, /\[data-phase="hero"\] svg\[viewBox="0 0 1051 468"\] ellipse/);
   assert.match(branded, /\.oq-mode-dock/);
   assert.match(branded, /\.oq-desktop-titlebar/);
-  assert.match(branded, /\.oq-settings-content > :has\(> \.oq-settings-nav\) \{[^}]*grid-template-columns: 204px minmax\(0, 1fr\)/);
+  const navMatch = branded.match(/\.oq-settings-content > :has\(> \.oq-settings-nav\) \{[^}]*grid-template-columns: (\d+)px minmax\(0, 1fr\)/);
+  assert.ok(navMatch, "minimal settings shell must keep a fixed-width nav rail");
+  const navWidth = Number(navMatch[1]);
+  assert.equal(navWidth, 224);
+  assert.ok(950 - navWidth > 720, "1000px Desktop window (950px modal inner width) must keep embedded settings iframe wider than its 720px master-detail breakpoint");
   assert.match(branded, /\.oq-settings-stage:has\(\.oq-plugin-settings\) \{[^}]*padding: 0;/);
   assert.match(branded, /@media \(max-width: 680px\)/);
   assert.doesNotMatch(branded, /wSkVaW_|uV2eYG_|VOzbGW_|hVGvvW_/, "must not couple to hashed DSH CSS modules");

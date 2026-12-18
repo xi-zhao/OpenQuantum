@@ -53,8 +53,8 @@ export async function verifyDesktopSettingsScrolling(port) {
     });
     await command("Page.bringToFront");
     await evaluate('document.querySelector(".oq-settings-trigger").click()');
-    await waitFor('Boolean(document.querySelector(".oq-settings-nav"))');
-    await evaluate('[...document.querySelectorAll(".oq-settings-nav button")].find(button => button.textContent === "OpenQuantum").click()');
+    await waitFor('Boolean(document.querySelector(\'.oq-settings-nav button[data-section="openquantum-capabilities"]\'))');
+    await evaluate('document.querySelector(\'.oq-settings-nav button[data-section="openquantum-capabilities"]\').click()');
     await waitFor('document.querySelector("iframe.oq-plugin-settings")?.contentDocument?.querySelector("#content")?.getAttribute("aria-busy") === "false"');
     const results = [];
     for (const size of [{ width: 1280, height: 808 }, { width: 1000, height: 540 }, { width: 600, height: 700 }]) {

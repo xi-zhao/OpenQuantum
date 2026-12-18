@@ -677,3 +677,33 @@ test("component status distinguishes first setup from errors and keeps diagnosti
   assert.match(text(tree), /实际使用时确认/);
   assert.doesNotMatch(text(tree), /已连接|科学验收通过/);
 });
+
+test("on-demand settings section registers OpenQuantum CLI Settings label and iframe title by locale", async () => {
+  const source = await capabilityClientSource(fileURLToPath(new URL("..", import.meta.url)));
+  const react = {
+    createElement: (type, props, ...children) => ({ type, props: props ?? {}, children: children.flat(Infinity) }),
+  };
+  let plugin, active = "zh-CN";
+  const entries = new Map();
+  runInNewContext(source, {
+    document: {
+      querySelector: (selector) => (selector === 'meta[name="openquantum-on-demand"]' || selector.startsWith("style[data-plugin-css=") ? {} : null),
+    },
+    __ModuleLoader__: { load: ({ factory }) => { plugin = factory(() => react); } },
+  });
+  plugin.apply({
+    locale: { getSnapshot: () => ({ active }), bind: () => (key) => key },
+    get: () => ({ isLoopback: true, api: { credentials: {} } }),
+    slots: {
+      inject: (_name, register) => register(),
+      register: (entry, component) => { entries.set(entry.id, { entry, component }); return () => {}; },
+    },
+  });
+  const section = entries.get("openquantum-capabilities");
+  assert.ok(section);
+  assert.equal(section.entry.label(), "OpenQuantum CLI 设置");
+  assert.equal(section.component().props.title, "OpenQuantum CLI 设置");
+  active = "en-US";
+  assert.equal(section.entry.label(), "OpenQuantum CLI Settings");
+  assert.equal(section.component().props.title, "OpenQuantum CLI Settings");
+});
