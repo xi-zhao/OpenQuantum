@@ -8,7 +8,7 @@ OpenQuantum 的重要变更记录在此。格式遵循 [Keep a Changelog](https:
 ### Added
 
 - 新增 [MWPF 超图译码](.agents/skills/mwpf-decoding/SKILL.md)、[PPVM 丢失/泄漏模拟](docs/integrations/PPVM.md)、[tropidist 纠错距离界](.agents/skills/tropidist-distance/SKILL.md)与 [ST-GRAPE 多误差源鲁棒脉冲控制](.agents/skills/stgrape-control/SKILL.md)的固定原生 SDK 环境、示例与独立数值检查；源码能力目录现为 193 个内置 Skill、91 个 MCP 连接与 121 个 SDK 环境（均保持 `scientificValidation=not_evaluated`）。
-- 升级 [PyZX 0.10.8](docs/releases/2026-11-10-pyzx-production-upgrade.md)、[IBM Runtime RZZ 兼容补丁](docs/releases/2026-11-01-qiskit-runtime.md)、Braket 受控门本地噪声核验与 `ws 8.23.0` 传输依赖。
+- 升级 [PyZX 0.10.9](docs/releases/2026-12-14-pyzx-0-10-9.md)、[IBM Runtime RZZ 兼容补丁](docs/releases/2026-11-01-qiskit-runtime.md)、Braket 受控门本地噪声核验与 `ws 8.23.0` 传输依赖。
 - PR #85 新增 `tests/workflow-gates.test.mjs` 守卫数值 CI 退出码传播；本轮治理扩展该测试，收敛 SDK 验证工作流并保留发布时的 tropidist、ST-GRAPE 与 Braket 本地检查。
 
 ### Changed
