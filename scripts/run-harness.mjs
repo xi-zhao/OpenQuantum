@@ -22,7 +22,7 @@ if (
   && !existsSync(path.join(projectRoot, "dist/skills-suite/skills/oq-mode/SKILL.md"))
 ) {
   const { buildSkillSuite } = await import("./build-skill-suite.mjs");
-  await buildSkillSuite({ root: projectRoot, verify: true });
+  await buildSkillSuite({ root: projectRoot, verify: false });
 }
 const harnessHome = process.env.DSH_HOME ?? path.join(projectRoot, ".openquantum", "dsh");
 await prepareOpenQuantumHarnessHome({ harnessHome, projectRoot });

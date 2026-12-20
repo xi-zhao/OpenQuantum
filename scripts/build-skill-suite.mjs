@@ -13,13 +13,13 @@ import { EXPECTED_TOP_LEVEL_SKILLS, verifySkillSuiteRelease } from "../src/skill
 
 const REPO_ROOT = fileURLToPath(new URL("..", import.meta.url));
 
-function git(root, args) {
-  return execFileSync("git", ["-C", root, ...args], { encoding: "utf8" }).trim();
-}
-
-function gitOptional(root, args) {
+function gitOptional(root, args, { env } = {}) {
   try {
-    return execFileSync("git", ["-C", root, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    return execFileSync("git", ["-C", root, ...args], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      ...(env ? { env } : {}),
+    }).trim();
   } catch {
     return null;
   }
@@ -30,13 +30,14 @@ export async function buildSkillSuite({
   outputRoot = path.join(root, "dist/skills-suite"),
   verify = true,
   sourceRef,
+  gitEnv,
 } = {}) {
   const pkg = JSON.parse(await fs.readFile(path.join(root, "package.json"), "utf8"));
-  const commit = git(root, ["rev-parse", "HEAD"]);
-  const dirty = Boolean(git(root, ["status", "--porcelain"]));
+  const commit = gitOptional(root, ["rev-parse", "HEAD"], { env: gitEnv }) || "unknown";
+  const dirty = Boolean(gitOptional(root, ["status", "--porcelain"], { env: gitEnv }));
   // Pin external GitHub source links to a published remote ref (origin/main)
   // rather than an unpushed local branch commit that would 404.
-  const publishedRef = sourceRef || gitOptional(root, ["rev-parse", "--verify", "origin/main"]) || "main";
+  const publishedRef = sourceRef || gitOptional(root, ["rev-parse", "--verify", "origin/main"], { env: gitEnv }) || "main";
   const skillsOut = path.join(outputRoot, "skills");
   const contentRoot = path.join(root, "src/skill-suite/content");
 
@@ -47,7 +48,11 @@ export async function buildSkillSuite({
     const srcDir = path.join(contentRoot, skillId);
     const dstDir = path.join(skillsOut, skillId);
     await fs.cp(srcDir, dstDir, { recursive: true });
-    const skillMd = await fs.readFile(path.join(dstDir, "SKILL.md"), "utf8");
+    const rawSkillMd = await fs.readFile(path.join(dstDir, "SKILL.md"), "utf8");
+    const skillMd = rawSkillMd.replace(/\r\n/g, "\n");
+    if (skillMd !== rawSkillMd) {
+      await fs.writeFile(path.join(dstDir, "SKILL.md"), skillMd, "utf8");
+    }
     const frontmatter = parseSkillFrontmatter(skillMd, `${skillId}/SKILL.md`);
     await fs.mkdir(path.join(dstDir, "agents"), { recursive: true });
     await fs.writeFile(

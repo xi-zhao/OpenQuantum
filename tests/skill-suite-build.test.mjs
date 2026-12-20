@@ -6,7 +6,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { buildSkillSuite } from "../scripts/build-skill-suite.mjs";
-import { EXPECTED_TOP_LEVEL_SKILLS } from "../src/skill-suite/packager/verify-release.mjs";
+import { EXPECTED_TOP_LEVEL_SKILLS, verifySkillSuiteRelease } from "../src/skill-suite/packager/verify-release.mjs";
 
 const REPO_ROOT = fileURLToPath(new URL("..", import.meta.url));
 
@@ -161,4 +161,28 @@ test("buildSkillSuite produces a self-contained 6-skill release with 110 communi
   const binExecFail = spawnSync(process.execPath, [repoBin, "exec", "pulser-dynamics", "--", "-c", "print(1)"], { cwd: tmp, env: binEnv, encoding: "utf8" });
   assert.equal(binExecFail.status, 1);
   assert.match(binExecFail.stderr, /ENVIRONMENT_NOT_PREPARED/);
+});
+
+test("buildSkillSuite tolerates missing git in containers and CRLF checkouts on Windows", async (t) => {
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "oq-build-suite-portable-"));
+  t.after(() => fs.rm(tmp, { recursive: true, force: true }));
+
+  const built = await buildSkillSuite({
+    outputRoot: tmp,
+    verify: false,
+    gitEnv: { PATH: "" },
+  });
+  assert.equal(built.release.commit, "unknown");
+  assert.equal(built.release.sourceRef, "main");
+  assert.equal(built.release.dirty, false);
+
+  const modeSkillPath = path.join(built.skillsOut, "oq-mode/SKILL.md");
+  const lfContent = await fs.readFile(modeSkillPath, "utf8");
+  assert.equal(lfContent.includes("\r\n"), false, "Built SKILL.md must normalize line endings to LF");
+
+  await fs.writeFile(modeSkillPath, lfContent.replace(/\n/g, "\r\n"), "utf8");
+  const verification = await verifySkillSuiteRelease(built.skillsOut);
+  assert.equal(verification.verified, true);
+  assert.equal(verification.modeEntryChars, lfContent.length);
+  assert.ok(verification.modeEntryChars <= 4000);
 });

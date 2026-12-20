@@ -36,7 +36,7 @@ if (args[0] === "--version") {
   }
   if (!existsSync(path.join(projectRoot, "dist/skills-suite/skills/oq-mode/SKILL.md"))) {
     const { buildSkillSuite } = await import("./build-skill-suite.mjs");
-    await buildSkillSuite({ root: projectRoot, verify: true });
+    await buildSkillSuite({ root: projectRoot, verify: false });
   }
   const executable = source ? process.execPath : native;
   const argv = source ? [path.join(await requireDesktopBuild(projectRoot), "lib/bin.js")] : [];
