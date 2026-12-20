@@ -14,7 +14,22 @@ function sanitizeToolchain(entry) {
   };
 }
 
-export function createDoctorHandler({ root, requestRejection, collect = collectDoctorReport }) {
+export function resolveDoctorSkillRoot(root, env = process.env) {
+  const override = typeof env?.OPENQUANTUM_SKILL_SUITE_DIR === "string"
+    ? env.OPENQUANTUM_SKILL_SUITE_DIR.trim()
+    : "";
+  if (override && ![...override].some((character) => {
+    const codePoint = character.codePointAt(0);
+    return codePoint <= 0x1F || codePoint === 0x7F;
+  })) {
+    const resolved = path.resolve(root, override);
+    return path.basename(resolved) === "oq-mode" ? resolved : path.join(resolved, "oq-mode");
+  }
+  return path.join(root, "dist/skills-suite/skills/oq-mode");
+}
+
+export function createDoctorHandler({ root, requestRejection, collect = collectDoctorReport, env = process.env }) {
+  let inFlight = null;
   return createCapabilitySettingsHandler({
     requestRejection,
     projectRoot: root,
@@ -30,7 +45,12 @@ export function createDoctorHandler({ root, requestRejection, collect = collectD
       ) {
         throw new TypeError('Doctor endpoint requires { action: "snapshot" }');
       }
-      const report = await collect({ skillRoot: path.join(root, "dist/skills-suite/skills/oq-mode") });
+      if (!inFlight) {
+        inFlight = Promise.resolve()
+          .then(() => collect({ skillRoot: resolveDoctorSkillRoot(root, env), env }))
+          .finally(() => { inFlight = null; });
+      }
+      const report = await inFlight;
       return {
         schemaVersion: report?.schemaVersion ?? 1,
         platform: typeof report?.platform === "string" ? report.platform : `${process.platform}-${process.arch}`,

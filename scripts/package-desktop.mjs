@@ -1,9 +1,10 @@
 import { buildChatgpt } from "./build-chatgpt.mjs";
+import { buildSkillSuite } from "./build-skill-suite.mjs";
 import { isCredentialLikeSource } from "./build-codex-plugin.mjs";
 import { execFile, spawn } from "node:child_process";
 import { createReadStream } from "node:fs";
 import { createHash } from "node:crypto";
-import { cp, lstat, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, lstat, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -32,6 +33,41 @@ export async function stageDesktopSharedArtifacts({ root, payload, build = build
       await cp(source, path.join(payload, relative));
       records[relative] = { sha256: sha256(await readFile(source)), mode: info.mode & 0o111 ? 0o755 : 0o644 };
     }
+    return records;
+  } finally {
+    await rm(staging, { recursive: true, force: true });
+  }
+}
+
+export async function stageDesktopSkillSuite({ root, payload, build = buildSkillSuite } = {}) {
+  const staging = await mkdtemp(path.join(os.tmpdir(), "openquantum-skill-suite-build-"));
+  const records = {};
+  async function copyTree(directory, relativePrefix) {
+    const entries = await readdir(directory, { withFileTypes: true });
+    for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+      const source = path.join(directory, entry.name);
+      const relative = path.posix.join(relativePrefix, entry.name);
+      const info = await lstat(source);
+      if (info.isDirectory()) {
+        await copyTree(source, relative);
+      } else if (info.isFile()) {
+        await mkdir(path.dirname(path.join(payload, relative)), { recursive: true });
+        await cp(source, path.join(payload, relative));
+        records[relative] = { sha256: sha256(await readFile(source)), mode: info.mode & 0o111 ? 0o755 : 0o644 };
+      } else {
+        throw new Error(`Unexpected skill suite artifact: ${relative}`);
+      }
+    }
+  }
+  try {
+    await build({ root, outputRoot: staging, verify: true });
+    await copyTree(path.join(staging, "skills"), "dist/skills-suite/skills");
+    const releaseSource = path.join(staging, "release.json");
+    const releaseInfo = await lstat(releaseSource);
+    if (!releaseInfo.isFile()) throw new Error("Unexpected skill suite artifact: dist/skills-suite/release.json");
+    await mkdir(path.join(payload, "dist/skills-suite"), { recursive: true });
+    await cp(releaseSource, path.join(payload, "dist/skills-suite/release.json"));
+    records["dist/skills-suite/release.json"] = { sha256: sha256(await readFile(releaseSource)), mode: 0o644 };
     return records;
   } finally {
     await rm(staging, { recursive: true, force: true });
@@ -88,6 +124,7 @@ async function main() {
     records[filename] = { sha256: sha256(await readFile(source)), mode: info.mode & 0o111 ? 0o755 : 0o644 };
   }
   Object.assign(records, await stageDesktopSharedArtifacts({ root, payload }));
+  Object.assign(records, await stageDesktopSkillSuite({ root, payload }));
   const sortedRecords = Object.fromEntries(Object.entries(records).sort(([a], [b]) => a.localeCompare(b)));
   const { stdout: revision } = await exec("git", ["rev-parse", "HEAD"], { cwd: root });
   const { stdout: modifications } = await exec("git", ["status", "--porcelain"], { cwd: root });

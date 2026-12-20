@@ -95,7 +95,7 @@ export async function verifySkillSuiteRelease(skillsRoot) {
 
   // Gate 3: oq-mode/SKILL.md size cap, principles, playbooks, templates, catalog, curated domains, licenses, and lean-verify templates.
   const modeDir = path.join(resolvedRoot, "oq-mode");
-  const modeMd = await fs.readFile(path.join(modeDir, "SKILL.md"), "utf8");
+  const modeMd = (await fs.readFile(path.join(modeDir, "SKILL.md"), "utf8")).replace(/\r\n/g, "\n");
   assert.ok(modeMd.length <= 4000, `Gate 3 failed: oq-mode/SKILL.md is ${modeMd.length} chars (> 4000)`);
   const principleFiles = new Set(await fs.readdir(path.join(modeDir, "principles")));
   const playbookFiles = new Set(await fs.readdir(path.join(modeDir, "playbooks")));
@@ -244,6 +244,17 @@ export async function verifySkillSuiteRelease(skillsRoot) {
 
     const oqBin = path.join(installedMode, "scripts/oq.mjs");
     const smokeEnv = {
+      ...(process.platform === "win32"
+        ? {
+            SYSTEMROOT: process.env.SYSTEMROOT || process.env.SystemRoot || "",
+            WINDIR: process.env.WINDIR || process.env.windir || "",
+            COMSPEC: process.env.COMSPEC || process.env.ComSpec || "",
+            PATHEXT: process.env.PATHEXT || ".COM;.EXE;.BAT;.CMD",
+            TEMP: isolatedRoot,
+            TMP: isolatedRoot,
+            USERPROFILE: isolatedRoot,
+          }
+        : {}),
       PATH: process.env.PATH,
       HOME: isolatedRoot,
       OPENQUANTUM_CACHE_DIR: isolatedCache,
@@ -352,7 +363,7 @@ export async function verifySkillSuiteRelease(skillsRoot) {
     const victimDir = path.join(isolatedRoot, "symlink-victim");
     const symAnchor = path.join(isolatedRoot, "sym-ancestor");
     await fs.mkdir(victimDir, { recursive: true });
-    await fs.symlink(victimDir, symAnchor);
+    await fs.symlink(victimDir, symAnchor, process.platform === "win32" ? "junction" : "dir");
     assert.equal(runDetachedNode([oqBin, "install", "--target", path.join(symAnchor, "nested")], { cwd: isolatedWorkspace, env: smokeEnv }).status, 1, "Gate 7 failed: install must refuse ancestor symlink");
     assert.equal(runDetachedNode([oqBin, "uninstall", "--target", path.join(symAnchor, "nested")], { cwd: isolatedWorkspace, env: smokeEnv }).status, 1, "Gate 7 failed: uninstall must refuse ancestor symlink");
     assert.deepEqual(await fs.readdir(victimDir), [], "Gate 7 failed: ancestor symlink refusal must leave victim untouched");

@@ -34,6 +34,10 @@ if (args[0] === "--version") {
     const { buildChatgpt } = await import("./build-chatgpt.mjs");
     await buildChatgpt({ root: projectRoot, output: desktopArtifacts, host: "desktop" });
   }
+  if (!existsSync(path.join(projectRoot, "dist/skills-suite/skills/oq-mode/SKILL.md"))) {
+    const { buildSkillSuite } = await import("./build-skill-suite.mjs");
+    await buildSkillSuite({ root: projectRoot, verify: false });
+  }
   const executable = source ? process.execPath : native;
   const argv = source ? [path.join(await requireDesktopBuild(projectRoot), "lib/bin.js")] : [];
   const inherited = { ...process.env };

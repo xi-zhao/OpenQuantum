@@ -218,7 +218,7 @@ globalThis.__ModuleLoader__.load({
                   zh ? "选择科研模式开始" : "Start with a Research Mode",
                 ),
                 h("span", { className: "oq-mode-dock-pill" },
-                  zh ? "6 个科研模式 · 110 个开源量子 SDK" : "6 Research Modes · 110 Open Quantum SDKs",
+                  zh ? "6 个科研模式 · 122 个开源量子 SDK" : "6 Research Modes · 122 Open Quantum SDKs",
                 ),
               ),
               h("div", { className: "oq-mode-grid" },
@@ -382,6 +382,8 @@ globalThis.__ModuleLoader__.load({
               };
               const onMessage = (event) => {
                 if (event.origin !== globalThis.location?.origin) return;
+                const frame = doc?.querySelector?.("iframe.oq-plugin-settings");
+                if (frame?.contentWindow && event.source && event.source !== frame.contentWindow) return;
                 if (event.data?.type === "openquantum:settings-escape") forceCloseRef.current();
               };
               doc?.addEventListener?.("keydown", onKeyDownCapture, true);
@@ -393,6 +395,15 @@ globalThis.__ModuleLoader__.load({
                 win?.removeEventListener?.("message", onMessage);
               };
             }, [open]);
+            React.useEffect(() => {
+              const syncLocaleAttr = () => {
+                const activeLocale = String(scope.locale.getSnapshot()?.active ?? "").trim();
+                const rootEl = globalThis.document?.documentElement;
+                if (rootEl?.dataset && activeLocale) rootEl.dataset.oqLocale = activeLocale;
+              };
+              syncLocaleAttr();
+              return scope.locale.subscribe(syncLocaleAttr);
+            }, []);
             React.useSyncExternalStore(
               (notify) => {
                 const stopSlots = scope.slots.subscribe("settings.section", notify);
@@ -631,6 +642,112 @@ globalThis.__ModuleLoader__.load({
       return null;
     }
 
+    function sanitizeErrorText(raw) {
+      let text = String(raw ?? "").replace(/[\r\n\t]+/g, " ").trim();
+      if (!text) return "";
+      text = text.replace(/\b(https?:\/\/)([^\s/@]+@)/gi, "$1");
+      text = text.replace(/\b(https?:\/\/[^\s?#]+)[?#][^\s]*/gi, "$1");
+      text = text.replace(/\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi, "Bearer [redacted]");
+      text = text.replace(/\b(?:sk-[A-Za-z0-9_-]{12,}|AIza[0-9A-Za-z_-]{20,})\b/g, "[redacted]");
+      text = text.replace(/\b((?:api[_-]?key|token|secret|password)\s*[=:]\s*)[^\s,;]+/gi, "$1[redacted]");
+      text = text.replace(/(?:\/(?:Users|home|private|var|tmp|etc|Volumes)\/[^\s,;:'")]+|[A-Za-z]:\\[^\s,;:'")]+)/g, "[path]");
+      text = text.replace(/\s{2,}/g, " ").trim();
+      return text.length > 220 ? `${text.slice(0, 217)}…` : text;
+    }
+
+    function parseHttpUrlStrict(trimmed) {
+      if (typeof globalThis.URL === "function") {
+        const parsed = new globalThis.URL(trimmed);
+        return {
+          protocol: parsed.protocol,
+          hostname: parsed.hostname,
+          username: parsed.username,
+          password: parsed.password,
+          search: parsed.search,
+          hash: parsed.hash,
+        };
+      }
+      const match = trimmed.match(/^(https?:)\/\/([^/?#]*)([^?#]*)(\?[^#]*)?(#.*)?$/i);
+      if (!match) throw new TypeError("Invalid URL");
+      const authority = match[2] || "";
+      const atIdx = authority.lastIndexOf("@");
+      const hasUserinfo = atIdx >= 0;
+      const hostPort = hasUserinfo ? authority.slice(atIdx + 1) : authority;
+      const hostname = hostPort.startsWith("[")
+        ? hostPort.slice(0, hostPort.indexOf("]") + 1)
+        : hostPort.split(":")[0];
+      return {
+        protocol: match[1].toLowerCase(),
+        hostname,
+        username: hasUserinfo ? authority.slice(0, atIdx) : "",
+        password: "",
+        search: match[4] || "",
+        hash: match[5] || "",
+      };
+    }
+
+    function validateModelBaseUrl(rawUrl, zh, { required = false } = {}) {
+      const trimmed = String(rawUrl ?? "").trim();
+      if (!trimmed) {
+        return required
+          ? (zh ? "请填写以 http:// 或 https:// 开头的 API 地址" : "Enter an API URL starting with http:// or https://")
+          : null;
+      }
+      if (!/^https?:\/\//i.test(trimmed)) {
+        return zh ? "API 地址需以 http:// 或 https:// 开头" : "API URL must start with http:// or https://";
+      }
+      let parsed;
+      try {
+        parsed = parseHttpUrlStrict(trimmed);
+      } catch {
+        return zh ? "API 地址格式无效，请输入完整的基础 URL（如 https://api.example.com/v1）" : "Invalid API URL; enter a valid base URL (e.g. https://api.example.com/v1)";
+      }
+      if (!["http:", "https:"].includes(parsed.protocol) || !parsed.hostname) {
+        return zh ? "API 地址缺少有效主机名" : "API URL must include a valid hostname";
+      }
+      if (parsed.username || parsed.password) {
+        return zh ? "API 地址不能包含内嵌账号或密码，请将密钥填入下方 API 密钥栏" : "API URL must not include embedded credentials; enter keys in the API Key field below";
+      }
+      if (parsed.search || parsed.hash) {
+        return zh ? "API 地址不能包含查询参数（?）或锚点（#），请只填写基础地址" : "API URL must not include query parameters (?) or fragments (#); enter the base URL only";
+      }
+      const suffixHint = detectEndpointSuffix(trimmed);
+      if (suffixHint) {
+        return zh
+          ? `API 地址应填写基础地址（如 ${suffixHint.suggested}），请去掉末尾的 ${suffixHint.suffix}`
+          : `API Base URL should not include ${suffixHint.suffix}; use ${suffixHint.suggested} instead`;
+      }
+      return null;
+    }
+
+    function effectiveSavedBaseUrl(providerId, piValueProviders) {
+      const profile = piValueProviders?.[providerId];
+      if (typeof profile?.baseURL === "string" && profile.baseURL.trim()) {
+        return profile.baseURL.trim();
+      }
+      return MODEL_PRESET_MAP.get(providerId)?.baseURL || "";
+    }
+
+    function endpointChangedWithSavedKey(editor, piValueProviders) {
+      if (!editor || editor.mode !== "edit" || !editor.hasSavedKey || editor.clearSavedKey || editor.keyDraft.trim()) {
+        return false;
+      }
+      const savedUrl = effectiveSavedBaseUrl(editor.providerId, piValueProviders);
+      const presetUrl = editor.isBuiltin ? (MODEL_PRESET_MAP.get(editor.providerId)?.baseURL || "") : "";
+      const nextUrl = editor.baseURL.trim() || presetUrl;
+      if (!savedUrl && !nextUrl) return false;
+      if (!savedUrl || !nextUrl) return true;
+      return !canonicalUrlMatch(nextUrl, savedUrl);
+    }
+
+    function isKeyRefShared(piValueProviders, excludeProviderId, keyRef) {
+      if (!keyRef) return false;
+      for (const [id, profile] of Object.entries(piValueProviders ?? {})) {
+        if (id !== excludeProviderId && profile?.apiKeyEnv === keyRef) return true;
+      }
+      return false;
+    }
+
     function formatProbeError(message, zh) {
       const text = String(message ?? "");
       if (/\b401\b/.test(text)) {
@@ -654,7 +771,7 @@ globalThis.__ModuleLoader__.load({
           ? `接口返回 HTTP ${statusMatch[1]}，请检查 API 地址或改用手动添加模型 ID`
           : `Endpoint returned HTTP ${statusMatch[1]}; check the API URL or add model IDs manually`;
       }
-      return text || (zh ? "检测失败，请检查地址与密钥" : "Probe failed; check URL and key");
+      return sanitizeErrorText(text) || (zh ? "检测失败，请检查地址与密钥" : "Probe failed; check URL and key");
     }
 
     function normalizeModels(list) {
@@ -733,7 +850,7 @@ globalThis.__ModuleLoader__.load({
           ? "该内置提供方包含多种协议，无法推断自定义模型 ID 的协议；请从官方目录选择，或通过「自定义兼容站」添加"
           : "This built-in provider spans multiple protocols and cannot infer one for a custom model ID; pick from its official catalog or add a Custom Compatible Endpoint";
       }
-      return raw || fallback;
+      return sanitizeErrorText(raw) || fallback;
     }
 
     function enrichModels(primary, supplemental) {
@@ -815,7 +932,11 @@ globalThis.__ModuleLoader__.load({
                       if (response.ok) {
                         const body = await response.json().catch(() => null);
                         if (body && typeof body.provider === "string") {
-                          return { provider: body.provider, model: String(body.model ?? "") };
+                          return {
+                            provider: body.provider,
+                            model: String(body.model ?? ""),
+                            ...(typeof body.revision === "string" ? { revision: body.revision } : {}),
+                          };
                         }
                       }
                     } catch {
@@ -872,7 +993,7 @@ globalThis.__ModuleLoader__.load({
                 setCredentials(credMap);
               } catch (error) {
                 if (reqId !== loadSeq.current) return;
-                setLoadError(error instanceof Error ? error.message : String(error));
+                setLoadError(sanitizeErrorText(error instanceof Error ? error.message : String(error)) || (zh ? "无法读取模型配置" : "Failed to load model settings"));
               } finally {
                 if (reqId === loadSeq.current) setLoading(false);
               }
@@ -1060,18 +1181,27 @@ globalThis.__ModuleLoader__.load({
 
             const persistDefaultModel = async (nextProvider, nextModel) => {
               if (typeof globalThis.fetch === "function") {
+                const payload = {
+                  action: "set",
+                  provider: nextProvider,
+                  model: nextModel,
+                  ...(hostDefault?.revision ? { expectedRevision: hostDefault.revision } : {}),
+                };
                 const response = await globalThis.fetch("/openquantum/api/default-model", {
                   method: "POST",
                   headers: { "content-type": "application/json" },
-                  body: JSON.stringify({ action: "set", provider: nextProvider, model: nextModel }),
+                  body: JSON.stringify(payload),
                 });
                 const body = await response.json().catch(() => null);
                 if (!response.ok) {
-                  throw new Error(body?.error || (zh ? "更新默认模型失败" : "Failed to update default model"));
+                  const err = new Error(sanitizeErrorText(body?.error) || (zh ? "更新默认模型失败" : "Failed to update default model"));
+                  if (response.status === 409) err.code = "SETTINGS_CONFLICT";
+                  throw err;
                 }
                 const saved = {
                   provider: String(body?.provider ?? nextProvider),
                   model: String(body?.model ?? nextModel),
+                  ...(typeof body?.revision === "string" ? { revision: body.revision } : {}),
                 };
                 setHostDefault(saved);
                 return saved;
@@ -1233,18 +1363,12 @@ globalThis.__ModuleLoader__.load({
                   setEditorError(keyErr);
                   return;
                 }
+                const urlErr = validateModelBaseUrl(editor.baseURL, zh, { required: true });
+                if (urlErr) {
+                  setEditorError(urlErr);
+                  return;
+                }
                 const trimmedUrl = editor.baseURL.trim();
-                if (!trimmedUrl || !/^https?:\/\//i.test(trimmedUrl)) {
-                  setEditorError(zh ? "请先填写以 http:// 或 https:// 开头的 API 地址，再测连获取模型" : "Enter a valid http:// or https:// API URL before testing");
-                  return;
-                }
-                const suffixHint = detectEndpointSuffix(trimmedUrl);
-                if (suffixHint) {
-                  setEditorError(zh
-                    ? `API 地址应填写基础地址（如 ${suffixHint.suggested}），请去掉末尾的 ${suffixHint.suffix}`
-                    : `API Base URL should not include ${suffixHint.suffix}; use ${suffixHint.suggested} instead`);
-                  return;
-                }
                 const keyTrimmed = editor.keyDraft.trim();
                 if (editor.isBuiltin && editor.hasSavedKey && !editor.clearSavedKey && !keyTrimmed) {
                   setProbeState({
@@ -1260,7 +1384,7 @@ globalThis.__ModuleLoader__.load({
                   });
                   return;
                 }
-                const savedBaseURL = piValueProviders[editor.providerId]?.baseURL || "";
+                const savedBaseURL = effectiveSavedBaseUrl(editor.providerId, piValueProviders);
                 const sameSavedEndpoint = Boolean(savedBaseURL && canonicalUrlMatch(trimmedUrl, savedBaseURL));
                 if (!editor.isBuiltin && editor.mode === "edit" && editor.hasSavedKey && !editor.clearSavedKey && !keyTrimmed && !sameSavedEndpoint) {
                   setProbeState({
@@ -1422,24 +1546,20 @@ globalThis.__ModuleLoader__.load({
                 return;
               }
               const trimmedUrl = editor.baseURL.trim();
-              if (!editor.isBuiltin && (!trimmedUrl || !/^https?:\/\//i.test(trimmedUrl))) {
-                setEditorError(zh ? "请填写以 http:// 或 https:// 开头的 API 地址" : "Enter an API URL starting with http:// or https://");
-                return;
-              }
-              if (trimmedUrl && !/^https?:\/\//i.test(trimmedUrl)) {
-                setEditorError(zh ? "API 地址需以 http:// 或 https:// 开头" : "API URL must start with http:// or https://");
-                return;
-              }
-              const suffixHint = detectEndpointSuffix(trimmedUrl);
-              if (suffixHint) {
-                setEditorError(zh
-                  ? `API 地址应填写基础地址（如 ${suffixHint.suggested}），请去掉末尾的 ${suffixHint.suffix}`
-                  : `API Base URL should not include ${suffixHint.suffix}; use ${suffixHint.suggested} instead`);
+              const urlErr = validateModelBaseUrl(trimmedUrl, zh, { required: !editor.isBuiltin });
+              if (urlErr) {
+                setEditorError(urlErr);
                 return;
               }
               const keyErr = validateApiKeyInput(editor.keyDraft, zh);
               if (keyErr) {
                 setEditorError(keyErr);
+                return;
+              }
+              if (endpointChangedWithSavedKey(editor, piValueProviders)) {
+                setEditorError(zh
+                  ? "API 地址已修改，为避免将已存密钥发送到新地址，请点击「更换密钥」输入新地址密钥，或先「清除密钥」后再保存"
+                  : "API URL changed; to avoid sending stored credentials to a different endpoint, click Replace Key to enter a key or Clear Key before saving");
                 return;
               }
               const chosenModels = editor.candidates.filter((m) => editor.selectedIds.has(m.id));
@@ -1456,6 +1576,7 @@ globalThis.__ModuleLoader__.load({
               const profile = { ...existingUserProfile };
               const displayName = editor.displayName.trim();
               if (displayName) profile.displayName = displayName;
+              else delete profile.displayName;
               const presetForRoute = MODEL_PRESET_MAP.get(routeId);
               if (editor.isBuiltin) {
                 if (trimmedUrl && (!presetForRoute || !canonicalUrlMatch(trimmedUrl, presetForRoute.baseURL))) {
@@ -1521,15 +1642,17 @@ globalThis.__ModuleLoader__.load({
                 providerSaved = true;
 
                 if (editor.clearSavedKey && editor.keyEnv && !keyTrimmed) {
-                  const unsetRes = rpcResult(await api.credentials.unset({ ref: editor.keyEnv }));
-                  if (!unsetRes?.ok) {
-                    postSaveWarnings.push(unsetRes?.error?.message || (zh ? "清除已存密钥失败" : "failed to clear saved key"));
+                  if (editor.credWritable && !isKeyRefShared(piValueProviders, routeId, editor.keyEnv)) {
+                    const unsetRes = rpcResult(await api.credentials.unset({ ref: editor.keyEnv }));
+                    if (!unsetRes?.ok) {
+                      postSaveWarnings.push(sanitizeErrorText(unsetRes?.error?.message) || (zh ? "清除已存密钥失败" : "failed to clear saved key"));
+                    }
                   }
                 }
                 if (keyTrimmed) {
                   const setCredRes = rpcResult(await api.credentials.set({ ref: keyRef, value: keyTrimmed }));
                   if (!setCredRes?.ok) {
-                    postSaveWarnings.push(setCredRes?.error?.message || (zh ? "保存 API 密钥失败" : "failed to save API key"));
+                    postSaveWarnings.push(sanitizeErrorText(setCredRes?.error?.message) || (zh ? "保存 API 密钥失败" : "failed to save API key"));
                   }
                 }
 
@@ -1551,7 +1674,7 @@ globalThis.__ModuleLoader__.load({
                     try {
                       await persistDefaultModel(routeId, targetModelId);
                     } catch (defaultErr) {
-                      postSaveWarnings.push(defaultErr instanceof Error ? defaultErr.message : String(defaultErr));
+                      postSaveWarnings.push(formatMutationError(defaultErr, zh ? "更新默认模型失败" : "failed to update default model", zh));
                     }
                   }
                 }
@@ -1573,16 +1696,17 @@ globalThis.__ModuleLoader__.load({
                 }
                 await loadAll(true);
               } catch (error) {
+                const safeErr = formatMutationError(error, zh ? "保存模型提供方失败" : "Failed to save provider", zh);
                 if (providerSaved) {
                   closeEditor();
                   setShowAddGrid(false);
                   setStatusBanner({
                     tone: "error",
-                    text: error instanceof Error ? error.message : String(error),
+                    text: safeErr,
                   });
                   await loadAll(true);
                 } else {
-                  setEditorError(error instanceof Error ? error.message : String(error));
+                  setEditorError(safeErr);
                 }
               } finally {
                 setSaveBusy(false);
@@ -1625,22 +1749,35 @@ globalThis.__ModuleLoader__.load({
                   throw new Error(formatMutationError(res, zh ? "移除失败" : "Failed to remove provider", zh));
                 }
                 const warnings = [];
-                if (item.keyEnv && item.keyEnv === deriveKeyRef(item.id) && item.credConfigured && item.credWritable) {
+                if (
+                  item.keyEnv
+                  && item.keyEnv === deriveKeyRef(item.id)
+                  && item.credConfigured
+                  && item.credWritable
+                  && !isKeyRefShared(piValueProviders, item.id, item.keyEnv)
+                ) {
                   const unsetRes = rpcResult(await api.credentials.unset({ ref: item.keyEnv }));
                   if (!unsetRes?.ok) {
-                    warnings.push(unsetRes?.error?.message || (zh ? "清除密钥失败" : "failed to clear key"));
+                    warnings.push(sanitizeErrorText(unsetRes?.error?.message) || (zh ? "清除密钥失败" : "failed to clear key"));
                   }
                 }
                 let fallbackModelName = "";
+                let clearedDefault = false;
                 if (defaultProvider === item.id) {
+                  const isProviderReady = (providerItem) => !(providerItem.requiresKey || providerItem.keyEnv) || providerItem.credConfigured;
                   const remaining = configuredProviders.filter((p) => p.id !== item.id && p.models.length > 0);
-                  const preferred = remaining.find((p) => !(p.requiresKey || p.keyEnv) || p.credConfigured) ?? remaining[0] ?? null;
+                  const preferred = remaining.find(isProviderReady) ?? null;
                   let fallbackProvider = preferred ? preferred.id : "";
                   let fallbackModel = preferred ? preferred.models[0].id : "";
                   if (!fallbackProvider) {
+                    const configuredById = new Map(configuredProviders.map((p) => [p.id, p]));
                     const freshMod = rpcResult(await api.llm.models({}));
                     const freshGroup = freshMod?.ok
-                      ? (freshMod.value.groups ?? []).find((g) => g.provider !== item.id && (g.models?.length ?? 0) > 0)
+                      ? (freshMod.value.groups ?? []).find((g) => {
+                        if (g.provider === item.id || !(g.models?.length > 0)) return false;
+                        const match = configuredById.get(g.provider);
+                        return match ? isProviderReady(match) : true;
+                      })
                       : null;
                     if (freshGroup) {
                       fallbackProvider = freshGroup.provider;
@@ -1648,10 +1785,12 @@ globalThis.__ModuleLoader__.load({
                     }
                   }
                   fallbackModelName = fallbackModel;
+                  clearedDefault = !fallbackProvider;
                   try {
                     await persistDefaultModel(fallbackProvider, fallbackModel);
                   } catch (defaultErr) {
-                    warnings.push(defaultErr instanceof Error ? defaultErr.message : String(defaultErr));
+                    setHostDefault({ provider: "", model: "" });
+                    warnings.push(formatMutationError(defaultErr, zh ? "默认模型未同步更新，请在上方重新选择" : "default model could not be updated; pick a new default above", zh));
                   }
                 }
                 setConfirmRemoveId(null);
@@ -1668,7 +1807,9 @@ globalThis.__ModuleLoader__.load({
                     tone: "ok",
                     text: fallbackModelName
                       ? (zh ? `已移除「${item.displayName}」，默认模型已切换为 ${fallbackModelName}` : `Removed "${item.displayName}"; default model switched to ${fallbackModelName}`)
-                      : (zh ? `已移除「${item.displayName}」` : `Removed "${item.displayName}"`),
+                      : clearedDefault
+                        ? (zh ? `已移除「${item.displayName}」，暂无可用凭据的提供方，已清空默认模型` : `Removed "${item.displayName}"; no ready provider remains, so default model was cleared`)
+                        : (zh ? `已移除「${item.displayName}」` : `Removed "${item.displayName}"`),
                   });
                 }
                 await loadAll(true);
@@ -1716,6 +1857,7 @@ globalThis.__ModuleLoader__.load({
               && !canonicalUrlMatch(editor.baseURL, editorPreset.baseURL),
             );
             const urlSuffixHint = editor ? detectEndpointSuffix(editor.baseURL) : null;
+            const urlNeedsKeyAction = editor ? endpointChangedWithSavedKey(editor, piValueProviders) : false;
             const customIdTrimmed = editor?.isCustom ? editor.providerId.trim() : "";
             const customIdEmptyFromName = Boolean(
               editor?.isCustom
@@ -1999,6 +2141,11 @@ globalThis.__ModuleLoader__.load({
                           setEditorError(null);
                         },
                       }, zh ? `改为 ${urlSuffixHint.suggested}` : `Use ${urlSuffixHint.suggested}`),
+                    ),
+                    !urlSuffixHint && urlNeedsKeyAction && h("div", { className: "oq-m-field-hint", "data-tone": "warn" },
+                      h("span", null, zh
+                        ? "地址已修改，系统不会复用旧密钥；保存前请更换密钥或先清除已存密钥"
+                        : "URL changed; stored keys are not reused across endpoints. Replace or clear the saved key before saving"),
                     ),
                   ),
                   h("div", { className: "oq-m-field oq-m-field-wide" },
