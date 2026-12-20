@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -15,6 +16,14 @@ const harnessBin = path.join(
   "bin.js",
 );
 loadProjectEnv(projectRoot);
+if (
+  !process.argv.includes("--dump-config")
+  && !process.argv.includes("--help")
+  && !existsSync(path.join(projectRoot, "dist/skills-suite/skills/oq-mode/SKILL.md"))
+) {
+  const { buildSkillSuite } = await import("./build-skill-suite.mjs");
+  await buildSkillSuite({ root: projectRoot, verify: true });
+}
 const harnessHome = process.env.DSH_HOME ?? path.join(projectRoot, ".openquantum", "dsh");
 await prepareOpenQuantumHarnessHome({ harnessHome, projectRoot });
 

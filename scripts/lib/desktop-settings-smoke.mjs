@@ -56,6 +56,9 @@ export async function verifyDesktopSettingsScrolling(port) {
     await waitFor('Boolean(document.querySelector(\'.oq-settings-nav button[data-section="openquantum-capabilities"]\'))');
     await evaluate('document.querySelector(\'.oq-settings-nav button[data-section="openquantum-capabilities"]\').click()');
     await waitFor('document.querySelector("iframe.oq-plugin-settings")?.contentDocument?.querySelector("#content")?.getAttribute("aria-busy") === "false"');
+    const doctor = await inside(`fetch("/openquantum/api/oq-doctor", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "snapshot" }) }).then(async r => ({ status: r.status, body: await r.json() }))`);
+    assert.equal(doctor.status, 200, "Installed Desktop /openquantum/api/oq-doctor must succeed");
+    assert.ok(doctor.body?.catalog?.capabilitiesCount > 0 && doctor.body?.catalog?.bundledEnvsCount > 0, `Installed Desktop doctor must resolve bundled Skill Suite catalog: ${JSON.stringify(doctor.body)}`);
     const results = [];
     for (const size of [{ width: 1280, height: 808 }, { width: 1000, height: 540 }, { width: 600, height: 700 }]) {
       await command("Emulation.setDeviceMetricsOverride", { ...size, deviceScaleFactor: 1, mobile: false });

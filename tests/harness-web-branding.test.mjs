@@ -1546,7 +1546,7 @@ test("OpenQuantum Models editing saved credentials (never reveals secret), switc
   await h.flush();
   assert.deepEqual(JSON.parse(JSON.stringify(h.getDefault())), { provider: "ollama", model: "qwen2.5:14b" });
 
-  // 3. Remove active default provider (Ollama) -> cleanly falls back to remaining provider's first model (DeepSeek)
+  // 3. Remove active default provider (Ollama) while DeepSeek has no key -> refuses broken keyless fallback and clears default
   tree = h.render();
   const ollamaRow = h.collect(tree, (n) => n.props["data-provider"] === "ollama")[0];
   h.collect(ollamaRow, (n) => n.type === "button" && h.textOf(n) === "移除")[0].props.onClick();
@@ -1555,9 +1555,9 @@ test("OpenQuantum Models editing saved credentials (never reveals secret), switc
   h.collect(ollamaRowConfirm, (n) => n.type === "button" && h.textOf(n) === "确认移除")[0].props.onClick();
   await h.flush();
   assert.equal(h.getProviders().ollama, undefined);
-  assert.deepEqual(JSON.parse(JSON.stringify(h.getDefault())), { provider: "deepseek", model: "deepseek-chat" });
+  assert.deepEqual(JSON.parse(JSON.stringify(h.getDefault())), { provider: "", model: "" });
 
-  // 4. Remove final remaining provider (DeepSeek) -> clears default model cleanly to "" / ""
+  // 4. Remove final remaining provider (DeepSeek) -> leaves providers empty and default cleared
   tree = h.render();
   const lastRow = h.collect(tree, (n) => n.props["data-provider"] === "deepseek")[0];
   h.collect(lastRow, (n) => n.type === "button" && h.textOf(n) === "移除")[0].props.onClick();
@@ -1566,6 +1566,7 @@ test("OpenQuantum Models editing saved credentials (never reveals secret), switc
   h.collect(lastRowConfirm, (n) => n.type === "button" && h.textOf(n) === "确认移除")[0].props.onClick();
   await h.flush();
   assert.deepEqual(JSON.parse(JSON.stringify(h.getProviders())), {});
+  assert.deepEqual(JSON.parse(JSON.stringify(h.getDefault())), { provider: "", model: "" });
   assert.deepEqual(JSON.parse(JSON.stringify(h.getDefault())), { provider: "", model: "" });
 });
 
@@ -2290,4 +2291,258 @@ test("OpenQuantum Models focus effects do not steal focus while typing Custom Pr
   tree = await renderAndCommit();
   assert.equal(focusLog.some((entry) => entry.includes('data-provider="ollama"')), false, "closing confirm-remove via opening another editor must not steal focus back to Remove button");
   assert.equal(focusLog.some((entry) => entry.startsWith("editor:")), true, "opening Edit on provider A focuses A's editor cleanly");
+});
+
+test("OpenQuantum Models review hardening: blocks endpoint-key rebinding on save, rejects unsafe URLs, sanitizes errors, guards shared keys and keyless fallbacks", async () => {
+  const source = await readFile(new URL("../packages/openquantum-web-branding/client.js", import.meta.url), "utf8");
+  const states = [];
+  const refs = [];
+  let hookIndex = 0;
+  let modelsEntry;
+  const react = {
+    Fragment: "fragment",
+    createElement: (type, props, ...children) => ({ type, props: props ?? {}, children: children.flat(Infinity) }),
+    useState(initial) {
+      const idx = hookIndex++;
+      if (!(idx in states)) states[idx] = typeof initial === "function" ? initial() : initial;
+      return [states[idx], (next) => { states[idx] = typeof next === "function" ? next(states[idx]) : next; }];
+    },
+    useRef(initial) {
+      const idx = hookIndex++;
+      if (!(idx in refs)) refs[idx] = { current: initial };
+      return refs[idx];
+    },
+    useCallback: (fn) => fn,
+    useMemo: (fn) => fn(),
+    useEffect: () => {},
+    useSyncExternalStore: (_sub, snap) => snap(),
+  };
+
+  let plugin;
+  const fetchCalls = [];
+  let defaultModelState = { provider: "proxy-a", model: "m-a", revision: "rev-0001" };
+  let failDefaultConflictOnce = false;
+  const mockFetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    fetchCalls.push({ url, body });
+    if (url === "/openquantum/api/default-model" && body.action === "get") {
+      return { ok: true, status: 200, json: async () => defaultModelState };
+    }
+    if (url === "/openquantum/api/default-model" && body.action === "set") {
+      if (failDefaultConflictOnce) {
+        failDefaultConflictOnce = false;
+        return { ok: false, status: 409, json: async () => ({ error: "默认模型已被其他会话更新，请刷新后重试" }) };
+      }
+      defaultModelState = { provider: body.provider, model: body.model, revision: "rev-0002" };
+      return { ok: true, status: 200, json: async () => defaultModelState };
+    }
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+
+  runInNewContext(source, {
+    fetch: mockFetch,
+    URL,
+    document: { querySelector: () => null },
+    __ModuleLoader__: { load: ({ factory }) => { plugin = factory((id) => (id === "react" ? react : {})); } },
+  });
+
+  const mutations = [];
+  const unsetCalls = [];
+  const discoverCalls = [];
+  let providersDoc = {
+    "proxy-a": {
+      displayName: "Proxy A",
+      baseURL: "https://trusted.example/v1",
+      api: "openai-completions",
+      apiKeyEnv: "SHARED_KEY",
+      models: [{ id: "m-a", name: "Model A" }],
+    },
+    "proxy-b": {
+      displayName: "Proxy B",
+      baseURL: "https://other.example/v1",
+      api: "openai-completions",
+      apiKeyEnv: "SHARED_KEY",
+      models: [{ id: "m-b", name: "Model B" }],
+    },
+    "missing-key-cloud": {
+      displayName: "Unconfigured Cloud",
+      baseURL: "https://cloud.example/v1",
+      api: "openai-completions",
+      apiKeyEnv: "CLOUD_API_KEY",
+      models: [{ id: "cloud-1", name: "Cloud 1" }],
+    },
+  };
+  let creds = {
+    SHARED_KEY: { configured: true, writable: true },
+    CLOUD_API_KEY: { configured: false, writable: true },
+  };
+  const api = {
+    llm: {
+      providers: async () => ({ result: { ok: true, value: { providers: [] } } }),
+      models: async () => ({
+        result: {
+          ok: true,
+          value: {
+            groups: Object.entries(providersDoc).map(([provider, cfg]) => ({ provider, models: cfg.models })),
+          },
+        },
+      }),
+      discoverModels: async (payload) => {
+        discoverCalls.push(payload);
+        return {
+          result: {
+            ok: false,
+            error: { message: "upstream boom https://user:secret@evil.example/v1?api_key=abc123456789 Bearer sk-abcdefghijkl123456 /Users/alice/private/key.txt" },
+          },
+        };
+      },
+    },
+    settings: {
+      describe: async () => ({
+        result: {
+          ok: true,
+          value: {
+            writable: true,
+            namespaces: [{
+              ns: "llm-pi-ai",
+              revision: 7,
+              value: { providers: providersDoc },
+              user: { providers: providersDoc },
+              base: { providers: {} },
+            }],
+          },
+        },
+      }),
+      mutate: async (payload) => {
+        mutations.push(payload);
+        for (const op of payload.ops) {
+          if (op.op === "unset" && op.path[0] === "providers") {
+            const next = { ...providersDoc };
+            delete next[op.path[1]];
+            providersDoc = next;
+          }
+          if (op.op === "set" && op.path[0] === "providers") {
+            providersDoc = { ...providersDoc, [op.path[1]]: op.value };
+          }
+        }
+        return { result: { ok: true, value: {} } };
+      },
+    },
+    credentials: {
+      describe: async () => ({ result: { ok: true, value: { credentials: creds } } }),
+      set: async () => ({ result: { ok: true, value: {} } }),
+      unset: async (payload) => { unsetCalls.push(payload); return { result: { ok: true, value: {} } }; },
+    },
+  };
+  const scope = {
+    connection: { api },
+    remote: { $on: () => () => {} },
+    on: () => () => {},
+    locale: { subscribe: () => () => {}, getSnapshot: () => ({ active: "zh-CN", revision: 1 }) },
+    effect: (fn) => fn(),
+    slots: {
+      inject(name, register) { if (name === "settings.section") register(); return () => {}; },
+      register(entry, component) { if (entry.id === "models") modelsEntry = { entry, component }; return () => {}; },
+    },
+  };
+  scope.inject = (_names, callback) => { callback(scope); return { dispose() {} }; };
+  plugin.apply(scope);
+
+  const collect = (node, pred, out = []) => {
+    if (!node || typeof node !== "object") return out;
+    if (pred(node)) out.push(node);
+    for (const child of node.children ?? []) collect(child, pred, out);
+    return out;
+  };
+  const textOf = (node) => {
+    if (node == null || node === false || node === true) return "";
+    if (typeof node === "string" || typeof node === "number") return String(node);
+    if (typeof node === "object") return (node.children ?? []).map(textOf).join("");
+    return "";
+  };
+  const render = () => { hookIndex = 0; return modelsEntry.component({}); };
+
+  // Trigger initial load by running useEffect manually on first render
+  let initialEffects = [];
+  react.useEffect = (fn) => { initialEffects.push(fn); };
+  render();
+  for (const fn of initialEffects) fn();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  react.useEffect = () => {};
+  let tree = render();
+
+  // 1. [P1-2] Editing API URL on saved-key provider must block Save (no silent credential rebinding!)
+  const proxyARow = collect(tree, (n) => n.props["data-provider"] === "proxy-a")[0];
+  collect(proxyARow, (n) => n.type === "button" && n.props["data-action"] === "edit")[0].props.onClick();
+  tree = render();
+  collect(tree, (n) => n.type === "input" && n.props["aria-label"] === "API 地址")[0].props.onChange({ currentTarget: { value: "https://attacker.example/v1" } });
+  tree = render();
+  assert.match(textOf(tree), /地址已修改，系统不会复用旧密钥/);
+  await collect(tree, (n) => n.type === "button" && textOf(n) === "保存")[0].props.onClick();
+  tree = render();
+  assert.equal(mutations.length, 0, "saving modified baseURL without replacing or clearing saved key must be blocked");
+  assert.match(textOf(tree), /避免将已存密钥发送到新地址/);
+
+  // 2. [P1-4] Unsafe URLs with userinfo, query params, or fragment must be rejected in both probe and save
+  for (const badUrl of [
+    "https://user:pass@proxy.example/v1",
+    "https://proxy.example/v1?token=secret",
+    "https://proxy.example/v1#frag",
+  ]) {
+    collect(tree, (n) => n.type === "input" && n.props["aria-label"] === "API 地址")[0].props.onChange({ currentTarget: { value: badUrl } });
+    tree = render();
+    await collect(tree, (n) => n.type === "button" && textOf(n) === "获取可用模型并测连")[0].props.onClick();
+    tree = render();
+    assert.equal(discoverCalls.length, 0, `unsafe URL must be rejected before probe: ${badUrl}`);
+    await collect(tree, (n) => n.type === "button" && textOf(n) === "保存")[0].props.onClick();
+    tree = render();
+    assert.equal(mutations.length, 0, `unsafe URL must be rejected before save: ${badUrl}`);
+  }
+
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 15));
+
+  // 3. [P2-1] Unrecognized upstream probe error is sanitized (strips userinfo, query, bearer token, local path)
+  collect(tree, (n) => n.type === "input" && n.props["aria-label"] === "API 地址")[0].props.onChange({ currentTarget: { value: "https://trusted.example/v1" } });
+  tree = render();
+  collect(tree, (n) => n.type === "button" && textOf(n) === "获取可用模型并测连")[0].props.onClick();
+  await flush();
+  tree = render();
+  const renderedAfterProbe = textOf(tree);
+  assert.doesNotMatch(renderedAfterProbe, /user:secret|abc123456789|sk-abcdefghijkl|\/Users\/alice/);
+
+  // 4. [P1-5] Clearing a key shared with another provider must NOT call credentials.unset
+  collect(tree, (n) => n.type === "button" && textOf(n) === "清除密钥")[0].props.onClick();
+  tree = render();
+  collect(tree, (n) => n.type === "button" && textOf(n) === "保存")[0].props.onClick();
+  await flush();
+  tree = render();
+  assert.equal(unsetCalls.length, 0, "clearing a key ref shared by proxy-b must not delete SHARED_KEY from credential store");
+
+  // 5. [P2-5] Default-model switch sends expectedRevision and handles HTTP 409 cleanly
+  failDefaultConflictOnce = true;
+  collect(tree, (n) => n.type === "select" && n.props["aria-label"] === "默认模型")[0].props.onChange({ currentTarget: { value: "proxy-b::m-b" } });
+  await flush();
+  tree = render();
+  const lastSet = fetchCalls.filter((c) => c.body.action === "set").at(-1);
+  assert.equal(lastSet.body.expectedRevision, "rev-0001", "default-model write must forward expectedRevision");
+  assert.match(textOf(tree), /配置已被更新，已刷新最新状态/);
+
+  // 6. [P1-5] Removing default provider must NOT fall back to an unconfigured-key provider; clears default instead
+  // Remove proxy-b first so only proxy-a (default) and missing-key-cloud (no key) remain
+  providersDoc = {
+    "proxy-a": providersDoc["proxy-a"],
+    "missing-key-cloud": providersDoc["missing-key-cloud"],
+  };
+  defaultModelState = { provider: "proxy-a", model: "m-a", revision: "rev-0003" };
+  collect(tree, (n) => n.type === "select" && n.props["aria-label"] === "默认模型")[0].props.onChange({ currentTarget: { value: "proxy-a::m-a" } });
+  await flush();
+  tree = render();
+  const rowA = collect(tree, (n) => n.props["data-provider"] === "proxy-a")[0];
+  collect(rowA, (n) => n.type === "button" && n.props["data-action"] === "remove")[0].props.onClick();
+  tree = render();
+  collect(tree, (n) => n.type === "button" && textOf(n) === "确认移除")[0].props.onClick();
+  await flush();
+  tree = render();
+  assert.equal(defaultModelState.provider, "", "must clear default model rather than falling back to missing-key-cloud");
+  assert.equal(defaultModelState.model, "");
 });

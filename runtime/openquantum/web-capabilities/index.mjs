@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { projectRoot as openQuantumProjectRoot } from "../project-root.mjs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -214,14 +215,38 @@ function validateDefaultModelField(value, field) {
   return trimmed;
 }
 
+function selectionRevision(provider, model) {
+  return createHash("sha256")
+    .update(JSON.stringify([provider, model]))
+    .digest("hex")
+    .slice(0, 16);
+}
+
 function serializeDefaultModelSelection(selection) {
+  const provider = typeof selection?.provider === "string" ? selection.provider : "";
+  const model = typeof selection?.model === "string" ? selection.model : "";
   return {
-    provider: typeof selection?.provider === "string" ? selection.provider : "",
-    model: typeof selection?.model === "string" ? selection.model : "",
+    provider,
+    model,
+    revision: selectionRevision(provider, model),
   };
 }
 
-export async function dispatchDefaultModelCommand(command, { agentDefaultModel } = {}) {
+function validateExpectedRevision(value) {
+  if (typeof value !== "string" || value.length === 0 || value.length > 64 || hasAsciiControlChar(value)) {
+    throw new TypeError("默认模型 expectedRevision 格式无效");
+  }
+  return value;
+}
+
+class DefaultModelConflictError extends Error {
+  constructor() {
+    super("默认模型已被其他会话更新，请刷新后重试");
+    this.name = "ProjectSettingsConflictError";
+  }
+}
+
+export async function dispatchDefaultModelCommand(command, { agentDefaultModel, llm } = {}) {
   if (
     !agentDefaultModel ||
     typeof agentDefaultModel.currentSelection !== "function" ||
@@ -240,18 +265,40 @@ export async function dispatchDefaultModelCommand(command, { agentDefaultModel }
     return serializeDefaultModelSelection(agentDefaultModel.currentSelection());
   }
   if (command.action === "set") {
+    const allowedKeys = new Set(["action", "provider", "model", "expectedRevision"]);
     if (
-      keys.length !== 3 ||
       !Object.hasOwn(command, "action") ||
       !Object.hasOwn(command, "provider") ||
-      !Object.hasOwn(command, "model")
+      !Object.hasOwn(command, "model") ||
+      keys.some((key) => !allowedKeys.has(key))
     ) {
-      throw new TypeError("默认模型保存命令仅接受 action、provider 和 model 字段");
+      throw new TypeError("默认模型保存命令仅接受 action、provider、model 和可选 expectedRevision 字段");
     }
     const provider = validateDefaultModelField(command.provider, "provider");
     const model = validateDefaultModelField(command.model, "model");
     if ((provider === "") !== (model === "")) {
       throw new TypeError("默认模型 provider 和 model 必须同时为空或同时非空");
+    }
+    const current = serializeDefaultModelSelection(agentDefaultModel.currentSelection());
+    if (Object.hasOwn(command, "expectedRevision") && command.expectedRevision !== undefined) {
+      const expected = validateExpectedRevision(command.expectedRevision);
+      if (expected !== current.revision) {
+        throw new DefaultModelConflictError();
+      }
+    }
+    if (provider !== "" && llm && typeof llm.listProviders === "function") {
+      const providers = await llm.listProviders();
+      const registered = Array.isArray(providers)
+        && providers.some((entry) => (typeof entry === "string" ? entry : entry?.id) === provider);
+      if (!registered) {
+        throw new TypeError("指定的默认模型提供方未注册或不可用");
+      }
+      if (typeof llm.listModels === "function") {
+        const models = await llm.listModels(provider);
+        if (Array.isArray(models) && models.length > 0 && !models.some((entry) => (typeof entry === "string" ? entry : entry?.id) === model)) {
+          throw new TypeError("指定的默认模型不在该提供方的可用列表中");
+        }
+      }
     }
     await agentDefaultModel.saveSelection({ provider, model });
     return serializeDefaultModelSelection(agentDefaultModel.currentSelection());
@@ -262,6 +309,7 @@ export async function dispatchDefaultModelCommand(command, { agentDefaultModel }
 export function createDefaultModelHandler({
   projectRoot = openQuantumProjectRoot,
   agentDefaultModel,
+  llm,
   requestRejection,
 } = {}) {
   if (
@@ -276,7 +324,7 @@ export function createDefaultModelHandler({
     requestRejection,
     surface: "Default model settings",
     failureMessage: "默认模型设置暂时不可用",
-    dispatch: (_root, command) => dispatchDefaultModelCommand(command, { agentDefaultModel }),
+    dispatch: (_root, command) => dispatchDefaultModelCommand(command, { agentDefaultModel, llm }),
   });
 }
 
@@ -318,6 +366,7 @@ export function apply(ctx, { channels = true, adaptive = false } = {}) {
       const defaultModelHandler = createDefaultModelHandler({
         requestRejection,
         agentDefaultModel: scope.agentDefaultModel,
+        llm: ctx.llm,
       });
       scope.effect(
         () => scope.webServer.register({

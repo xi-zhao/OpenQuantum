@@ -556,6 +556,17 @@ globalThis.__ModuleLoader__.load({
       t = ctx.locale.bind(NS);
       activeLocale = () => ctx.locale.getSnapshot?.()?.active ?? "en";
       const onDemand = Boolean(globalThis.document?.querySelector('meta[name="openquantum-on-demand"]'));
+      const syncLocaleAttr = () => {
+        const rootEl = globalThis.document?.documentElement;
+        if (rootEl?.dataset) rootEl.dataset.oqLocale = String(activeLocale() || "en");
+      };
+      if (onDemand) {
+        syncLocaleAttr();
+        if (typeof ctx.locale?.subscribe === "function") {
+          const stopLocale = ctx.locale.subscribe(syncLocaleAttr);
+          if (typeof ctx.effect === "function") ctx.effect(() => stopLocale, "openquantum: sync desktop iframe locale");
+        }
+      }
       const cliSettingsLabel = () => (String(activeLocale() || "en").toLowerCase().startsWith("zh")
         ? "OpenQuantum CLI 设置"
         : "OpenQuantum CLI Settings");

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -174,6 +174,55 @@ function probeBinary(command, args, { env, spawn = spawnSync } = {}) {
   } catch {
     return { available: false, version: null };
   }
+}
+
+function probeBinaryAsync(command, args, { env, spawn } = {}) {
+  if (typeof spawn === "function") {
+    return Promise.resolve(probeBinary(command, args, { env, spawn }));
+  }
+  return new Promise((resolve) => {
+    try {
+      execFile(
+        command,
+        args,
+        {
+          cwd: os.tmpdir(),
+          env: allowlistedProbeEnv(env),
+          encoding: "utf8",
+          timeout: 2000,
+          killSignal: "SIGKILL",
+          maxBuffer: 64 * 1024,
+          windowsHide: true,
+        },
+        (error, stdout, stderr) => {
+          if (error) {
+            resolve({ available: false, version: null });
+            return;
+          }
+          const line = String(stdout || stderr || "").trim().split(/\r?\n/)[0] || null;
+          resolve({ available: true, version: line });
+        },
+      );
+    } catch {
+      resolve({ available: false, version: null });
+    }
+  });
+}
+
+async function probeToolchains({ env, spawn } = {}) {
+  const [uv, julia, lean, lake] = await Promise.all([
+    probeBinaryAsync("uv", ["--version"], { env, spawn }),
+    probeBinaryAsync(env.OPENQUANTUM_JULIA || "julia", ["--version"], { env, spawn }),
+    probeBinaryAsync("lean", ["--version"], { env, spawn }),
+    probeBinaryAsync("lake", ["--version"], { env, spawn }),
+  ]);
+  return {
+    node: { available: true, version: process.version },
+    uv,
+    julia,
+    lean,
+    lake,
+  };
 }
 
 async function handleInspect(paths, positionals, flags, { env, platform, arch }) {
@@ -517,13 +566,7 @@ export async function collectDoctorReport({
   spawn,
 } = {}) {
   const paths = resolveRuntimePaths({ entryUrl: import.meta.url, skillRoot, env, cwd, homeDir });
-  const toolchains = {
-    node: { available: true, version: process.version },
-    uv: probeBinary("uv", ["--version"], { env, spawn }),
-    julia: probeBinary(env.OPENQUANTUM_JULIA || "julia", ["--version"], { env, spawn }),
-    lean: probeBinary("lean", ["--version"], { env, spawn }),
-    lake: probeBinary("lake", ["--version"], { env, spawn }),
-  };
+  const toolchainsPromise = probeToolchains({ env, spawn });
   let catalog = null;
   try {
     const [index, manifest] = await Promise.all([
@@ -544,6 +587,7 @@ export async function collectDoctorReport({
   } catch (error) {
     if (error?.code !== "ENOENT") throw error;
   }
+  const toolchains = await toolchainsPromise;
   return {
     schemaVersion: 1,
     platform: `${platform}-${arch}`,
@@ -562,10 +606,11 @@ export async function collectDoctorReport({
 
 async function handleDoctor(paths, positionals, { env, homeDir, platform, arch, spawn }) {
   assertNoExtraPositionals(positionals, 0, "doctor");
-  const [index, manifest, installedHosts] = await Promise.all([
+  const [index, manifest, installedHosts, toolchains] = await Promise.all([
     loadDomainIndex(paths),
     loadEnvManifest(paths),
     inspectInstalledHosts({ homeDir }),
+    probeToolchains({ env, spawn }),
   ]);
   const envSpecs = Object.values(manifest.environments);
   const statuses = await Promise.all(
@@ -577,13 +622,7 @@ async function handleDoctor(paths, positionals, { env, homeDir, platform, arch, 
     payload: {
       schemaVersion: 1,
       platform: `${platform}-${arch}`,
-      toolchains: {
-        node: { available: true, version: process.version },
-        uv: probeBinary("uv", ["--version"], { env, spawn }),
-        julia: probeBinary(env.OPENQUANTUM_JULIA || "julia", ["--version"], { env, spawn }),
-        lean: probeBinary("lean", ["--version"], { env, spawn }),
-        lake: probeBinary("lake", ["--version"], { env, spawn }),
-      },
+      toolchains,
       config: {
         configPath: paths.configPath,
         configExists: paths.configExists,

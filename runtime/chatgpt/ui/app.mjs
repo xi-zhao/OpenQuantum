@@ -15,7 +15,10 @@ const hostName = desktop ? "Desktop" : "Codex";
 const $ = selector => document.querySelector(selector);
 const filterToolbar = $("#toolbar");
 let snapshot, tab = "runtime", busy = false, app;
-let doctorSnapshot = null, doctorBusy = false, doctorError = null;
+let desktopLocale = "zh";
+const isDesktopZh = () => !desktop || desktopLocale.toLowerCase().startsWith("zh");
+const dText = (zhText, enText) => (isDesktopZh() ? zhText : enText);
+let doctorSnapshot = null, doctorCheckedAt = null, doctorBusy = false, doctorError = null;
 let doctorCopyState = "idle", doctorCopiedTimer = null;
 let selectedEntry, detailPane, showDetail = false;
 let catalogScroll = 0;
@@ -406,6 +409,7 @@ function desktopDiagnosticSummary() {
   };
   return {
     doctorStatus: doctorError ? "unavailable" : doctorSnapshot ? "ok" : "pending",
+    checkedAt: doctorCheckedAt,
     platform: doctorSnapshot?.platform ?? null,
     toolchains: {
       node: pack(tc?.node),
@@ -455,10 +459,10 @@ async function copyDoctorDiagnostics() {
   if (snapshot && tab === "runtime") render();
 }
 function shortToolchainVersion(entry) {
-  if (!entry) return doctorBusy ? "检测中…" : "未检测";
-  if (!entry.available) return "按需安装";
+  if (!entry) return doctorBusy ? dText("检测中…", "Checking…") : dText("未检测", "Not checked");
+  if (!entry.available) return dText("按需安装", "On demand");
   const match = String(entry.version ?? "").match(/\bv?\d+\.\d+(?:\.\d+)?\b/);
-  return match ? match[0] : (entry.version || "已安装");
+  return match ? match[0] : (entry.version || dText("已安装", "Installed"));
 }
 async function refreshDoctor() {
   if (!desktop || doctorBusy) return;
@@ -472,10 +476,13 @@ async function refreshDoctor() {
       body: JSON.stringify({ action: "snapshot" }),
     });
     const value = await response.json();
-    if (!response.ok) throw new Error(value.error || "环境检测暂时不可用");
+    if (!response.ok) throw new Error(value.error || dText("环境检测暂时不可用", "Environment check is currently unavailable"));
     doctorSnapshot = value;
+    doctorCheckedAt = new Date().toISOString();
   } catch {
-    doctorError = "暂无法读取本机工具链状态，可点击重新检测。";
+    doctorSnapshot = null;
+    doctorCheckedAt = null;
+    doctorError = dText("暂无法读取本机工具链状态，可点击重新检测。", "Unable to read local toolchain status. Click Recheck to retry.");
   } finally {
     doctorBusy = false;
     if (snapshot && tab === "runtime") render();
@@ -487,16 +494,20 @@ function renderDesktopRuntime(container) {
   const head = element("div", undefined, "oq-desk-head");
   const titleGroup = element("div", undefined, "oq-desk-head-copy");
   titleGroup.append(
-    element("h2", "OpenQuantum CLI 设置"),
-    element("p", "本地优先的开源量子科研环境，支持按需准备算法与仿真依赖。", "oq-desk-sub"),
+    element("h2", dText("OpenQuantum CLI 设置", "OpenQuantum CLI Settings")),
+    element("p", dText("本地优先的开源量子科研环境，支持按需准备算法与仿真依赖。", "Local-first open quantum research environment with on-demand SDK preparation."), "oq-desk-sub"),
   );
   const actions = element("div", undefined, "oq-desk-head-actions");
-  const copyLabel = doctorCopyState === "copied" ? "已复制" : doctorCopyState === "failed" ? "复制受限" : "复制诊断";
+  const copyLabel = doctorCopyState === "copied"
+    ? dText("已复制", "Copied")
+    : doctorCopyState === "failed"
+      ? dText("复制受限", "Copy failed")
+      : dText("复制诊断", "Copy Diagnostics");
   const copyBtn = button(copyLabel, () => { void copyDoctorDiagnostics(); }, "oq-desk-btn oq-desk-btn-ghost");
   copyBtn.dataset.focusKey = "doctor-copy";
   copyBtn.dataset.state = doctorCopyState;
   copyBtn.disabled = busy || (!doctorSnapshot && doctorBusy);
-  const recheck = button(doctorBusy ? "检测中…" : "重新检测", () => { void refreshDoctor(); }, "oq-desk-btn oq-desk-recheck");
+  const recheck = button(doctorBusy ? dText("检测中…", "Checking…") : dText("重新检测", "Recheck"), () => { void refreshDoctor(); }, "oq-desk-btn oq-desk-recheck");
   recheck.dataset.focusKey = "doctor-recheck";
   recheck.disabled = doctorBusy || busy;
   actions.append(copyBtn, recheck);
@@ -504,7 +515,7 @@ function renderDesktopRuntime(container) {
   wrap.append(head);
 
   const toolchainSection = element("section", undefined, "oq-desk-section");
-  toolchainSection.append(element("h3", "本机工具链", "oq-desk-section-label"));
+  toolchainSection.append(element("h3", dText("本机工具链", "Local Toolchains"), "oq-desk-section-label"));
   const strip = element("div", undefined, "oq-toolchain-strip");
   const tc = doctorSnapshot?.toolchains;
   const tools = [
@@ -534,14 +545,17 @@ function renderDesktopRuntime(container) {
     const displayParts = [];
     const fullParts = [];
     if (doctorSnapshot.catalog) {
-      const envSummary = `已准备 ${doctorSnapshot.catalog.preparedEnvsCount} / ${doctorSnapshot.catalog.bundledEnvsCount} 个开源 SDK 环境`;
+      const envSummary = dText(
+        `已准备 ${doctorSnapshot.catalog.preparedEnvsCount} / ${doctorSnapshot.catalog.bundledEnvsCount} 个开源 SDK 环境`,
+        `Prepared ${doctorSnapshot.catalog.preparedEnvsCount} / ${doctorSnapshot.catalog.bundledEnvsCount} open-source SDK envs`,
+      );
       displayParts.push(envSummary);
       fullParts.push(envSummary);
     }
     if (doctorSnapshot.config?.cacheRoot) {
       const rawCacheRoot = doctorSnapshot.config.cacheRoot;
-      displayParts.push(`缓存目录 ${shortenHomePath(rawCacheRoot)}`);
-      fullParts.push(`缓存目录 ${rawCacheRoot}`);
+      displayParts.push(dText(`缓存目录 ${shortenHomePath(rawCacheRoot)}`, `Cache ${shortenHomePath(rawCacheRoot)}`));
+      fullParts.push(dText(`缓存目录 ${rawCacheRoot}`, `Cache ${rawCacheRoot}`));
     }
     if (displayParts.length) {
       const cap = element("p", displayParts.join(" · "), "oq-desk-caption");
@@ -552,12 +566,27 @@ function renderDesktopRuntime(container) {
   wrap.append(toolchainSection);
 
   const policySection = element("section", undefined, "oq-desk-section");
-  policySection.append(element("h3", "运行边界", "oq-desk-section-label"));
+  policySection.append(element("h3", dText("默认运行边界", "Default Execution Boundaries"), "oq-desk-section-label"));
   const policyList = element("div", undefined, "oq-desk-group");
   const policies = [
-    ["本地模拟与验证", "在当前工作区内运行本地计算、验证与脚本检查", "允许", "allow"],
-    ["按需安装开源环境", "首次使用缺失的 Python 或 Julia 依赖时先向你确认", "执行前询问", "ask"],
-    ["量子云真机作业", "提交、取消或删除外部云端量子任务前必须单独确认", "默认拦截", "block"],
+    [
+      dText("本地模拟与验证", "Local simulation & verification"),
+      dText("在当前工作区内运行本地计算、验证与脚本检查", "Run local simulations, checks, and scripts inside the active workspace"),
+      dText("允许", "Allowed"),
+      "allow",
+    ],
+    [
+      dText("按需安装开源环境", "On-demand open-source environments"),
+      dText("首次使用缺失的 Python 或 Julia 依赖时先向你确认", "Confirm with you before installing missing Python or Julia dependencies"),
+      dText("执行前询问", "Ask first"),
+      "ask",
+    ],
+    [
+      dText("量子云真机作业", "Quantum cloud hardware jobs"),
+      dText("提交、取消或删除外部云端量子任务前必须单独确认", "Require explicit confirmation before submitting, cancelling, or deleting cloud jobs"),
+      dText("默认拦截", "Blocked by default"),
+      "block",
+    ],
   ];
   for (const [title, desc, badgeText, tone] of policies) {
     const row = element("div", undefined, "oq-desk-row");
@@ -569,14 +598,29 @@ function renderDesktopRuntime(container) {
     policyList.append(row);
   }
   policySection.append(policyList);
+  policySection.append(element(
+    "p",
+    dText("以上为 OpenQuantum 默认能力边界说明，实际审批策略以当前宿主会话设置为准。", "Default OpenQuantum capability rules; active session approvals follow your current Host settings."),
+    "oq-desk-caption",
+  ));
   wrap.append(policySection);
 
   const navSection = element("section", undefined, "oq-desk-section");
-  navSection.append(element("h3", "能力与服务", "oq-desk-section-label"));
+  navSection.append(element("h3", dText("能力与服务", "Capabilities & Services"), "oq-desk-section-label"));
   const navGroup = element("div", undefined, "oq-desk-group");
   const links = [
-    ["skills", "浏览能力与开源 SDK", `${skillEntries().length} 项科研方法、算法与本地依赖`, () => setTab("skills")],
-    ["mcp", "管理云服务与密钥", `${mcpEntries().length} 项外部服务连接与本机加密凭据`, () => setTab("mcp")],
+    [
+      "skills",
+      dText("浏览能力与开源 SDK", "Browse Capabilities & SDKs"),
+      dText(`${skillEntries().length} 项科研方法、算法与本地依赖`, `${skillEntries().length} research methods, algorithms, and local SDKs`),
+      () => setTab("skills"),
+    ],
+    [
+      "mcp",
+      dText("管理云服务与密钥", "Manage Services & Credentials"),
+      dText(`${mcpEntries().length} 项外部服务连接与本机加密凭据`, `${mcpEntries().length} external service connectors and device-encrypted credentials`),
+      () => setTab("mcp"),
+    ],
   ];
   for (const [id, title, desc, onClick] of links) {
     const row = button("", onClick, "oq-desk-row oq-desk-row-action");
@@ -752,20 +796,29 @@ function render() {
   $("#settings-scope").hidden = desktop || tab === "runtime" || !snapshot.scope;
   $("#settings-scope").textContent = snapshot.scope ? `生效范围：${snapshot.scope}。已保存的设置在关闭面板后仍会保留。` : "";
   filterToolbar.hidden = tab === "runtime";
-  $("#search").placeholder = desktop ? (tab === "mcp" ? "搜索云服务或凭据…" : "搜索科研方法或 SDK…") : "搜索名称或用途";
-  $("#search").setAttribute("aria-label", tab === "mcp" ? (desktop ? "搜索服务与凭据" : "搜索 MCP") : (desktop ? "搜索能力与 SDK" : "搜索 Skills"));
+  $("#search").placeholder = desktop
+    ? (tab === "mcp" ? dText("搜索云服务或凭据…", "Search services or credentials…") : dText("搜索科研方法或 SDK…", "Search methods or SDKs…"))
+    : "搜索名称或用途";
+  $("#search").setAttribute("aria-label", tab === "mcp"
+    ? (desktop ? dText("搜索服务与凭据", "Search services and credentials") : "搜索 MCP")
+    : (desktop ? dText("搜索能力与 SDK", "Search capabilities and SDKs") : "搜索 Skills"));
   const items = tab === "skills" ? skillEntries() : tab === "runtime" ? [] : [...(desktop ? [] : snapshot.connections), ...mcpEntries()];
   const extraTools = tab === "skills" ? unlinkedServices() : [];
-  const states = [["all", "全部"], ["enabled", "允许使用"], ["disabled", "已关闭"], ["unsupported", desktop ? "当前暂不支持" : "当前插件不支持"]];
-  if (tab === "skills") states.push(["recent", "最近选择"], ["attention", "需要处理"]);
-  states.push(["accounts", "有账户配置"], ["configured", "凭据已保存"]);
-  if (tab === "mcp") states.push(["prepared", "已准备"], ["needs_setup", "待准备"]);
+  const states = [
+    ["all", dText("全部", "All")],
+    ["enabled", dText("允许使用", "Enabled")],
+    ["disabled", dText("已关闭", "Disabled")],
+    ["unsupported", desktop ? dText("当前暂不支持", "Unsupported") : "当前插件不支持"],
+  ];
+  if (tab === "skills") states.push(["recent", dText("最近选择", "Recent")], ["attention", dText("需要处理", "Needs attention")]);
+  states.push(["accounts", dText("有账户配置", "Account required")], ["configured", dText("凭据已保存", "Credentials saved")]);
+  if (tab === "mcp") states.push(["prepared", dText("已准备", "Prepared")], ["needs_setup", dText("待准备", "Needs setup")]);
   const selectedState = defaultState ?? $("#state").value;
   defaultState = null;
   $("#state").replaceChildren(...states.map(([value, label]) => { const option = element("option", label); option.value = value; return option; }));
   $("#state").value = states.some(([value]) => value === selectedState) ? selectedState : "all";
   const selected = $("#category").value || "all";
-  const all = element("option", "全部用途"); all.value = "all";
+  const all = element("option", dText("全部用途", "All categories")); all.value = "all";
   $("#category").replaceChildren(all);
   for (const category of categories()) {
     const total = [...items, ...extraTools].filter(item => categoryOf(item) === category.id).length;
@@ -775,8 +828,11 @@ function render() {
   $("#category").value = selected;
   const applied = [$("#category"), $("#state")].filter(select => select.value !== "all");
   $("#clear-filters").hidden = !applied.length && !$("#search").value;
+  $("#clear-filters").textContent = dText("清除筛选", "Clear filters");
   $("#count").textContent = desktop
-    ? `${items.filter(matches).length} / ${items.length} ${tab === "skills" ? "项能力" : "项服务"}${extraTools.length ? ` · ${extraTools.filter(matches).length} 项内置工具` : ""}`
+    ? (isDesktopZh()
+      ? `${items.filter(matches).length} / ${items.length} ${tab === "skills" ? "项能力" : "项服务"}${extraTools.length ? ` · ${extraTools.filter(matches).length} 项内置工具` : ""}`
+      : `${items.filter(matches).length} / ${items.length} ${tab === "skills" ? "capabilities" : "services"}${extraTools.length ? ` · ${extraTools.filter(matches).length} built-in` : ""}`)
     : `显示 ${items.filter(matches).length} / ${items.length} ${tab === "skills" ? "个 Skills" : "项"}${extraTools.length ? `，另有 ${extraTools.filter(matches).length} 个内置 Tool` : ""}`;
   const content = $("#content"); content.replaceChildren();
   $("#app").dataset.tab = tab;
@@ -818,10 +874,21 @@ function render() {
   const restored = focusedFilter?.isConnected ? focusedFilter : focusedDraft ? [...document.querySelectorAll("[data-focus-key]")].find(input => input.dataset.focusKey === focusedDraft) : null;
   if (restored) { restored.focus({ preventScroll: true }); if (selection && restored.setSelectionRange) restored.setSelectionRange(...selection); }
 }
-const DESKTOP_TAB_LABELS = { runtime: "总览", skills: "能力与 SDK", mcp: "服务与凭据" };
-document.querySelectorAll("button[data-tab]").forEach(node => {
-  node.textContent = (desktop && DESKTOP_TAB_LABELS[node.dataset.tab]) || SETTINGS_TABS.find(([id]) => id === node.dataset.tab)?.[1];
-});
+function applyDesktopTabLabels() {
+  const labels = isDesktopZh()
+    ? { runtime: "总览", skills: "能力与 SDK", mcp: "服务与凭据" }
+    : { runtime: "Overview", skills: "Capabilities & SDKs", mcp: "Services & Credentials" };
+  document.querySelectorAll("button[data-tab]").forEach(node => {
+    node.textContent = (desktop && labels[node.dataset.tab]) || SETTINGS_TABS.find(([id]) => id === node.dataset.tab)?.[1];
+  });
+  if (desktop) {
+    const catLabel = document.querySelector('label[for="category"]');
+    const stateLabel = document.querySelector('label[for="state"]');
+    if (catLabel) catLabel.textContent = dText("用途", "Category");
+    if (stateLabel) stateLabel.textContent = dText("状态", "Status");
+  }
+}
+applyDesktopTabLabels();
 document.querySelectorAll("button[data-tab]").forEach(node => {
   node.tabIndex = node.dataset.tab === tab ? 0 : -1;
   node.onclick = () => setTab(node.dataset.tab);
@@ -858,8 +925,20 @@ githubLink.onclick = async event => {
 };
 try {
   if (desktop && window.parent && window.parent !== window) {
+    const setDesktopLocale = (raw) => {
+      const next = String(raw || "").trim();
+      if (!next || next === desktopLocale) return;
+      desktopLocale = next;
+      document.documentElement.lang = isDesktopZh() ? "zh-CN" : "en";
+      applyDesktopTabLabels();
+      const loadingBanner = document.querySelector("#content .loading");
+      if (!snapshot && loadingBanner) loadingBanner.textContent = dText("正在读取设置…", "Loading settings…");
+      if (snapshot) render();
+    };
     try {
-      const parentBody = window.parent.document?.body;
+      const parentDoc = window.parent.document;
+      const parentBody = parentDoc?.body;
+      const parentHtml = parentDoc?.documentElement;
       if (parentBody) {
         const syncDesktopTheme = () => {
           applyDocumentTheme(parentBody.hasAttribute("data-ds-dark-theme") ? "dark" : "light");
@@ -869,11 +948,32 @@ try {
         themeObserver.observe(parentBody, { attributes: true, attributeFilter: ["data-ds-dark-theme"] });
         window.addEventListener("pagehide", () => themeObserver.disconnect(), { once: true });
       }
+      if (parentHtml) {
+        const syncParentLocale = () => {
+          setDesktopLocale(parentHtml.dataset?.oqLocale || parentHtml.lang || navigator.language || "zh");
+        };
+        syncParentLocale();
+        const localeObserver = new MutationObserver(syncParentLocale);
+        localeObserver.observe(parentHtml, { attributes: true, attributeFilter: ["data-oq-locale", "lang"] });
+        window.addEventListener("pagehide", () => localeObserver.disconnect(), { once: true });
+      }
     } catch {
-      // Cross-origin host frames fall back to system prefers-color-scheme.
+      setDesktopLocale(navigator.language || "zh");
     }
+    const onParentMessage = event => {
+      if (event.origin !== window.location.origin) return;
+      if (event.data?.type === "openquantum:settings-locale" && typeof event.data.locale === "string") {
+        setDesktopLocale(event.data.locale);
+      }
+    };
+    window.addEventListener("message", onParentMessage);
     const forwardEscape = event => {
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
+      const active = document.activeElement;
+      if (active && active.matches?.("input, textarea, select, [contenteditable='true']")) {
+        active.blur?.();
+        return;
+      }
       if (!window.location.origin || window.location.origin === "null") return;
       try {
         window.parent.postMessage({ type: "openquantum:settings-escape" }, window.location.origin);
@@ -883,6 +983,7 @@ try {
     };
     document.addEventListener("keydown", forwardEscape);
     window.addEventListener("pagehide", () => {
+      window.removeEventListener("message", onParentMessage);
       document.removeEventListener("keydown", forwardEscape);
       if (doctorCopiedTimer) { clearTimeout(doctorCopiedTimer); doctorCopiedTimer = null; }
     }, { once: true });

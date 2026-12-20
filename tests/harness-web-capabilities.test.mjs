@@ -322,30 +322,57 @@ test("default model handler validates commands, persists trimmed selections, cle
   await handler(request({ action: "get" }), getReply);
   assert.equal(getReply.result.status, 200);
   assert.equal(getReply.result.headers["cache-control"], "no-store");
-  assert.deepEqual(JSON.parse(getReply.result.body), {
-    provider: "legacy-provider",
-    model: "legacy-model",
-  });
+  const initialBody = JSON.parse(getReply.result.body);
+  assert.equal(initialBody.provider, "legacy-provider");
+  assert.equal(initialBody.model, "legacy-model");
+  assert.match(initialBody.revision, /^[a-f0-9]{16}$/);
+
+  const conflictReply = response();
+  await handler(request({ action: "set", provider: "openai", model: "gpt-4o", expectedRevision: "0000000000000000" }), conflictReply);
+  assert.equal(conflictReply.result.status, 409);
 
   const setReply = response();
-  await handler(request({ action: "set", provider: " openai ", model: " gpt-4o " }), setReply);
+  await handler(request({ action: "set", provider: " openai ", model: " gpt-4o ", expectedRevision: initialBody.revision }), setReply);
   assert.equal(setReply.result.status, 200);
   assert.equal(setReply.result.headers["cache-control"], "no-store");
   assert.deepEqual(saved, [{ provider: "openai", model: "gpt-4o" }]);
   assert.deepEqual(Object.keys(saved[0]).sort(), ["model", "provider"]);
-  assert.deepEqual(JSON.parse(setReply.result.body), {
-    provider: "openai",
-    model: "gpt-4o",
-  });
+  const setBody = JSON.parse(setReply.result.body);
+  assert.equal(setBody.provider, "openai");
+  assert.equal(setBody.model, "gpt-4o");
+  assert.match(setBody.revision, /^[a-f0-9]{16}$/);
+  assert.notEqual(setBody.revision, initialBody.revision);
 
   const clearReply = response();
-  await handler(request({ action: "set", provider: "", model: "" }), clearReply);
+  await handler(request({ action: "set", provider: "", model: "", expectedRevision: setBody.revision }), clearReply);
   assert.equal(clearReply.result.status, 200);
   assert.deepEqual(saved[1], { provider: "", model: "" });
-  assert.deepEqual(JSON.parse(clearReply.result.body), {
-    provider: "",
-    model: "",
+  const clearBody = JSON.parse(clearReply.result.body);
+  assert.equal(clearBody.provider, "");
+  assert.equal(clearBody.model, "");
+  assert.match(clearBody.revision, /^[a-f0-9]{16}$/);
+
+  // Catalog-backed validation rejects nonexistent providers and unlisted models while allowing clears.
+  const validatedHandler = createDefaultModelHandler({
+    requestRejection,
+    agentDefaultModel,
+    llm: {
+      listProviders: () => [{ id: "openai" }],
+      listModels: async (id) => (id === "openai" ? [{ id: "gpt-4o" }] : []),
+    },
   });
+  const missingProvReply = response();
+  await validatedHandler(request({ action: "set", provider: "ghost", model: "m1" }), missingProvReply);
+  assert.equal(missingProvReply.result.status, 400);
+  const missingModelReply = response();
+  await validatedHandler(request({ action: "set", provider: "openai", model: "nonexistent" }), missingModelReply);
+  assert.equal(missingModelReply.result.status, 400);
+  const validCatReply = response();
+  await validatedHandler(request({ action: "set", provider: "openai", model: "gpt-4o" }), validCatReply);
+  assert.equal(validCatReply.result.status, 200);
+  const clearCatReply = response();
+  await validatedHandler(request({ action: "set", provider: "", model: "" }), clearCatReply);
+  assert.equal(clearCatReply.result.status, 200);
 
   for (const invalid of [
     null,
@@ -439,7 +466,10 @@ test("apply registers /openquantum/api/default-model via ctx.inject in both Web 
     const setReply = response();
     await defaultModelRoute.handler(request({ action: "set", provider: "anthropic", model: "claude-sonnet" }), setReply);
     assert.equal(setReply.result.status, 200);
-    assert.deepEqual(JSON.parse(setReply.result.body), { provider: "anthropic", model: "claude-sonnet" });
+    const body = JSON.parse(setReply.result.body);
+    assert.equal(body.provider, "anthropic");
+    assert.equal(body.model, "claude-sonnet");
+    assert.match(body.revision, /^[a-f0-9]{16}$/);
   }
 });
 
@@ -683,16 +713,22 @@ test("on-demand settings section registers OpenQuantum CLI Settings label and if
   const react = {
     createElement: (type, props, ...children) => ({ type, props: props ?? {}, children: children.flat(Infinity) }),
   };
-  let plugin, active = "zh-CN";
+  let plugin, active = "zh-CN", notifyLocale = null;
   const entries = new Map();
+  const docEl = { dataset: {} };
   runInNewContext(source, {
     document: {
+      documentElement: docEl,
       querySelector: (selector) => (selector === 'meta[name="openquantum-on-demand"]' || selector.startsWith("style[data-plugin-css=") ? {} : null),
     },
     __ModuleLoader__: { load: ({ factory }) => { plugin = factory(() => react); } },
   });
   plugin.apply({
-    locale: { getSnapshot: () => ({ active }), bind: () => (key) => key },
+    locale: {
+      getSnapshot: () => ({ active }),
+      subscribe: (cb) => { notifyLocale = cb; return () => { notifyLocale = null; }; },
+      bind: () => (key) => key,
+    },
     get: () => ({ isLoopback: true, api: { credentials: {} } }),
     slots: {
       inject: (_name, register) => register(),
@@ -701,9 +737,12 @@ test("on-demand settings section registers OpenQuantum CLI Settings label and if
   });
   const section = entries.get("openquantum-capabilities");
   assert.ok(section);
+  assert.equal(docEl.dataset.oqLocale, "zh-CN");
   assert.equal(section.entry.label(), "OpenQuantum CLI 设置");
   assert.equal(section.component().props.title, "OpenQuantum CLI 设置");
   active = "en-US";
+  notifyLocale?.();
+  assert.equal(docEl.dataset.oqLocale, "en-US");
   assert.equal(section.entry.label(), "OpenQuantum CLI Settings");
   assert.equal(section.component().props.title, "OpenQuantum CLI Settings");
 });
