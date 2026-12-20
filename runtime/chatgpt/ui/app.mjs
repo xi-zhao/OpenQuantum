@@ -139,9 +139,40 @@ function switchFor(checked, label, action, { disabled = false, text } = {}) {
   const node = element("label", undefined, "switch");
   const input = element("input"); input.type = "checkbox"; input.checked = checked; input.setAttribute("aria-label", label);
   input.disabled = busy || disabled; input.dataset.focusKey = `${action.action}:${action.id}:${action.tool ?? ""}`;
-  input.onchange = () => run({ ...action, enabled: input.checked }); node.append(input, element("span", text ?? (checked ? "已启用" : "未启用"))); return node;
+  input.onchange = () => run({ ...action, enabled: input.checked }); node.append(input, element("span", text ?? (checked ? dText("已启用", "Enabled") : dText("未启用", "Disabled")))); return node;
 }
 function button(text, action, className) { const node = element("button", text, className); node.type = "button"; node.onclick = action; return node; }
+const DESKTOP_CATEGORY_EN = Object.freeze({
+  "电路与编译": "Circuits & Compilation",
+  "算法与优化": "Algorithms & Optimization",
+  "模拟与化学": "Simulation & Chemistry",
+  "纠错与噪声": "QEC & Noise",
+  "量子机器学习": "Quantum ML",
+  "硬件与实验": "Hardware & Experiments",
+  "量子信息与网络": "Quantum Info & Networking",
+  "资料与辅助": "Guides & Utilities",
+  "其他与自定义": "Other & Custom",
+});
+function categoryTitle(category) {
+  const zhTitle = t(category.title);
+  return isDesktopZh() ? zhTitle : (DESKTOP_CATEGORY_EN[zhTitle] ?? zhTitle);
+}
+function desktopAccountLabel(account) {
+  if (!account || isDesktopZh()) return account?.label ?? "";
+  const exact = {
+    "无需账户": "No account required",
+    "凭据未读取": "Credentials unreadable",
+    "Token 已保存": "Token saved",
+    "待配置 Token": "Token needed",
+    "查看云端账户要求": "View cloud requirements",
+    "凭据已保存": "Credentials saved",
+    "云端按需配置": "Optional cloud account",
+    "云端待配置 Key": "Cloud key needed",
+    "云端待配置 Token": "Cloud token needed",
+    "云端待配置 账户": "Cloud account needed",
+  };
+  return exact[account.label] ?? account.label;
+}
 function categories() { return snapshot.categories ?? [{ id: "other", title: "其他与自定义" }]; }
 function categoryOf(item) { return categories().some(category => category.id === item.category) ? item.category : "other"; }
 function searchText(item) {
@@ -171,7 +202,7 @@ function categoryGroups(container, items, renderItem) {
     const entries = filtered.filter(item => categoryOf(item) === category.id);
     if (!entries.length) continue;
     const group = element("section", undefined, "catalog-group");
-    const heading = element("h2", t(category.title));
+    const heading = element("h2", categoryTitle(category));
     heading.append(element("span", `${entries.length}`, "hint"));
     const grid = element("div", undefined, "catalog-grid");
     for (const item of entries) grid.append(renderItem(item));
@@ -185,7 +216,7 @@ function entryKey(item, scope) {
 }
 function desktopStatusLabel(label) {
   if (!desktop || !label) return label;
-  return String(label)
+  const zhText = String(label)
     .replace("当前插件不支持", "当前暂不支持")
     .replace("内置 Tool 已禁止", "内置工具已停用")
     .replace("内置 Tool 允许按需使用", "已启用 · 按需调用")
@@ -195,6 +226,56 @@ function desktopStatusLabel(label) {
     .replace("关联 Tool 已准备", "运行环境已就绪")
     .replace("关联 Tool 待准备", "首次使用时按需准备")
     .replace(/^(\d+\s*\/\s*\d+)\s*个\s*Tool\s*已准备$/, "$1 项工具已就绪");
+  if (isDesktopZh()) return zhText;
+  const exact = {
+    "当前暂不支持": "Unsupported",
+    "内置工具已停用": "Built-in tool disabled",
+    "已启用 · 按需调用": "Enabled · on demand",
+    "服务已停用": "Service disabled",
+    "无需额外安装 · 可直接使用": "Ready · no setup needed",
+    "运行环境已就绪": "Environment ready",
+    "首次使用时按需准备": "Prepared on demand",
+    "按任务选择运行环境": "Select environment per task",
+    "无需安装": "No setup required",
+    "环境状态未读取": "Environment status unreadable",
+    "环境已准备": "Environment ready",
+    "需补充依赖": "Extra dependencies needed",
+    "未安装": "Not installed",
+    "环境需修复": "Needs repair",
+    "正在检查": "Checking",
+    "正在安装": "Installing",
+    "正在取消": "Cancelling",
+    "安装未完成": "Installation incomplete",
+    "检查未通过": "Check failed",
+    "操作已取消": "Cancelled",
+    "操作已中断": "Interrupted",
+    "配置文件已失效": "Configuration invalid",
+    "环境无法读取": "Environment unreadable",
+    "当前平台不支持": "Unsupported platform",
+    "待检查": "Check pending",
+    "已准备": "Ready",
+    "本地已准备": "Ready locally",
+    "待配置仿真环境": "Simulation setup needed",
+    "凭据未读取": "Credentials unreadable",
+    "待配置凭据": "Credentials needed",
+    "关联 Skill 已禁止": "Related capability disabled",
+    "Tool 已禁止": "Tool disabled",
+    "Tool 已关闭": "Tool disabled",
+    "本地已准备 · 云端凭据未读取": "Ready locally · cloud credentials unreadable",
+    "本地已准备 · 云端凭据需单独配置": "Ready locally · separate cloud setup needed",
+    "本地已准备 · 云端凭据已保存": "Ready locally · cloud credentials saved",
+    "本地已准备 · 云端待配置凭据": "Ready locally · cloud credentials needed",
+  };
+  if (exact[zhText]) return exact[zhText];
+  const envPrefix = zhText.match(/^运行环境 · (.+)$/);
+  if (envPrefix) return `Environment · ${exact[envPrefix[1]] ?? envPrefix[1]}`;
+  const toolRatio = zhText.match(/^(\d+\s*\/\s*\d+)\s*项工具已就绪$/);
+  if (toolRatio) return `${toolRatio[1]} tools ready`;
+  const credUnreadable = zhText.match(/^(.+)\s*凭据未读取$/);
+  if (credUnreadable) return `${credUnreadable[1]} credentials unreadable`;
+  const credMissing = zhText.match(/^待填写\s*(.+)\s*凭据$/);
+  if (credMissing) return `${credMissing[1]} credentials needed`;
+  return zhText;
 }
 function desktopStatusTone(item, state) {
   if (item.supported === false || item.enabled === false || state.key === "disabled") return "muted";
@@ -214,15 +295,17 @@ function catalogItem(item, state, scope, renderBody) {
   row.dataset.entryId = item.id; row.dataset.entryKey = key; row.dataset.focusKey = key;
   if (selected) row.setAttribute("aria-current", "true");
   row.setAttribute("aria-controls", "catalog-detail");
-  const accountNode = element("span", account.label, `catalog-account${["missing", "unavailable"].includes(account.key) ? " attention" : ""}`);
+  const accountNode = element("span", desktopAccountLabel(account), `catalog-account${["missing", "unavailable"].includes(account.key) ? " attention" : ""}`);
   accountNode.dataset.account = account.key;
-  const permissionNode = element("span", item.supported === false ? (desktop ? "暂不支持" : "当前不支持") : item.enabled === false ? "已关闭" : "允许使用", "catalog-permission");
+  const permissionNode = element("span", item.supported === false
+    ? (desktop ? dText("暂不支持", "Unsupported") : "当前不支持")
+    : item.enabled === false ? dText("已关闭", "Disabled") : dText("允许使用", "Enabled"), "catalog-permission");
   permissionNode.dataset.enabled = String(item.supported !== false && item.enabled !== false);
   row.append(element("strong", item.title ?? item.id, "catalog-title"),
     element("span", shortDescription(item.description ?? item.url ?? item.command), "catalog-summary"),
     accountNode, permissionNode);
   if (selected) {
-    const back = button(desktop ? "← 返回列表" : "返回列表", () => {
+    const back = button(desktop ? dText("← 返回列表", "← Back to list") : "返回列表", () => {
       showDetail = false; render();
       [...document.querySelectorAll(".catalog-item")].find(node => node.dataset.entryKey === key)?.focus({ preventScroll: true });
     }, "back-to-list quiet");
@@ -231,8 +314,8 @@ function catalogItem(item, state, scope, renderBody) {
     const action = { action: scope === "skill" ? "skill.set" : scope === "connection" ? "connection.set" : "provider.set", id: item.id,
       ...(scope === "connection" ? { connectionInstance: item.instance } : {}) };
     header.append(title);
-    if (item.supported !== false) header.append(switchFor(item.enabled !== false, `允许使用 ${item.title ?? item.id}`, action,
-      { text: item.enabled === false ? "已关闭" : "允许使用" }));
+    if (item.supported !== false) header.append(switchFor(item.enabled !== false, dText(`允许使用 ${item.title ?? item.id}`, `Enable ${item.title ?? item.id}`), action,
+      { text: item.enabled === false ? dText("已关闭", "Disabled") : dText("允许使用", "Enabled") }));
     const statusLine = element("p", desktop ? desktopStatusLabel(state.label) : state.label, desktop ? "hint oq-desk-status-pill" : "hint");
     if (desktop) statusLine.dataset.tone = desktopStatusTone(item, state);
     detailPane.append(back, header, element("p", item.description ?? item.url ?? item.command, "description"), statusLine);
@@ -248,9 +331,9 @@ function disclosure(key, title, className = "setup-details") {
   return details;
 }
 function credentialOptions(scope) {
-  return { scope, request, notice,
+  return { scope, request, notice, text: dText,
     refresh: async () => { try { await updateSnapshot({ action: "snapshot" }); } finally { render(); } },
-    openLink: async url => { try { const safe = validateSafeUrl(url); if (preview || desktop) window.open(safe, "_blank", "noopener,noreferrer"); else await openHostLink(app, safe); } catch { notice(`未能打开文档：${url}`, true); } },
+    openLink: async url => { try { const safe = validateSafeUrl(url); if (preview || desktop) window.open(safe, "_blank", "noopener,noreferrer"); else await openHostLink(app, safe); } catch { notice(dText(`未能打开文档：${url}`, `Could not open documentation: ${url}`), true); } },
     fallback: (id, card) => openCredential(id, card, true) };
 }
 function showSkill(id) { setTab("skills"); $("#state").value = "all"; $("#search").value = id; selectedEntry = `skill:${id}`; showDetail = true;
@@ -263,17 +346,17 @@ function toolRow(tool, compact = false) {
   const action = tool.connectionId ? { action: "connection.tool.set", id: tool.connectionId, tool: tool.name } : { action: "tool.set", id: tool.id };
   info.append(element("strong", tool.title), element("p", desktop ? desktopStatusLabel(state.label) : state.label, `hint ${state.key === "prepared" ? "prepared" : ""}`));
   if (!compact) row.append(info);
-  row.append(switchFor(tool.enabled, `${tool.title} ${desktop ? "工具" : "Tool"}`, action, { text: tool.enabled ? "允许按需使用" : "已禁止" }));
+  row.append(switchFor(tool.enabled, `${tool.title} ${desktop ? dText("工具", "tool") : "Tool"}`, action, { text: tool.enabled ? dText("允许按需使用", "On demand") : dText("已禁止", "Disabled") }));
   if (!tool.operationOverrides?.length) return row;
   const group = element("div"); group.append(row);
-  const details = disclosure(`tool-overrides:${tool.id}`, desktop ? `细分操作限制（${tool.operationOverrides.length}）` : `关联 Tool 使用限制（${tool.operationOverrides.length}）`);
-  details.append(element("p", desktop ? "保留原有的单独选择。上级能力或服务禁用时仍会生效。" : "保留原有的单独选择。关联 Skill、Tool 和 MCP 的禁用仍然有效。", "hint"));
+  const details = disclosure(`tool-overrides:${tool.id}`, desktop ? dText(`细分操作限制（${tool.operationOverrides.length}）`, `Operation overrides (${tool.operationOverrides.length})`) : `关联 Tool 使用限制（${tool.operationOverrides.length}）`);
+  details.append(element("p", desktop ? dText("保留原有的单独选择。上级能力或服务禁用时仍会生效。", "Individual overrides are retained while parent capability/service disables still apply.") : "保留原有的单独选择。关联 Skill、Tool 和 MCP 的禁用仍然有效。", "hint"));
   for (const operation of tool.operationOverrides) {
     const control = element("div", undefined, "tool-row"), description = element("div");
     description.append(element("code", operation.id), element("p", shortDescription(operation.description), "hint"));
-    if (operation.affectedProviders.length > 1) description.append(element("p", `${desktop ? "同名操作" : "同名 Tool "}共用此选择：${operation.affectedProviders.join("、")}`, "hint"));
-    control.append(description, switchFor(operation.enabled, `${operation.id} ${desktop ? "关联操作" : "关联 Tool"}`,
-      { action: "tool.operation.set", id: tool.id, tool: operation.id }, { text: operation.enabled ? "允许按需使用" : "已禁止" }));
+    if (operation.affectedProviders.length > 1) description.append(element("p", desktop ? dText(`同名操作共用此选择：${operation.affectedProviders.join("、")}`, `Shared across services: ${operation.affectedProviders.join(", ")}`) : `同名 Tool 共用此选择：${operation.affectedProviders.join("、")}`, "hint"));
+    control.append(description, switchFor(operation.enabled, `${operation.id} ${desktop ? dText("关联操作", "operation") : "关联 Tool"}`,
+      { action: "tool.operation.set", id: tool.id, tool: operation.id }, { text: operation.enabled ? dText("允许按需使用", "On demand") : dText("已禁止", "Disabled") }));
     details.append(control);
   }
   group.append(details);
@@ -281,12 +364,12 @@ function toolRow(tool, compact = false) {
 }
 function providerControl(id) {
   const provider = snapshot.providers.find(item => item.id === id);
-  if (!provider) return element("p", desktop ? "当前环境暂不支持此服务。" : "此 MCP 当前插件不支持。", "hint");
+  if (!provider) return element("p", desktop ? dText("当前环境暂不支持此服务。", "This service is unavailable in the current environment.") : "此 MCP 当前插件不支持。", "hint");
   const native = id.startsWith("native:");
   const row = element("div", undefined, "provider-control");
-  const label = desktop ? (native ? "内置工具" : `${provider.title} 服务`) : (native ? "内置 Tool" : `${provider.title} MCP`);
+  const label = desktop ? (native ? dText("内置工具", "Built-in tools") : dText(`${provider.title} 服务`, `${provider.title} service`)) : (native ? "内置 Tool" : `${provider.title} MCP`);
   row.append(element("span", label), switchFor(provider.enabled, label, { action: "provider.set", id },
-    { text: provider.enabled ? "允许按需使用" : "已禁止" }));
+    { text: provider.enabled ? dText("允许按需使用", "On demand") : dText("已禁止", "Disabled") }));
   return row;
 }
 function relatedCredentials(container, ids, scope, preferredFields = []) {
@@ -296,16 +379,16 @@ function relatedCredentials(container, ids, scope, preferredFields = []) {
 function skillSetup(skill) {
   const relations = skill.relations ?? { toolIds: [], providerIds: [], environmentIds: [], credentialServiceIds: [] };
   const details = element("div", undefined, "preparation-focus");
-  details.append(element("p", "Agent 会在执行需要时准备。这里可提前配置或处理安装问题。", "hint"));
+  details.append(element("p", dText("Agent 会在执行需要时准备。这里可提前配置或处理安装问题。", "Prepared on demand when needed. Configure ahead of time or resolve installation issues here."), "hint"));
   let environmentId = relations.environmentIds[0];
   if (relations.environmentIds.length > 1) {
-    const label = element("label", "选择本次需要的运行环境", "environment-choice");
-    const select = element("select"); select.setAttribute("aria-label", `${skill.title} 运行环境`);
+    const label = element("label", dText("选择本次需要的运行环境", "Select runtime environment"), "environment-choice");
+    const select = element("select"); select.setAttribute("aria-label", dText(`${skill.title} 运行环境`, `${skill.title} runtime environment`));
     select.dataset.focusKey = `environment-choice:${skill.id}`;
-    const empty = element("option", "选择环境…"); empty.value = ""; select.append(empty);
+    const empty = element("option", dText("选择环境…", "Choose environment…")); empty.value = ""; select.append(empty);
     for (const id of relations.environmentIds) {
       const environment = snapshot.environments?.find(item => item.id === id);
-      const option = element("option", `${environment?.title ?? id}${environment?.ready ? " · 已准备" : ""}`); option.value = id; select.append(option);
+      const option = element("option", `${environment?.title ?? id}${environment?.ready ? dText(" · 已准备", " · Ready") : ""}`); option.value = id; select.append(option);
     }
     environmentId = selectedEnvironments.get(skill.id);
     select.value = environmentId ?? "";
@@ -318,34 +401,34 @@ function skillSetup(skill) {
   const preferredFields = preparationFocus?.skillId === skill.id && preparationFocus.fields?.length
     ? preparationFocus.fields : [snapshot.recentSkills?.find(item => item.id === skill.id)?.selection?.credentialField].filter(Boolean);
   relatedCredentials(details, [...new Set([needed, ...relations.credentialServiceIds].filter(Boolean))], `skill-${skill.id}`, preferredFields);
-  if (environment) details.append(environmentPanel(environment, { element, button, run, drafts: environmentDrafts, expanded: expandedGroups }));
-  else if (environmentId) details.append(element("p", "环境状态未读取，请刷新后重试。", "hint"));
-  const controls = disclosure(`advanced-skill:${skill.id}`, desktop ? "工具与服务权限" : "Tool 与 MCP 使用限制");
+  if (environment) details.append(environmentPanel(environment, { element, button, run, drafts: environmentDrafts, expanded: expandedGroups, text: dText, translateState: desktopStatusLabel }));
+  else if (environmentId) details.append(element("p", dText("环境状态未读取，请刷新后重试。", "Environment status unreadable. Refresh to retry."), "hint"));
+  const controls = disclosure(`advanced-skill:${skill.id}`, desktop ? dText("工具与服务权限", "Tools & service permissions") : "Tool 与 MCP 使用限制");
   for (const id of relations.providerIds) controls.append(providerControl(id));
   const tools = relations.toolIds.map(id => snapshot.tools.find(tool => tool.id === id)).filter(Boolean);
   if (tools.length) {
     const pending = environmentId && !environment?.ready;
-    const list = pending ? disclosure(`skill-tools:${skill.id}`, desktop ? `关联工具（${tools.length}）` : `关联 Tool（${tools.length}）`) : element("div");
-    if (!pending) list.append(element("h4", desktop ? "关联工具" : "关联 Tool"));
+    const list = pending ? disclosure(`skill-tools:${skill.id}`, desktop ? dText(`关联工具（${tools.length}）`, `Related tools (${tools.length})`) : `关联 Tool（${tools.length}）`) : element("div");
+    if (!pending) list.append(element("h4", desktop ? dText("关联工具", "Related tools") : "关联 Tool"));
     for (const tool of tools) list.append(toolRow(tool));
     controls.append(list);
-  } else if (relations.usesHostTools) details.append(element("p", desktop ? "在本地工作区直接运行，调用权限遵循 Desktop 权限设置。" : `通过 ${hostName} Tool 运行；调用权限由宿主管理。`, "hint"));
+  } else if (relations.usesHostTools) details.append(element("p", desktop ? dText("在本地工作区直接运行，调用权限遵循 Desktop 权限设置。", "Runs directly in the local workspace under Desktop permission settings.") : `通过 ${hostName} Tool 运行；调用权限由宿主管理。`, "hint"));
   if (relations.providerIds.length || tools.length) details.append(controls);
   return details;
 }
 function renderSkills(container) {
   categoryGroups(container, skillEntries(), skill => catalogItem(skill, {
     key: skill.enabled === false ? "disabled" : "allowed",
-    label: skill.supported === false ? (desktop ? "当前暂不支持" : "当前插件不支持") : skillPreparation(skill, snapshot),
+    label: skill.supported === false ? (desktop ? dText("当前暂不支持", "Unsupported") : "当前插件不支持") : skillPreparation(skill, snapshot),
   }, "skill", body => {
     if (skill.supported !== false) body.append(skillSetup(skill));
     else body.append(element("p", skill.availabilityNote, "hint"));
-    const info = disclosure(`skill-info:${skill.id}`, "方法与适用范围", "technical-details");
+    const info = disclosure(`skill-info:${skill.id}`, dText("方法与适用范围", "Method & scope"), "technical-details");
     info.append(element("code", skill.id), element("p", skill.description, "hint"));
     body.append(info);
   }));
   if (unlinkedServices().some(matches)) {
-    container.append(element("h2", desktop ? "内置工具" : "内置 Tools", "section-title"));
+    container.append(element("h2", desktop ? dText("内置工具", "Built-in tools") : "内置 Tools", "section-title"));
     categoryGroups(container, unlinkedServices(), serviceCard);
   }
 }
@@ -608,6 +691,7 @@ function renderDesktopRuntime(container) {
   const navSection = element("section", undefined, "oq-desk-section");
   navSection.append(element("h3", dText("能力与服务", "Capabilities & Services"), "oq-desk-section-label"));
   const navGroup = element("div", undefined, "oq-desk-group");
+  const cloudCredentialGroups = credentialEntries(snapshot.services ?? []).filter(entry => entry.supported).length;
   const links = [
     [
       "skills",
@@ -617,8 +701,11 @@ function renderDesktopRuntime(container) {
     ],
     [
       "mcp",
-      dText("管理云服务与密钥", "Manage Services & Credentials"),
-      dText(`${mcpEntries().length} 项外部服务连接与本机加密凭据`, `${mcpEntries().length} external service connectors and device-encrypted credentials`),
+      dText("管理服务与密钥", "Manage Services & Credentials"),
+      dText(
+        `${mcpEntries().length} 项本地与云端服务连接 · ${cloudCredentialGroups} 组云端凭据`,
+        `${mcpEntries().length} local & cloud service connectors · ${cloudCredentialGroups} cloud credential groups`,
+      ),
       () => setTab("mcp"),
     ],
   ];
@@ -703,24 +790,24 @@ function serviceCard(server) {
   return catalogItem(server, state, "provider", body => {
     if (server.supported !== false) {
       relatedCredentials(body, [server.service ?? server.id], `mcp-${server.id}`);
-      if (accountState(server, snapshot.services ?? []).key === "none") body.append(element("p", "此服务无需填写账户。", "hint"));
+      if (accountState(server, snapshot.services ?? []).key === "none") body.append(element("p", dText("此服务无需填写账户。", "This service does not require account credentials."), "hint"));
       const environment = environmentFor(server);
-      if (environment) body.append(environmentPanel(environment, { element, button, run, drafts: environmentDrafts, expanded: expandedGroups }));
+      if (environment) body.append(environmentPanel(environment, { element, button, run, drafts: environmentDrafts, expanded: expandedGroups, text: dText, translateState: desktopStatusLabel }));
       const tools = snapshot.tools.filter(tool => tool.provider === server.id);
       if (tools.length) {
-        const controls = disclosure(`provider-tools:${server.id}`, desktop ? `可用操作与权限（${tools.length}）` : `Tools（${tools.length}）`);
+        const controls = disclosure(`provider-tools:${server.id}`, desktop ? dText(`可用操作与权限（${tools.length}）`, `Available operations & permissions (${tools.length})`) : `Tools（${tools.length}）`);
         for (const tool of tools) controls.append(toolRow(tool));
         body.append(controls);
       }
-      for (const skill of skillEntries().filter(item => item.relations?.providerIds.includes(server.id))) body.append(button(desktop ? `查看关联能力 · ${skill.title}` : `关联 Skill · ${skill.title}`, () => showSkill(skill.id)));
+      for (const skill of skillEntries().filter(item => item.relations?.providerIds.includes(server.id))) body.append(button(desktop ? dText(`查看关联能力 · ${skill.title}`, `View related capability · ${skill.title}`) : `关联 Skill · ${skill.title}`, () => showSkill(skill.id)));
     } else body.append(element("p", server.availabilityNote, "hint"));
-    const info = disclosure(`provider-info:${server.id}`, "详情", "technical-details");
-    info.append(element("code", server.id), element("p", server.transport ? `${server.transport} · ${server.target ?? server.id}` : desktop ? "由 OpenQuantum 本地托管" : "连接由当前宿主管理", "hint"));
+    const info = disclosure(`provider-info:${server.id}`, dText("详情", "Details"), "technical-details");
+    info.append(element("code", server.id), element("p", server.transport ? `${server.transport} · ${server.target ?? server.id}` : desktop ? dText("由 OpenQuantum 本地托管", "Managed locally by OpenQuantum") : "连接由当前宿主管理", "hint"));
     if (server.sourceUrl) {
       try {
         const safeSource = validateSafeUrl(server.sourceUrl);
-        const link = element("a", "源码"); link.href = safeSource; link.target = "_blank"; link.rel = "noopener noreferrer";
-        link.onclick = event => { if (!preview && !desktop) { event.preventDefault(); void openHostLink(app, safeSource).catch(() => notice(`未能打开源码：${safeSource}`, true)); } };
+        const link = element("a", dText("源码", "Source")); link.href = safeSource; link.target = "_blank"; link.rel = "noopener noreferrer";
+        link.onclick = event => { if (!preview && !desktop) { event.preventDefault(); void openHostLink(app, safeSource).catch(() => notice(dText(`未能打开源码：${safeSource}`, `Could not open source: ${safeSource}`), true)); } };
         info.append(link);
       } catch { /* Ignore unsafe external source URLs. */ }
     }
@@ -771,7 +858,11 @@ function render() {
   $("#refresh").hidden = false;
   if (!snapshot) {
     const empty = element("div", undefined, "empty");
-    empty.append(element("h2", "暂时无法读取设置"), element("p", desktop ? "请点击重新读取重试，已有配置不会受影响。" : "请检查插件连接后刷新。已有配置不会因此改变。", "hint"), button("重新读取", () => run({ action: "snapshot" }), "primary"));
+    empty.append(
+      element("h2", dText("暂时无法读取设置", "Unable to load settings")),
+      element("p", desktop ? dText("请点击重新读取重试，已有配置不会受影响。", "Click Reload to retry; your saved settings are unaffected.") : "请检查插件连接后刷新。已有配置不会因此改变。", "hint"),
+      button(dText("重新读取", "Reload"), () => run({ action: "snapshot" }), "primary"),
+    );
     $("#content").replaceChildren(empty); return;
   }
   const oldCatalog = $(".catalog-pane"), oldDetail = $(".detail-pane");
@@ -823,7 +914,7 @@ function render() {
   for (const category of categories()) {
     const total = [...items, ...extraTools].filter(item => categoryOf(item) === category.id).length;
     if (!total && selected !== category.id) continue;
-    const option = element("option", `${t(category.title)} (${total})`); option.value = category.id; $("#category").append(option);
+    const option = element("option", `${categoryTitle(category)} (${total})`); option.value = category.id; $("#category").append(option);
   }
   $("#category").value = selected;
   const applied = [$("#category"), $("#state")].filter(select => select.value !== "all");
@@ -839,13 +930,14 @@ function render() {
   if (tab === "runtime") renderRuntime(content);
   else {
     const entries = [...items, ...extraTools].filter(matches);
+    const orderedEntries = categories().flatMap(category => entries.filter(item => categoryOf(item) === category.id));
     const scopeFor = item => snapshot.connections.includes(item) ? "connection" : tab === "skills" && !item.id.startsWith("native:") ? "skill" : "provider";
-    if (selectedEntry !== "connection:new" && !entries.some(item => entryKey(item, scopeFor(item)) === selectedEntry)) {
-      selectedEntry = entries.length ? entryKey(entries[0], scopeFor(entries[0])) : undefined;
+    if (selectedEntry !== "connection:new" && !orderedEntries.some(item => entryKey(item, scopeFor(item)) === selectedEntry)) {
+      selectedEntry = orderedEntries.length ? entryKey(orderedEntries[0], scopeFor(orderedEntries[0])) : undefined;
       showDetail = false;
     }
     const layout = element("div", undefined, "catalog-layout"); layout.dataset.detail = String(showDetail);
-    const pane = element("aside", undefined, "catalog-pane"); pane.setAttribute("aria-label", "能力目录");
+    const pane = element("aside", undefined, "catalog-pane"); pane.setAttribute("aria-label", dText("能力目录", "Capability catalog"));
     pane.dataset.tab = tab; pane.tabIndex = 0;
     pane.append(filterToolbar);
     if (tab === "mcp" && !desktop) pane.append(button("添加 MCP 连接", () => {
@@ -854,7 +946,7 @@ function render() {
     }, "add-connection"));
     const list = element("div", undefined, "catalog-list"); list.dataset.tab = tab; pane.append(list);
     detailPane = element("section", undefined, "detail-pane"); detailPane.id = "catalog-detail";
-    detailPane.dataset.entryKey = selectedEntry ?? ""; detailPane.setAttribute("aria-label", "配置详情"); detailPane.tabIndex = 0;
+    detailPane.dataset.entryKey = selectedEntry ?? ""; detailPane.setAttribute("aria-label", dText("配置详情", "Configuration details")); detailPane.tabIndex = 0;
     layout.append(pane, detailPane); content.append(layout);
     if (tab === "skills") renderSkills(list); else renderMcp(list);
     if (selectedEntry === "connection:new") {
@@ -862,12 +954,12 @@ function render() {
       const heading = element("h2", "添加 MCP 连接"); heading.id = "detail-title"; heading.tabIndex = -1;
       detailPane.append(back, heading, connectionForm());
     }
-    if (!entries.length) {
+    if (!orderedEntries.length) {
       const empty = element("div", undefined, "empty");
-      empty.append(element("p", "没有匹配的项目"), button("清除筛选", () => {
+      empty.append(element("p", dText("没有匹配的项目", "No matching items")), button(dText("清除筛选", "Clear filters"), () => {
         $("#search").value = ""; $("#category").value = "all"; $("#state").value = "all"; render();
       })); list.append(empty);
-      if (!selectedEntry) detailPane.append(element("p", "调整搜索或筛选，选择需要配置的项目。", "hint"));
+      if (!selectedEntry) detailPane.append(element("p", dText("调整搜索或筛选，选择需要配置的项目。", "Adjust search or filters and pick an item to configure."), "hint"));
     }
     pane.scrollTop = catalogScroll; detailPane.scrollTop = detailScroll;
   }
@@ -882,10 +974,16 @@ function applyDesktopTabLabels() {
     node.textContent = (desktop && labels[node.dataset.tab]) || SETTINGS_TABS.find(([id]) => id === node.dataset.tab)?.[1];
   });
   if (desktop) {
-    const catLabel = document.querySelector('label[for="category"]');
-    const stateLabel = document.querySelector('label[for="state"]');
+    const catLabel = document.querySelector('[data-label="category"]');
+    const stateLabel = document.querySelector('[data-label="state"]');
     if (catLabel) catLabel.textContent = dText("用途", "Category");
     if (stateLabel) stateLabel.textContent = dText("状态", "Status");
+    $("#category")?.setAttribute("aria-label", dText("按用途筛选", "Filter by category"));
+    $("#state")?.setAttribute("aria-label", dText("按状态筛选", "Filter by status"));
+    const tagline = $("#footer-tagline");
+    if (tagline) tagline.textContent = dText("共建可信的量子科研智能。", "Building trustworthy quantum research intelligence.");
+    const refreshBtn = $("#refresh");
+    if (refreshBtn) refreshBtn.textContent = dText("刷新状态", "Refresh status");
   }
 }
 applyDesktopTabLabels();
@@ -907,7 +1005,12 @@ const searchChanged = event => {
 $("#search").oninput = searchChanged;
 $("#search").addEventListener("compositionend", searchChanged);
 $("#search").onkeydown = event => {
-  if (event.key === "Escape" && !event.isComposing && $("#search").value) { event.preventDefault(); $("#search").value = ""; filterChanged(); }
+  if (event.key === "Escape" && !event.isComposing && $("#search").value) {
+    event.preventDefault();
+    $("#search").value = "";
+    filterChanged();
+    $("#search").blur();
+  }
 };
 $("#category").onchange = filterChanged;
 $("#state").onchange = filterChanged;

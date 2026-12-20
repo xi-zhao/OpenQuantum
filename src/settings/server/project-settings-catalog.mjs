@@ -493,7 +493,7 @@ const MCP_CATALOG = Object.freeze({
   }),
   hamiltonian_local: Object.freeze({
     displayName: "Trotter / qDrift 哈密顿量演化",
-    description: "开源电路、态矢量与独立误差对照；需先运行 npm run capability:hamiltonian:setup 准备依赖。",
+    description: "开源电路、态矢量与独立误差对照；首次使用按需准备本地 Qiskit 依赖。",
     provider: "OpenQuantum / UnitaryLab MIT adaptation",
     sourceUrl: "https://github.com/unitarylab/unitarylab_algorithms",
     packageName: "openquantum-hamiltonian-simulation",

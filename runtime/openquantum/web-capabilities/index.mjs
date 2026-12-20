@@ -31,7 +31,7 @@ export function capabilityRequestBoundary(
   { surface = "Capability settings", maxBytes = MAX_REQUEST_BYTES, requestRejection, trustedHost = process.env.OPENQUANTUM_TRUSTED_HOST } = {},
 ) {
   if (request.method !== "POST") {
-    return { status: 405, error: `${surface} require POST` };
+    return { status: 405, error: `${surface} requires POST` };
   }
   const mediaType = String(request.headers["content-type"] ?? "")
     .toLowerCase()

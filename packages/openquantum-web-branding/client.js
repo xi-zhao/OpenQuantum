@@ -39,8 +39,8 @@ globalThis.__ModuleLoader__.load({
       {
         id: "oq-setup",
         accent: "violet",
-        zh: { label: "环境与凭据", desc: "检查工具链、110 个开源 SDK 与外部密钥" },
-        en: { label: "Setup & SDKs", desc: "Inspect toolchains, 110 open SDKs and credentials" },
+        zh: { label: "环境与凭据", desc: "检查工具链、122 个开源量子 SDK 与外部密钥" },
+        en: { label: "Setup & SDKs", desc: "Inspect toolchains, 122 open quantum SDKs and credentials" },
       },
     ]);
 
@@ -399,7 +399,10 @@ globalThis.__ModuleLoader__.load({
               const syncLocaleAttr = () => {
                 const activeLocale = String(scope.locale.getSnapshot()?.active ?? "").trim();
                 const rootEl = globalThis.document?.documentElement;
-                if (rootEl?.dataset && activeLocale) rootEl.dataset.oqLocale = activeLocale;
+                if (rootEl && activeLocale) {
+                  if (rootEl.dataset) rootEl.dataset.oqLocale = activeLocale;
+                  rootEl.lang = activeLocale.toLowerCase().startsWith("zh") ? "zh-CN" : activeLocale;
+                }
               };
               syncLocaleAttr();
               return scope.locale.subscribe(syncLocaleAttr);
@@ -748,6 +751,81 @@ globalThis.__ModuleLoader__.load({
       return false;
     }
 
+    const KEYLESS_LOCAL_AUTH_PLACEHOLDERS = Object.freeze({
+      ollama: "Bearer ollama",
+      custom: "Bearer local-no-key",
+    });
+    const KEYLESS_AUTH_VALUES = new Set(Object.values(KEYLESS_LOCAL_AUTH_PLACEHOLDERS));
+
+    const NON_BEARER_BUILTIN_PROVIDERS = new Set([
+      "amazon-bedrock",
+      "google-vertex",
+      "azure-openai-responses",
+    ]);
+
+    const PROVIDER_ACRONYMS = Object.freeze({
+      ai: "AI",
+      api: "API",
+      aws: "AWS",
+      glm: "GLM",
+      groq: "Groq",
+      llm: "LLM",
+      openai: "OpenAI",
+      openrouter: "OpenRouter",
+      vllm: "vLLM",
+      xai: "xAI",
+    });
+
+    function formatProviderDisplayName(rawName, id) {
+      const value = String(rawName || id || "").trim();
+      if (!value) return "";
+      if (value !== id && /[A-Z\u4e00-\u9fff]/.test(value)) return value;
+      return value
+        .split(/[-_]+/)
+        .filter(Boolean)
+        .map((part) => PROVIDER_ACRONYMS[part.toLowerCase()] ?? (part.charAt(0).toUpperCase() + part.slice(1)))
+        .join(" ");
+    }
+
+    function slugifyFromUrl(rawUrl) {
+      const parsed = parseHttpUrlStrict(String(rawUrl ?? "").trim());
+      if (!parsed?.hostname) return "";
+      const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+      if (host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host === "::1") {
+        return parsed.port ? slugifyProviderId(`local-${parsed.port}`) : "local-llm";
+      }
+      return slugifyProviderId(host.replace(/\./g, "-"));
+    }
+
+    function groupProviderId(group) {
+      if (typeof group?.id === "string" && group.id) return group.id;
+      if (typeof group?.provider === "string" && group.provider) return group.provider;
+      return "";
+    }
+
+    function applyKeylessAuthHeader(profile, { routeId, isCustom, hasApiKey }) {
+      const existingHeaders = profile.headers && typeof profile.headers === "object" && !Array.isArray(profile.headers)
+        ? { ...profile.headers }
+        : null;
+      const authKey = existingHeaders
+        ? Object.keys(existingHeaders).find((key) => key.toLowerCase() === "authorization")
+        : null;
+      const authValue = authKey ? String(existingHeaders[authKey] ?? "").trim() : "";
+      if (!hasApiKey && (routeId === "ollama" || isCustom)) {
+        if (!authKey || !authValue) {
+          const nextHeaders = existingHeaders ?? {};
+          nextHeaders[authKey || "Authorization"] = routeId === "ollama"
+            ? KEYLESS_LOCAL_AUTH_PLACEHOLDERS.ollama
+            : KEYLESS_LOCAL_AUTH_PLACEHOLDERS.custom;
+          profile.headers = nextHeaders;
+        }
+      } else if (existingHeaders && authKey && KEYLESS_AUTH_VALUES.has(authValue)) {
+        delete existingHeaders[authKey];
+        if (Object.keys(existingHeaders).length > 0) profile.headers = existingHeaders;
+        else delete profile.headers;
+      }
+    }
+
     function formatProbeError(message, zh) {
       const text = String(message ?? "");
       if (/\b401\b/.test(text)) {
@@ -913,6 +991,7 @@ globalThis.__ModuleLoader__.load({
             const escapeStateRef = React.useRef(null);
             const rootRef = React.useRef(null);
             const editorRef = React.useRef(null);
+            const editorErrorRef = React.useRef(null);
             const returnFocusSelectorRef = React.useRef(null);
             const prevConfirmRemoveIdRef = React.useRef(null);
 
@@ -1045,6 +1124,14 @@ globalThis.__ModuleLoader__.load({
 
             const editorOpenId = editor?.openSeq ?? 0;
             React.useEffect(() => {
+              if (!editorError) return undefined;
+              scheduleFocus(() => {
+                editorErrorRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+              });
+              return undefined;
+            }, [editorError]);
+
+            React.useEffect(() => {
               if (!editorOpenId) return undefined;
               scheduleFocus(() => {
                 const container = editorRef.current;
@@ -1090,7 +1177,7 @@ globalThis.__ModuleLoader__.load({
               for (const [id, profile] of Object.entries(piValueProviders)) {
                 const row = providerRows.find((r) => r.provider === id);
                 const preset = MODEL_PRESET_MAP.get(id);
-                const group = modelGroups.find((g) => g.provider === id);
+                const group = modelGroups.find((g) => groupProviderId(g) === id);
                 const keyEnv = typeof profile?.apiKeyEnv === "string" && profile.apiKeyEnv ? profile.apiKeyEnv : null;
                 const cred = keyEnv ? credentials[keyEnv] : null;
                 const removable = Object.hasOwn(piUserProviders, id) && !Object.hasOwn(piBaseProviders, id);
@@ -1234,6 +1321,8 @@ globalThis.__ModuleLoader__.load({
                 ? enrichModels(existingUser.models, existing?.models ?? [])
                 : (isBuiltin ? [] : normalizeModels(existing?.models ?? []));
               const hasDefault = Boolean(defaultProvider && defaultModel);
+              const effectiveKeyRef = existing?.keyEnv || (preset.requiresKey ? deriveKeyRef(preset.id) : null);
+              const effectiveCred = effectiveKeyRef ? credentials[effectiveKeyRef] : null;
               setEditor({
                 openSeq: ++editorOpenSeq.current,
                 mode: existing ? "edit" : "create",
@@ -1246,12 +1335,13 @@ globalThis.__ModuleLoader__.load({
                 baseURL: existing?.baseURL || preset.baseURL || "",
                 protocol: existingUser?.api || preset.protocol || "openai-completions",
                 keyEnv: existing?.keyEnv || null,
-                hasSavedKey: existing?.credConfigured === true,
-                credWritable: existing?.credWritable !== false,
+                hasSavedKey: existing ? existing.credConfigured === true : effectiveCred?.configured === true,
+                credWritable: existing ? existing.credWritable !== false : effectiveCred?.writable !== false,
                 replacingKey: false,
                 showKeyDraft: false,
                 keyDraft: "",
                 clearSavedKey: false,
+                discoveredBaseURL: null,
                 catalogModelCount: existing?.modelCount ?? 0,
                 candidates: existingModels,
                 selectedIds: new Set(existingModels.map((m) => m.id)),
@@ -1282,6 +1372,7 @@ globalThis.__ModuleLoader__.load({
                 showKeyDraft: false,
                 keyDraft: "",
                 clearSavedKey: false,
+                discoveredBaseURL: null,
                 catalogModelCount: 0,
                 candidates: [],
                 selectedIds: new Set(),
@@ -1294,12 +1385,12 @@ globalThis.__ModuleLoader__.load({
               const row = providerRows.find((r) => r.provider === providerId);
               openEditorForPreset({
                 id: providerId,
-                name: row?.displayName || providerId,
+                name: formatProviderDisplayName(row?.displayName, providerId),
                 baseURL: "",
                 protocol: "openai-completions",
                 builtin: true,
                 liveList: false,
-                requiresKey: true,
+                requiresKey: !NON_BEARER_BUILTIN_PROVIDERS.has(providerId),
               });
               returnFocusSelectorRef.current = ".oq-m-more-select";
             };
@@ -1332,6 +1423,7 @@ globalThis.__ModuleLoader__.load({
                 showKeyDraft: false,
                 keyDraft: "",
                 clearSavedKey: false,
+                discoveredBaseURL: null,
                 catalogModelCount: item.modelCount,
                 candidates: initialModels,
                 selectedIds: new Set(initialModels.map((m) => m.id)),
@@ -1414,8 +1506,9 @@ globalThis.__ModuleLoader__.load({
               try {
                 const trimmedUrl = editor.baseURL.trim();
                 const keyTrimmed = editor.keyDraft.trim();
-                const savedBaseURL = piValueProviders[editor.providerId]?.baseURL || "";
+                const savedBaseURL = effectiveSavedBaseUrl(editor.providerId, piValueProviders);
                 const sameSavedEndpoint = Boolean(savedBaseURL && canonicalUrlMatch(trimmedUrl, savedBaseURL));
+                const endpointChanged = Boolean(!useCatalog && editor.mode === "edit" && savedBaseURL && trimmedUrl && !sameSavedEndpoint);
                 const payload = useCatalog
                   ? {
                     settingsNs: "llm-pi-ai",
@@ -1455,12 +1548,28 @@ globalThis.__ModuleLoader__.load({
                 const largeCatalog = found.length > 8;
                 setEditor((prev) => {
                   if (!prev) return prev;
-                  const merged = normalizeModels([...prev.candidates, ...found]);
-                  const nextSelected = new Set(prev.selectedIds);
+                  const foundIds = new Set(found.map((item) => item.id));
+                  const replaceStale = !useCatalog && (
+                    endpointChanged
+                    || Boolean(prev.discoveredBaseURL && trimmedUrl && !canonicalUrlMatch(trimmedUrl, prev.discoveredBaseURL))
+                  );
+                  const manualCandidates = prev.candidates.filter((item) => item.manual);
+                  const manualIds = new Set(manualCandidates.map((item) => item.id));
+                  const merged = replaceStale
+                    ? normalizeModels([...manualCandidates, ...found])
+                    : normalizeModels([...prev.candidates, ...found]);
+                  const nextSelected = replaceStale
+                    ? new Set([...prev.selectedIds].filter((id) => foundIds.has(id) || manualIds.has(id)))
+                    : new Set(prev.selectedIds);
                   if (nextSelected.size === 0 && !largeCatalog) {
                     for (const item of found) nextSelected.add(item.id);
                   }
-                  return { ...prev, candidates: merged, selectedIds: nextSelected };
+                  return {
+                    ...prev,
+                    candidates: merged,
+                    selectedIds: nextSelected,
+                    discoveredBaseURL: useCatalog ? prev.discoveredBaseURL : trimmedUrl,
+                  };
                 });
                 const countText = formatModelCount(found.length, zh);
                 setProbeState({
@@ -1570,7 +1679,8 @@ globalThis.__ModuleLoader__.load({
               const keyTrimmed = editor.keyDraft.trim();
               const keyRef = editor.keyEnv || deriveKeyRef(routeId);
 
-              const existingUserProfile = piUserProviders[routeId] && typeof piUserProviders[routeId] === "object"
+              const hasExistingUserProfile = Boolean(piUserProviders[routeId] && typeof piUserProviders[routeId] === "object");
+              const existingUserProfile = hasExistingUserProfile
                 ? { ...piUserProviders[routeId] }
                 : {};
               const profile = { ...existingUserProfile };
@@ -1601,6 +1711,11 @@ globalThis.__ModuleLoader__.load({
               } else if (editor.clearSavedKey) {
                 delete profile.apiKeyEnv;
               }
+              applyKeylessAuthHeader(profile, {
+                routeId,
+                isCustom: editor.isCustom,
+                hasApiKey: Boolean(profile.apiKeyEnv),
+              });
 
               if (chosenModels.length > 0) {
                 const existingById = new Map(
@@ -1626,6 +1741,24 @@ globalThis.__ModuleLoader__.load({
               let providerSaved = false;
               const postSaveWarnings = [];
               try {
+                // Fail closed BEFORE mutating llm-pi-ai if the credential store is read-only.
+                if (keyTrimmed) {
+                  let credWritable = editor.credWritable !== false && credentials[keyRef]?.writable !== false;
+                  if (credWritable && !Object.hasOwn(credentials, keyRef) && typeof api.credentials?.describe === "function") {
+                    const preflightCred = rpcResult(await api.credentials.describe({ refs: [keyRef] }));
+                    if (preflightCred?.ok && preflightCred.value?.credentials?.[keyRef]?.writable === false) {
+                      credWritable = false;
+                      setCredentials((prev) => ({ ...prev, ...preflightCred.value.credentials }));
+                      setEditor((prev) => (prev ? { ...prev, credWritable: false } : prev));
+                    }
+                  }
+                  if (!credWritable) {
+                    throw new Error(zh
+                      ? `本机凭据库当前只读或不可用，无法保存 API 密钥（${keyRef}）；未保存该提供方配置`
+                      : `Credential store is read-only or unavailable for ${keyRef}; provider configuration was not saved`);
+                  }
+                }
+
                 // Mutate provider settings BEFORE writing/clearing credentials so a conflict
                 // or schema rejection never overwrites or wipes a stored API key.
                 const mutateRes = rpcResult(await api.settings.mutate({
@@ -1641,18 +1774,35 @@ globalThis.__ModuleLoader__.load({
                 }
                 providerSaved = true;
 
+                if (keyTrimmed) {
+                  const setCredRes = rpcResult(await api.credentials.set({ ref: keyRef, value: keyTrimmed }));
+                  if (!setCredRes?.ok) {
+                    const credErrText = sanitizeErrorText(setCredRes?.error?.message) || (zh ? "保存 API 密钥失败" : "failed to save API key");
+                    const rollbackOp = hasExistingUserProfile
+                      ? { op: "set", path: ["providers", routeId], value: existingUserProfile }
+                      : { op: "unset", path: ["providers", routeId] };
+                    const rollbackRes = rpcResult(await api.settings.mutate({
+                      ns: "llm-pi-ai",
+                      ops: [rollbackOp],
+                      ...(mutateRes.value?.revision !== undefined ? { expectedRevision: mutateRes.value.revision } : {}),
+                    }));
+                    providerSaved = !rollbackRes?.ok;
+                    await loadAll(true);
+                    throw new Error(rollbackRes?.ok
+                      ? (zh
+                        ? `保存 API 密钥失败（${credErrText}），已撤销提供方配置写入`
+                        : `Failed to save API key (${credErrText}); reverted provider route changes`)
+                      : (zh
+                        ? `保存 API 密钥失败（${credErrText}），且未能自动回滚提供方配置，请检查后重试`
+                        : `Failed to save API key (${credErrText}) and could not revert provider route; please review and retry`));
+                  }
+                }
                 if (editor.clearSavedKey && editor.keyEnv && !keyTrimmed) {
                   if (editor.credWritable && !isKeyRefShared(piValueProviders, routeId, editor.keyEnv)) {
                     const unsetRes = rpcResult(await api.credentials.unset({ ref: editor.keyEnv }));
                     if (!unsetRes?.ok) {
                       postSaveWarnings.push(sanitizeErrorText(unsetRes?.error?.message) || (zh ? "清除已存密钥失败" : "failed to clear saved key"));
                     }
-                  }
-                }
-                if (keyTrimmed) {
-                  const setCredRes = rpcResult(await api.credentials.set({ ref: keyRef, value: keyTrimmed }));
-                  if (!setCredRes?.ok) {
-                    postSaveWarnings.push(sanitizeErrorText(setCredRes?.error?.message) || (zh ? "保存 API 密钥失败" : "failed to save API key"));
                   }
                 }
 
@@ -1667,7 +1817,7 @@ globalThis.__ModuleLoader__.load({
                   let targetModelId = chosenModels[0]?.id || "";
                   if (!targetModelId) {
                     const freshMod = rpcResult(await api.llm.models({}));
-                    const group = freshMod?.ok ? (freshMod.value.groups ?? []).find((g) => g.provider === routeId) : null;
+                    const group = freshMod?.ok ? (freshMod.value.groups ?? []).find((g) => groupProviderId(g) === routeId) : null;
                     targetModelId = group?.models?.[0]?.id || "";
                   }
                   if (targetModelId) {
@@ -1737,14 +1887,59 @@ globalThis.__ModuleLoader__.load({
               if (!writable || saveBusy || savingDefault) return;
               setSaveBusy(true);
               setStatusBanner(null);
+              const previousDefaultProvider = defaultProvider;
+              const previousDefaultModel = defaultModel;
+              let defaultSwitched = false;
+              let fallbackModelName = "";
+              let clearedDefault = false;
               try {
-                // Remove provider route first so a conflict leaves credentials untouched.
+                // Switch/clear the active default model BEFORE unsetting the provider so a default-model
+                // write failure never leaves a dangling server-side reference to a deleted provider.
+                if (previousDefaultProvider === item.id) {
+                  const isProviderReady = (providerItem) => !(providerItem.requiresKey || providerItem.keyEnv) || providerItem.credConfigured;
+                  const remaining = configuredProviders.filter((p) => p.id !== item.id && p.models.length > 0);
+                  const preferred = remaining.find(isProviderReady) ?? null;
+                  let fallbackProvider = preferred ? preferred.id : "";
+                  let fallbackModel = preferred ? preferred.models[0].id : "";
+                  if (!fallbackProvider) {
+                    const configuredById = new Map(configuredProviders.map((p) => [p.id, p]));
+                    const freshMod = rpcResult(await api.llm.models({}));
+                    const freshGroup = freshMod?.ok
+                      ? (freshMod.value.groups ?? []).find((g) => {
+                        const gid = groupProviderId(g);
+                        if (!gid || gid === item.id || !(g.models?.length > 0)) return false;
+                        const match = configuredById.get(gid);
+                        return match ? isProviderReady(match) : true;
+                      })
+                      : null;
+                    if (freshGroup) {
+                      fallbackProvider = groupProviderId(freshGroup);
+                      fallbackModel = freshGroup.models[0].id;
+                    }
+                  }
+                  fallbackModelName = fallbackModel;
+                  clearedDefault = !fallbackProvider;
+                  try {
+                    await persistDefaultModel(fallbackProvider, fallbackModel);
+                    defaultSwitched = true;
+                  } catch (defaultErr) {
+                    await loadAll(true);
+                    const detail = formatMutationError(defaultErr, zh ? "默认模型未同步更新" : "default model could not be updated", zh);
+                    throw new Error(zh
+                      ? `移除「${item.displayName}」已中止：${detail}，现有提供方未被删除`
+                      : `Removal of "${item.displayName}" aborted: ${detail}; provider was kept unchanged`);
+                  }
+                }
+
                 const res = rpcResult(await api.settings.mutate({
                   ns: "llm-pi-ai",
                   ops: [{ op: "unset", path: ["providers", item.id] }],
                   ...(piNs?.revision !== undefined ? { expectedRevision: piNs.revision } : {}),
                 }));
                 if (!res?.ok) {
+                  if (defaultSwitched) {
+                    await persistDefaultModel(previousDefaultProvider, previousDefaultModel).catch(() => {});
+                  }
                   await loadAll(true);
                   throw new Error(formatMutationError(res, zh ? "移除失败" : "Failed to remove provider", zh));
                 }
@@ -1759,38 +1954,6 @@ globalThis.__ModuleLoader__.load({
                   const unsetRes = rpcResult(await api.credentials.unset({ ref: item.keyEnv }));
                   if (!unsetRes?.ok) {
                     warnings.push(sanitizeErrorText(unsetRes?.error?.message) || (zh ? "清除密钥失败" : "failed to clear key"));
-                  }
-                }
-                let fallbackModelName = "";
-                let clearedDefault = false;
-                if (defaultProvider === item.id) {
-                  const isProviderReady = (providerItem) => !(providerItem.requiresKey || providerItem.keyEnv) || providerItem.credConfigured;
-                  const remaining = configuredProviders.filter((p) => p.id !== item.id && p.models.length > 0);
-                  const preferred = remaining.find(isProviderReady) ?? null;
-                  let fallbackProvider = preferred ? preferred.id : "";
-                  let fallbackModel = preferred ? preferred.models[0].id : "";
-                  if (!fallbackProvider) {
-                    const configuredById = new Map(configuredProviders.map((p) => [p.id, p]));
-                    const freshMod = rpcResult(await api.llm.models({}));
-                    const freshGroup = freshMod?.ok
-                      ? (freshMod.value.groups ?? []).find((g) => {
-                        if (g.provider === item.id || !(g.models?.length > 0)) return false;
-                        const match = configuredById.get(g.provider);
-                        return match ? isProviderReady(match) : true;
-                      })
-                      : null;
-                    if (freshGroup) {
-                      fallbackProvider = freshGroup.provider;
-                      fallbackModel = freshGroup.models[0].id;
-                    }
-                  }
-                  fallbackModelName = fallbackModel;
-                  clearedDefault = !fallbackProvider;
-                  try {
-                    await persistDefaultModel(fallbackProvider, fallbackModel);
-                  } catch (defaultErr) {
-                    setHostDefault({ provider: "", model: "" });
-                    warnings.push(formatMutationError(defaultErr, zh ? "默认模型未同步更新，请在上方重新选择" : "default model could not be updated; pick a new default above", zh));
                   }
                 }
                 setConfirmRemoveId(null);
@@ -1814,6 +1977,7 @@ globalThis.__ModuleLoader__.load({
                 }
                 await loadAll(true);
               } catch (error) {
+                setConfirmRemoveId(null);
                 setStatusBanner({ tone: "error", text: formatMutationError(error, zh ? "移除失败" : "Failed to remove provider", zh) });
               } finally {
                 setSaveBusy(false);
@@ -2024,7 +2188,7 @@ globalThis.__ModuleLoader__.load({
                       onChange: (event) => openEditorForOtherBuiltin(event.currentTarget.value),
                     },
                       h("option", { value: "" }, zh ? `更多提供方（${moreBuiltins.length}）` : `More providers (${moreBuiltins.length})`),
-                      ...moreBuiltins.map((row) => h("option", { key: row.provider, value: row.provider }, row.displayName || row.provider)),
+                      ...moreBuiltins.map((row) => h("option", { key: row.provider, value: row.provider }, formatProviderDisplayName(row.displayName, row.provider))),
                     ),
                   ),
                 ),
@@ -2040,7 +2204,7 @@ globalThis.__ModuleLoader__.load({
                       : (zh ? `配置 ${editor.displayName}` : `Configure ${editor.displayName}`)),
                   h("button", { type: "button", className: "oq-m-link-btn", disabled: busy, onClick: () => closeEditor(true) }, zh ? "取消" : "Cancel"),
                 ),
-                editorError && h("div", { className: "oq-models-banner", "data-tone": "error", role: "alert" }, editorError),
+                editorError && h("div", { className: "oq-models-banner", ref: editorErrorRef, "data-tone": "error", role: "alert" }, editorError),
 
                 h("div", { className: "oq-models-form-grid" },
                   editor.isCustom && h("label", { className: "oq-m-field" },
@@ -2061,7 +2225,10 @@ globalThis.__ModuleLoader__.load({
                     }),
                   ),
                   editor.isCustom && h("div", { className: "oq-m-field" },
-                    h("span", null, zh ? "提供方标识" : "Provider ID"),
+                    h("div", { className: "oq-m-field-label-row" },
+                      h("span", null, zh ? "提供方标识" : "Provider ID"),
+                      editor.mode === "create" && h("span", { className: "oq-m-field-opt" }, zh ? "必填" : "Required"),
+                    ),
                     h("input", {
                       className: "oq-m-input oq-m-mono",
                       type: "text",
@@ -2126,7 +2293,17 @@ globalThis.__ModuleLoader__.load({
                       value: editor.baseURL,
                       onChange: (event) => {
                         const baseURL = event.currentTarget.value;
-                        setEditor((prev) => prev ? { ...prev, baseURL } : prev);
+                        setEditor((prev) => {
+                          if (!prev) return prev;
+                          const autoId = prev.isCustom && prev.mode === "create" && !prev.idTouched && !prev.displayName.trim()
+                            ? slugifyFromUrl(baseURL)
+                            : null;
+                          return {
+                            ...prev,
+                            baseURL,
+                            ...(autoId ? { providerId: autoId } : {}),
+                          };
+                        });
                       },
                     }),
                     urlSuffixHint && h("div", { className: "oq-m-field-hint", "data-tone": "warn" },
@@ -2142,7 +2319,7 @@ globalThis.__ModuleLoader__.load({
                         },
                       }, zh ? `改为 ${urlSuffixHint.suggested}` : `Use ${urlSuffixHint.suggested}`),
                     ),
-                    !urlSuffixHint && urlNeedsKeyAction && h("div", { className: "oq-m-field-hint", "data-tone": "warn" },
+                    !urlSuffixHint && urlNeedsKeyAction && !editorError && h("div", { className: "oq-m-field-hint", "data-tone": "warn" },
                       h("span", null, zh
                         ? "地址已修改，系统不会复用旧密钥；保存前请更换密钥或先清除已存密钥"
                         : "URL changed; stored keys are not reused across endpoints. Replace or clear the saved key before saving"),
@@ -2168,8 +2345,11 @@ globalThis.__ModuleLoader__.load({
                           className: "oq-m-link-btn",
                           onClick: () => setEditor((prev) => prev ? { ...prev, replacingKey: false, keyDraft: "", showKeyDraft: false } : prev),
                         }, zh ? "保留原密钥" : "Keep saved key"),
-                        !editor.hasSavedKey && (editor.providerId === "ollama" || editor.isCustom) && h("span", { className: "oq-m-field-opt" },
+                        !editor.hasSavedKey && (editor.providerId === "ollama" || editor.isCustom || NON_BEARER_BUILTIN_PROVIDERS.has(editor.providerId)) && h("span", { className: "oq-m-field-opt" },
                           zh ? "可选" : "Optional",
+                        ),
+                        !editor.credWritable && h("span", { className: "oq-m-pill", "data-tone": "warn" },
+                          zh ? "凭据库只读" : "Store read-only",
                         ),
                       ),
                     ),
@@ -2199,13 +2379,18 @@ globalThis.__ModuleLoader__.load({
                           "aria-label": zh ? "API 密钥" : "API Key",
                           autoComplete: "off",
                           spellCheck: false,
-                          placeholder: editor.hasSavedKey && editor.replacingKey
-                            ? (zh ? "输入新的 API 密钥以覆盖已存密钥" : "Enter a new API key to replace the saved one")
-                            : editor.hasSavedKey && editor.clearSavedKey
-                              ? (zh ? "留空将在保存后清除密钥，或直接输入新密钥" : "Leave blank to clear on save, or enter a new key")
-                              : editor.providerId === "ollama" || editor.isCustom
-                                ? (zh ? "本地服务可留空，需要鉴权时填入 API 密钥" : "Optional for local servers, or enter API key")
-                                : (zh ? "输入 API 密钥（仅保存于本机凭据库，不写入配置文件）" : "Enter API key (stored securely on this device)"),
+                          disabled: !editor.credWritable,
+                          placeholder: !editor.credWritable
+                            ? (zh ? "本机凭据库当前只读，无法在此写入新密钥" : "Credential store is read-only; cannot save a new key here")
+                            : editor.hasSavedKey && editor.replacingKey
+                              ? (zh ? "输入新的 API 密钥以覆盖已存密钥" : "Enter a new API key to replace the saved one")
+                              : editor.hasSavedKey && editor.clearSavedKey
+                                ? (zh ? "留空将在保存后清除密钥，或直接输入新密钥" : "Leave blank to clear on save, or enter a new key")
+                                : NON_BEARER_BUILTIN_PROVIDERS.has(editor.providerId)
+                                  ? (zh ? "如使用 AWS / 云平台环境变量或本机凭据链可留空" : "Leave blank if using cloud SDK / environment credentials")
+                                  : editor.providerId === "ollama" || editor.isCustom
+                                    ? (zh ? "本地服务可留空，需要鉴权时填入 API 密钥" : "Optional for local servers, or enter API key")
+                                    : (zh ? "输入 API 密钥（仅保存于本机凭据库，不写入配置文件）" : "Enter API key (stored securely on this device)"),
                           value: editor.keyDraft,
                           onChange: (event) => {
                             const keyDraft = event.currentTarget.value;

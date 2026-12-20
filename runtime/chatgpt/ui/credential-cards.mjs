@@ -26,7 +26,17 @@ export function h(tag, props, ...children) {
   return node;
 }
 
-export function renderCredentialCards(container, entries, { request, refresh, notice, openLink, fallback, expandMatches = false, scope = "credentials", preferredFields = [] }) {
+export function renderCredentialCards(container, entries, { request, refresh, notice, openLink, fallback, expandMatches = false, scope = "credentials", preferredFields = [], text = (zh) => zh }) {
+  const stateLabelFor = (label) => ({
+    "云端未接入": text("云端未接入", "Not connected"),
+    "未读取": text("未读取", "Unreadable"),
+    "待补全": text("待补全", "Incomplete"),
+    "未配置": text("未配置", "Not configured"),
+    "已保存": text("已保存", "Saved"),
+    "按需配置": text("按需配置", "Optional"),
+    "云端必填": text("云端必填", "Required"),
+    "选填": text("选填", "Optional"),
+  }[label] ?? label);
   const grid = h("div", { className: "oq-cap-credential-grid oq-service-grid" });
   container.append(grid);
   for (const entry of entries) {
@@ -36,19 +46,19 @@ export function renderCredentialCards(container, entries, { request, refresh, no
       if (event.currentTarget.isConnected) expanded.set(key, event.currentTarget.open);
     } }, h("summary", { className: "oq-credential-heading" },
       h("span", { className: "oq-cap-card-head" }, h("strong", null, entry.title),
-        h("span", { className: "oq-cap-badge", "data-tone": entry.configuration === "configured" ? "ready" : "off" }, entry.stateLabel)),
+        h("span", { className: "oq-cap-badge", "data-tone": entry.configuration === "configured" ? "ready" : "off" }, stateLabelFor(entry.stateLabel))),
       h("span", { className: "oq-cap-desc" }, entry.description),
-      h("span", { className: "oq-credential-affordance" }, entry.supported ? "配置凭据" : "查看配置要求")));
+      h("span", { className: "oq-credential-affordance" }, entry.supported ? text("配置凭据", "Configure credentials") : text("查看配置要求", "View requirements"))));
     if (entry.note) details.append(h("p", { className: "oq-cap-meta" }, entry.note));
-    const fields = h("fieldset", null, h("legend", { className: "oq-visually-hidden" }, `${entry.title} 凭据`));
-    if (entry.supported) fields.append(h("p", { className: "oq-cap-secret-help" }, "已有值不回显；留空保留。逐项保存到本机凭据库，保存不代表账户认证通过。"));
-    else fields.append(h("p", { className: "oq-cap-secret-help" }, entry.services[0].availabilityNote ?? "请在宿主 Tool 使用的环境中配置认证，具体要求见官方说明。"));
+    const fields = h("fieldset", null, h("legend", { className: "oq-visually-hidden" }, text(`${entry.title} 凭据`, `${entry.title} credentials`)));
+    if (entry.supported) fields.append(h("p", { className: "oq-cap-secret-help" }, text("已有值不回显；留空保留。逐项保存到本机凭据库，保存不代表账户认证通过。", "Saved values are never echoed; leave blank to keep. Stored securely on this device.")));
+    else fields.append(h("p", { className: "oq-cap-secret-help" }, entry.services[0].availabilityNote ?? text("请在宿主 Tool 使用的环境中配置认证，具体要求见官方说明。", "Configure authentication in the host tool environment; see official documentation.")));
     const selection = entry.id === "fieldqkit" ? {
-      title: "选择平台", choices: entry.fields.map(field => [field.name, field.title]),
+      title: text("选择平台", "Select platform"), choices: entry.fields.map(field => [field.name, field.title]),
       initial: entry.fields.find(field => field.configured)?.name ?? entry.fields[0].name,
       includes: (field, value) => field.name === value,
     } : entry.id === "pasqal_cloud" ? {
-      title: "认证方式", choices: [["token", "Access Token"], ["password", "用户名与密码"]],
+      title: text("认证方式", "Authentication method"), choices: [["token", "Access Token"], ["password", text("用户名与密码", "Username & password")]],
       initial: entry.fields.some(field => field.name === "PASQAL_AUTH_TOKEN" && field.configured) || !entry.saved ? "token" : "password",
       includes: (field, value) => value === "token" ? field.name === "PASQAL_AUTH_TOKEN" : field.name !== "PASQAL_AUTH_TOKEN",
     } : null;
@@ -70,7 +80,7 @@ export function renderCredentialCards(container, entries, { request, refresh, no
       };
       fields.append(h("label", { className: "credential-selection" }, selection.title, select), ...rows);
     } else for (const field of entry.fields) fields.append(renderField(field));
-    const help = h("details", { className: "technical-details" }, h("summary", null, "配置说明与变量"));
+    const help = h("details", { className: "technical-details" }, h("summary", null, text("配置说明与变量", "Setup docs & env vars")));
     const documents = new Map();
     for (const field of entry.fields) if (field.documentationUrl) documents.set(field.documentationUrl, [...(documents.get(field.documentationUrl) ?? []), field]);
     for (const [url, fields] of documents) {
@@ -99,10 +109,10 @@ export function renderCredentialCards(container, entries, { request, refresh, no
       if (operation === "remove" && !confirmRemoval) {
         confirmRemoval = true;
         const remove = row.querySelector('[data-danger="true"]');
-        remove.textContent = "确认移除";
+        remove.textContent = text("确认移除", "Confirm remove");
         const cancel = h("button", { type: "button", className: "oq-cap-button", onClick: () => {
-          confirmRemoval = false; remove.textContent = "移除"; cancel.remove();
-        } }, "取消");
+          confirmRemoval = false; remove.textContent = text("移除", "Remove"); cancel.remove();
+        } }, text("取消", "Cancel"));
         remove.after(cancel);
         return;
       }
@@ -130,18 +140,25 @@ export function renderCredentialCards(container, entries, { request, refresh, no
       }
     };
     const required = field.services.some(item => item.supported && item.fields.some(value => value.name === field.name && value.required));
-    const status = !service ? "云端未接入" : unavailable ? "未读取" : field.configured ? "已保存" : required ? "云端必填" : service.missing?.includes(field.name) ? "待补全" : "选填";
+    const status = stateLabelFor(!service ? "云端未接入" : unavailable ? "未读取" : field.configured ? "已保存" : required ? "云端必填" : service.missing?.includes(field.name) ? "待补全" : "选填");
     row = h("div", { className: "oq-service-field" },
       h("div", { className: "oq-service-field-heading" },
         h("span", null, title), h("span", { className: "oq-cap-badge", "data-tone": field.configured ? "ready" : "off" }, status)));
     if (service) row.append(credentialField(h, { id: `${scope}-credential-${field.name}`, title,
       configured: field.configured, value: drafts.get(field.name) ?? "", disabled, secret: field.secret, maxLength: 4096,
       description: service.id === "pasqal_cloud" ? undefined : field.description,
-      help: field.writable === false ? "由宿主环境提供，请在对应认证来源修改。" : unavailable ? "已有配置暂时无法读取。可重新保存以统一配置；如保存失败，请检查本机凭据库权限。" : undefined,
+      t: key => ({
+        "输入新值以替换": text("输入新值以替换", "Enter a new value to replace"),
+        "粘贴 API Key / Token": text("粘贴 API Key / Token", "Paste API Key / Token"),
+        "输入新值": text("输入新值", "Enter value"),
+        "获取凭据": text("获取凭据", "Get credentials"),
+        "查看配置变量": text("查看配置变量", "View env var"),
+      }[key] ?? key),
+      help: field.writable === false ? text("由宿主环境提供，请在对应认证来源修改。", "Managed by host environment; update in the host auth source.") : unavailable ? text("已有配置暂时无法读取。可重新保存以统一配置；如保存失败，请检查本机凭据库权限。", "Saved value is currently unreadable. Re-save to update, or check local keychain permissions.") : undefined,
       onChange: event => { drafts.set(field.name, event.currentTarget.value); row.querySelector('[data-primary="true"]').disabled = disabled || !event.currentTarget.value.trim(); },
       actions: h("div", { className: "oq-cap-actions" },
-        h("button", { type: "button", className: "oq-cap-button", "data-primary": "true", disabled: disabled || !(drafts.get(field.name) ?? "").trim(), onClick: () => void write("set") }, "保存"),
-        field.configured ? h("button", { type: "button", className: "oq-cap-button", "data-danger": "true", disabled, onClick: () => void write("remove") }, "移除") : null),
+        h("button", { type: "button", className: "oq-cap-button", "data-primary": "true", disabled: disabled || !(drafts.get(field.name) ?? "").trim(), onClick: () => void write("set") }, text("保存", "Save")),
+        field.configured ? h("button", { type: "button", className: "oq-cap-button", "data-danger": "true", disabled, onClick: () => void write("remove") }, text("移除", "Remove")) : null),
     }));
     else row.append(h("p", { className: "oq-cap-secret-help" }, field.description), h("code", { className: "oq-cap-code" }, field.name));
     if (service) {

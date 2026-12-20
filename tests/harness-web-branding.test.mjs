@@ -2546,3 +2546,345 @@ test("OpenQuantum Models review hardening: blocks endpoint-key rebinding on save
   assert.equal(defaultModelState.provider, "", "must clear default model rather than falling back to missing-key-cloud");
   assert.equal(defaultModelState.model, "");
 });
+
+test("OpenQuantum Models E2E hardening: keyless auth header, real llm.models id schema, endpoint model refresh, cred rollback, and atomic remove ordering", async () => {
+  const source = await readFile(
+    new URL("../packages/openquantum-web-branding/client.js", import.meta.url),
+    "utf8",
+  );
+  const states = {};
+  const refs = {};
+  let hookIndex = 0;
+  let modelsEntry;
+  const react = {
+    Fragment: "fragment",
+    createElement: (type, props, ...children) => ({ type, props: props ?? {}, children: children.flat(Infinity) }),
+    useState(initial) {
+      const idx = hookIndex++;
+      if (!(idx in states)) states[idx] = typeof initial === "function" ? initial() : initial;
+      return [states[idx], (next) => { states[idx] = typeof next === "function" ? next(states[idx]) : next; }];
+    },
+    useRef(initial) {
+      const idx = hookIndex++;
+      if (!(idx in refs)) refs[idx] = { current: initial };
+      return refs[idx];
+    },
+    useCallback: (fn) => fn,
+    useMemo: (fn) => fn(),
+    useEffect: () => {},
+    useSyncExternalStore: (_sub, snap) => snap(),
+  };
+
+  let plugin;
+  let defaultModelState = { provider: "", model: "", revision: "rev-e2e-1" };
+  let failDefaultSet = false;
+  const defaultSetCalls = [];
+  const mockFetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    if (url === "/openquantum/api/default-model" && body.action === "get") {
+      return { ok: true, status: 200, json: async () => defaultModelState };
+    }
+    if (url === "/openquantum/api/default-model" && body.action === "set") {
+      defaultSetCalls.push(body);
+      if (failDefaultSet) {
+        return { ok: false, status: 500, json: async () => ({ error: "settings store temporarily unavailable" }) };
+      }
+      defaultModelState = { provider: body.provider, model: body.model, revision: `rev-e2e-${defaultSetCalls.length + 1}` };
+      return { ok: true, status: 200, json: async () => defaultModelState };
+    }
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+
+  runInNewContext(source, {
+    fetch: mockFetch,
+    URL,
+    document: { querySelector: () => null },
+    __ModuleLoader__: { load: ({ factory }) => { plugin = factory((id) => (id === "react" ? react : {})); } },
+  });
+
+  let providersDoc = {};
+  let settingsRev = 1;
+  let failNextUnset = false;
+  let failNextCredSet = false;
+  const mutations = [];
+  const creds = {
+    DEEPSEEK_API_KEY: { configured: false, writable: true },
+    OPENAI_API_KEY: { configured: true, writable: true },
+    ANTHROPIC_API_KEY: { configured: false, writable: false },
+  };
+  let catalogGroupsOverride = null;
+  let nextDiscoverModels = [{ id: "llama3.2", name: "llama3.2" }];
+
+  const api = {
+    llm: {
+      providers: async () => ({
+        result: {
+          ok: true,
+          value: {
+            providers: [
+              { provider: "deepseek", displayName: "DeepSeek", settingsNs: "llm-pi-ai", declared: false },
+              { provider: "openai", displayName: "OpenAI", settingsNs: "llm-pi-ai", declared: false },
+              { provider: "anthropic", displayName: "Anthropic", settingsNs: "llm-pi-ai", declared: false },
+            ],
+          },
+        },
+      }),
+      // Uses REAL DSH Harness wire schema: { id, name, models } (NOT { provider })!
+      models: async () => ({
+        result: {
+          ok: true,
+          value: {
+            groups: catalogGroupsOverride ?? Object.entries(providersDoc).map(([id, cfg]) => ({
+              id,
+              name: cfg.displayName || id,
+              models: cfg.models ?? (id === "deepseek"
+                ? [{ id: "deepseek-chat", name: "deepseek-chat" }, { id: "deepseek-reasoner", name: "deepseek-reasoner" }]
+                : id === "openai"
+                  ? [{ id: "gpt-4o", name: "gpt-4o" }]
+                  : []),
+            })),
+          },
+        },
+      }),
+      discoverModels: async () => ({
+        result: { ok: true, value: { models: nextDiscoverModels } },
+      }),
+    },
+    settings: {
+      describe: async () => ({
+        result: {
+          ok: true,
+          value: {
+            writable: true,
+            namespaces: [{
+              ns: "llm-pi-ai",
+              revision: settingsRev,
+              value: { providers: providersDoc },
+              user: { providers: providersDoc },
+              base: { providers: {} },
+            }],
+          },
+        },
+      }),
+      mutate: async (payload) => {
+        mutations.push(payload);
+        for (const op of payload.ops) {
+          if (op.op === "unset" && op.path[0] === "providers") {
+            if (failNextUnset) {
+              failNextUnset = false;
+              return { result: { ok: false, error: { code: "SETTINGS_CONFLICT", message: "conflict" } } };
+            }
+            const next = { ...providersDoc };
+            delete next[op.path[1]];
+            providersDoc = next;
+          }
+          if (op.op === "set" && op.path[0] === "providers") {
+            providersDoc = { ...providersDoc, [op.path[1]]: op.value };
+          }
+        }
+        settingsRev += 1;
+        return { result: { ok: true, value: { revision: settingsRev } } };
+      },
+    },
+    credentials: {
+      describe: async ({ refs: requested }) => ({
+        result: {
+          ok: true,
+          value: {
+            credentials: Object.fromEntries(
+              requested.map((ref) => [ref, creds[ref] ?? { configured: false, writable: true }]),
+            ),
+          },
+        },
+      }),
+      set: async ({ ref }) => {
+        if (failNextCredSet) {
+          failNextCredSet = false;
+          return { result: { ok: false, error: { message: "keychain denied" } } };
+        }
+        creds[ref] = { configured: true, writable: true };
+        return { result: { ok: true, value: {} } };
+      },
+      unset: async ({ ref }) => {
+        creds[ref] = { configured: false, writable: true };
+        return { result: { ok: true, value: {} } };
+      },
+    },
+  };
+
+  const scope = {
+    connection: { api },
+    remote: { $on: () => () => {} },
+    on: () => () => {},
+    locale: { subscribe: () => () => {}, getSnapshot: () => ({ active: "zh-CN", revision: 1 }) },
+    effect: (fn) => fn(),
+    slots: {
+      inject(name, register) { if (name === "settings.section") register(); return () => {}; },
+      register(entry, component) { if (entry.id === "models") modelsEntry = { entry, component }; return () => {}; },
+    },
+  };
+  scope.inject = (_names, callback) => { callback(scope); return { dispose() {} }; };
+  plugin.apply(scope);
+
+  const collect = (node, pred, out = []) => {
+    if (!node || typeof node !== "object") return out;
+    if (pred(node)) out.push(node);
+    for (const child of node.children ?? []) collect(child, pred, out);
+    return out;
+  };
+  const textOf = (node) => {
+    if (node == null || node === false || node === true) return "";
+    if (typeof node === "string" || typeof node === "number") return String(node);
+    if (typeof node === "object") return (node.children ?? []).map(textOf).join("");
+    return "";
+  };
+  const render = () => { hookIndex = 0; return modelsEntry.component({}); };
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 15));
+
+  const initEffects = [];
+  react.useEffect = (fn) => { initEffects.push(fn); };
+  render();
+  for (const fn of initEffects) fn();
+  await flush();
+  react.useEffect = () => {};
+  let tree = render();
+
+  // [P0-1] Keyless Local Ollama saves placeholder Authorization header so pi-ai turns never fail with No API key
+  collect(tree, (n) => n.type === "button" && n.props["data-preset"] === "ollama")[0].props.onClick();
+  tree = render();
+  collect(tree, (n) => n.type === "button" && textOf(n) === "获取可用模型并测连")[0].props.onClick();
+  await flush();
+  tree = render();
+  collect(tree, (n) => n.type === "button" && textOf(n) === "保存")[0].props.onClick();
+  await flush();
+  tree = render();
+  assert.equal(providersDoc.ollama.apiKeyEnv, undefined);
+  assert.equal(providersDoc.ollama.headers?.Authorization, "Bearer ollama");
+  assert.equal(defaultModelState.provider, "ollama");
+  assert.equal(defaultModelState.model, "llama3.2");
+
+  // [P0-1] Adding a real API key to Ollama later cleans up the keyless placeholder header
+  const ollamaRow = collect(tree, (n) => n.props["data-provider"] === "ollama")[0];
+  collect(ollamaRow, (n) => n.type === "button" && n.props["data-action"] === "edit")[0].props.onClick();
+  tree = render();
+  collect(tree, (n) => n.type === "input" && n.props["aria-label"] === "API 密钥")[0].props.onChange({ currentTarget: { value: "sk-real-ollama-token" } });
+  tree = render();
+  collect(tree, (n) => n.type === "button" && textOf(n) === "保存")[0].props.onClick();
+  await flush();
+  tree = render();
+  assert.equal(providersDoc.ollama.apiKeyEnv, "OLLAMA_API_KEY");
+  assert.equal(providersDoc.ollama.headers, undefined, "placeholder Authorization header must be removed once real apiKeyEnv is set");
+
+  // [P1-1] Changing baseURL on an edited provider and re-fetching replaces stale models from the previous endpoint
+  const ollamaRow2 = collect(tree, (n) => n.props["data-provider"] === "ollama")[0];
+  collect(ollamaRow2, (n) => n.type === "button" && n.props["data-action"] === "edit")[0].props.onClick();
+  tree = render();
+  collect(tree, (n) => n.type === "input" && n.props["aria-label"] === "API 地址")[0].props.onChange({ currentTarget: { value: "http://127.0.0.1:11435/v1" } });
+  tree = render();
+  collect(tree, (n) => n.type === "button" && textOf(n) === "更换密钥")[0].props.onClick();
+  tree = render();
+  collect(tree, (n) => n.type === "input" && n.props["aria-label"] === "API 密钥")[0].props.onChange({ currentTarget: { value: "sk-second-endpoint" } });
+  nextDiscoverModels = [{ id: "qwen2.5:14b", name: "qwen2.5:14b" }];
+  tree = render();
+  collect(tree, (n) => n.type === "button" && textOf(n) === "获取可用模型并测连")[0].props.onClick();
+  await flush();
+  tree = render();
+  collect(tree, (n) => n.type === "button" && textOf(n) === "保存")[0].props.onClick();
+  await flush();
+  tree = render();
+  assert.deepEqual(Array.from(providersDoc.ollama.models, (m) => m.id), ["qwen2.5:14b"], "stale llama3.2 from old baseURL must not survive endpoint change");
+  assert.equal(defaultModelState.model, "qwen2.5:14b", "default model must repair to the new endpoint model");
+
+  // [P0-2] Saving builtin DeepSeek with NO explicit models ("all official models") resolves real { id } group schema and sets default
+  collect(tree, (n) => n.type === "button" && textOf(n) === "+ 添加提供方")[0].props.onClick();
+  tree = render();
+  collect(tree, (n) => n.type === "button" && n.props["data-preset"] === "deepseek")[0].props.onClick();
+  tree = render();
+  collect(tree, (n) => n.type === "input" && n.props["aria-label"] === "API 密钥")[0].props.onChange({ currentTarget: { value: "sk-deepseek-real" } });
+  collect(tree, (n) => n.type === "input" && n.props.type === "checkbox")[0].props.onChange({ currentTarget: { checked: true } });
+  tree = render();
+  collect(tree, (n) => n.type === "button" && textOf(n) === "保存")[0].props.onClick();
+  await flush();
+  tree = render();
+  assert.equal(defaultModelState.provider, "deepseek", "builtin save without explicit models must resolve group.id and set default");
+  assert.equal(defaultModelState.model, "deepseek-chat");
+  assert.match(textOf(tree), /2 个模型/);
+
+  // [P1-2a] Read-only credential store blocks saving a new key BEFORE mutating llm-pi-ai
+  const mutationsBeforeReadOnly = mutations.length;
+  collect(tree, (n) => n.type === "button" && textOf(n) === "+ 添加提供方")[0].props.onClick();
+  tree = render();
+  collect(tree, (n) => n.type === "button" && n.props["data-preset"] === "anthropic")[0].props.onClick();
+  tree = render();
+  collect(tree, (n) => n.type === "input" && n.props["aria-label"] === "API 密钥")[0].props.onChange({ currentTarget: { value: "sk-ant-readonly" } });
+  tree = render();
+  collect(tree, (n) => n.type === "button" && textOf(n) === "保存")[0].props.onClick();
+  await flush();
+  tree = render();
+  assert.equal(mutations.length, mutationsBeforeReadOnly, "read-only credential store must fail closed before mutating llm-pi-ai");
+  assert.equal(providersDoc.anthropic, undefined);
+  assert.match(textOf(tree), /只读|不可用/);
+  collect(tree, (n) => n.type === "button" && textOf(n) === "取消")[0].props.onClick();
+  tree = render();
+
+  // [P1-2b] Runtime credentials.set failure rolls back llm-pi-ai mutation cleanly
+  failNextCredSet = true;
+  collect(tree, (n) => n.type === "button" && n.props["data-preset"] === "custom")[0].props.onClick();
+  tree = render();
+  collect(tree, (n) => n.type === "input" && n.props["aria-label"] === "API 地址")[0].props.onChange({ currentTarget: { value: "https://lab.example/v1" } });
+  tree = render();
+  collect(tree, (n) => n.type === "input" && n.props["aria-label"] === "API 密钥")[0].props.onChange({ currentTarget: { value: "sk-rollback-me" } });
+  nextDiscoverModels = [{ id: "lab-m1", name: "lab-m1" }];
+  tree = render();
+  collect(tree, (n) => n.type === "button" && textOf(n) === "获取可用模型并测连")[0].props.onClick();
+  await flush();
+  tree = render();
+  collect(tree, (n) => n.type === "button" && textOf(n) === "保存")[0].props.onClick();
+  await flush();
+  tree = render();
+  assert.equal(providersDoc["lab-example"], undefined, "failed credentials.set must roll back newly added custom provider");
+  assert.match(textOf(tree), /已撤销提供方配置写入/);
+  collect(tree, (n) => n.type === "button" && textOf(n) === "取消")[0].props.onClick();
+  tree = render();
+
+  // [P1-3] Removing active default provider aborts BEFORE unsetting provider when default-model update fails
+  failDefaultSet = true;
+  const dsRow = collect(tree, (n) => n.props["data-provider"] === "deepseek")[0];
+  collect(dsRow, (n) => n.type === "button" && n.props["data-action"] === "remove")[0].props.onClick();
+  tree = render();
+  collect(tree, (n) => n.type === "button" && textOf(n) === "确认移除")[0].props.onClick();
+  await flush();
+  tree = render();
+  assert.ok(providersDoc.deepseek, "deepseek must NOT be deleted when default-model update fails");
+  assert.equal(defaultModelState.provider, "deepseek", "default model must remain intact with provider");
+  assert.match(textOf(tree), /已中止|未被删除/);
+
+  // [P1-3] When default-model switch succeeds but llm-pi-ai unset fails, previous default model is restored
+  failDefaultSet = false;
+  failNextUnset = true;
+  const dsRow2 = collect(tree, (n) => n.props["data-provider"] === "deepseek")[0];
+  collect(dsRow2, (n) => n.type === "button" && n.props["data-action"] === "remove")[0].props.onClick();
+  tree = render();
+  collect(tree, (n) => n.type === "button" && textOf(n) === "确认移除")[0].props.onClick();
+  await flush();
+  tree = render();
+  assert.ok(providersDoc.deepseek, "deepseek remains when unset fails");
+  assert.equal(defaultModelState.provider, "deepseek", "previous default model must be restored if unset fails");
+  assert.equal(defaultModelState.model, "deepseek-chat");
+
+  // [P0-2] Fresh-group fallback during active default deletion reads real group.id (never undefined)
+  delete providersDoc.ollama;
+  catalogGroupsOverride = [
+    { id: "deepseek", name: "DeepSeek", models: [{ id: "deepseek-chat" }] },
+    { id: "openai", name: "OpenAI", models: [{ id: "gpt-4o" }] },
+  ];
+  const dsRow3 = collect(tree, (n) => n.props["data-provider"] === "deepseek")[0];
+  collect(dsRow3, (n) => n.type === "button" && n.props["data-action"] === "remove")[0].props.onClick();
+  tree = render();
+  collect(tree, (n) => n.type === "button" && textOf(n) === "确认移除")[0].props.onClick();
+  await flush();
+  tree = render();
+  assert.equal(providersDoc.deepseek, undefined);
+  assert.equal(defaultModelState.provider, "openai", "fallback must read group.id and switch to openai");
+  assert.equal(defaultModelState.model, "gpt-4o");
+});

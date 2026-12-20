@@ -901,6 +901,7 @@ export const openQuantumBrandThemeStyles = `
     gap: 18px;
     width: 100%;
     max-width: 720px;
+    padding-bottom: 24px;
     color: var(--dsw-alias-label-primary);
   }
 

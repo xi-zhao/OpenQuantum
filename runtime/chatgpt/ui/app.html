@@ -28,8 +28,8 @@
         <input id="search" type="search" placeholder="搜索名称或用途" aria-label="搜索 Skills" autocomplete="off">
       </label>
       <div class="filter-fields">
-        <label>用途<select id="category" aria-label="按用途筛选"><option value="all">全部用途</option></select></label>
-        <label>状态<select id="state" aria-label="按状态筛选"><option value="all">全部状态</option></select></label>
+        <label><span data-label="category">用途</span><select id="category" aria-label="按用途筛选"><option value="all">全部用途</option></select></label>
+        <label><span data-label="state">状态</span><select id="state" aria-label="按状态筛选"><option value="all">全部状态</option></select></label>
       </div>
       <div class="filter-summary">
         <span id="count" role="status" aria-live="polite" aria-atomic="true"></span>
@@ -40,7 +40,7 @@
     <main id="content" role="tabpanel" aria-labelledby="tab-runtime" aria-busy="true">
       <div class="loading-placeholder" aria-hidden="true"><span></span><span></span><span></span></div>
     </main>
-    <footer><span>共建可信的量子科研智能。</span><button id="refresh" class="quiet" hidden>刷新状态</button><span class="version">__RELEASE_VERSION__</span></footer>
+    <footer><span id="footer-tagline">共建可信的量子科研智能。</span><button id="refresh" class="quiet" hidden>刷新状态</button><span class="version">__RELEASE_VERSION__</span></footer>
   </div>
   <script type="module">/* APP_SCRIPT */</script>
 </body>
