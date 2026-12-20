@@ -29,6 +29,7 @@ test("CI builds and boots the production container before release", async () => 
     /COPY --from=production-dependencies .*\/workspace\/node_modules/,
   );
   assert.doesNotMatch(dockerfile, /--host.*0\.0\.0\.0/);
+  assert.match(dockerfile, /node scripts\/build-skill-suite\.mjs/);
   assert.match(dockerfile, /HEALTHCHECK[^\n]+\\\n\s+CMD \["node", "scripts\/probe-harness-health\.mjs"\]/);
   assert.match(compose, /network_mode: host/);
   assert.doesNotMatch(compose, /^\s+ports:/m);

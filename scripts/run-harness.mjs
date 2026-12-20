@@ -16,15 +16,26 @@ const harnessBin = path.join(
   "bin.js",
 );
 loadProjectEnv(projectRoot);
+const harnessHome = process.env.DSH_HOME ?? path.join(projectRoot, ".openquantum", "dsh");
+let skillSuiteDir = process.env.OPENQUANTUM_SKILL_SUITE_DIR;
 if (
   !process.argv.includes("--dump-config")
   && !process.argv.includes("--help")
+  && !skillSuiteDir
   && !existsSync(path.join(projectRoot, "dist/skills-suite/skills/oq-mode/SKILL.md"))
 ) {
   const { buildSkillSuite } = await import("./build-skill-suite.mjs");
-  await buildSkillSuite({ root: projectRoot, verify: false });
+  try {
+    await buildSkillSuite({ root: projectRoot, verify: false });
+  } catch (error) {
+    if (error?.code !== "EACCES" && error?.code !== "EROFS") throw error;
+    const fallbackRoot = path.join(harnessHome, "skills-suite");
+    if (!existsSync(path.join(fallbackRoot, "skills/oq-mode/SKILL.md"))) {
+      await buildSkillSuite({ root: projectRoot, outputRoot: fallbackRoot, verify: false });
+    }
+    skillSuiteDir = path.join(fallbackRoot, "skills");
+  }
 }
-const harnessHome = process.env.DSH_HOME ?? path.join(projectRoot, ".openquantum", "dsh");
 await prepareOpenQuantumHarnessHome({ harnessHome, projectRoot });
 
 const child = spawn(
@@ -35,6 +46,7 @@ const child = spawn(
     env: {
       ...process.env,
       DSH_HOME: harnessHome,
+      ...(skillSuiteDir ? { OPENQUANTUM_SKILL_SUITE_DIR: skillSuiteDir } : {}),
       DSH_TELEMETRY_DISABLED: process.env.DSH_TELEMETRY_DISABLED ?? "1",
     },
     stdio: "inherit",
