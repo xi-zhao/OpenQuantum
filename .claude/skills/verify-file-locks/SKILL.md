@@ -13,19 +13,21 @@ This skill exhaustively checks every reachable interleaving (within stated bound
 
 ## Sync Status and Coverage Record
 
-- **Last confirmed sync commit**: `06a7ee0d896fe614de2646c77a4f25d858b5e6a3`
+- **Last confirmed sync commit**: `1b99c429d51b1400b80065a6e17d936c1c45af89`
 - **Model 1 (`PrepareLock`)**: [PrepareLock.tla](../../../verification/file-locks/PrepareLock.tla), [PrepareLock.cfg](../../../verification/file-locks/PrepareLock.cfg), [PrepareLock.view.mjs](../../../verification/file-locks/PrepareLock.view.mjs)
 - **Model 2 (`StorageLock`)**: [StorageLock.tla](../../../verification/file-locks/StorageLock.tla), [StorageLock.cfg](../../../verification/file-locks/StorageLock.cfg), [StorageLock.view.mjs](../../../verification/file-locks/StorageLock.view.mjs)
 - **Runner**: [check.mjs](../../../verification/file-locks/check.mjs) (pinned `tla2tools.jar` `v1.7.4` + Java 11+)
 
 ### Covered Files and Functions
 
-Run `git diff --name-only 06a7ee0d896fe614de2646c77a4f25d858b5e6a3..HEAD` (plus `git status --short`). This check applies whenever a change touches either file below or adds a new caller writing lock directories/files under the same paths:
+Run `git diff --name-only 1b99c429d51b1400b80065a6e17d936c1c45af89..HEAD` (plus `git status --short`). This check applies whenever a change touches either file below or adds a new caller writing lock directories/files under the same paths:
 
 - [src/skill-suite/runtime/env-store.mjs](../../../src/skill-suite/runtime/env-store.mjs)
-  - `acquirePrepareLock` (lines 109-148: `mkdir`, `writeFile(owner.json)`, `EEXIST` owner/mtime check, graveyard `rename` + `rm`, release `readFile` + `rm`)
+  - `acquirePrepareLock` (lines 109-171: private `stageDir`, unique `owner-<token>.json`, atomic `rename(stageDir, lockDir)`, targeted dead-entry `unlink`, non-recursive `rmdir`)
 - [src/settings/codex/storage.mjs](../../../src/settings/codex/storage.mjs)
-  - `withLock` (lines 29-63: `fs.open("wx")`, `handle.writeFile(owner)`, `lstat` + `readOptional` stale check, double-checked `readOptional` + `lstat.ino` + `unlink`, `finally` `handle.close` + `readOptional` + `unlink`)
+  - `recoverStaleLock`, `withLock` (lines 29-115: private `stageDir`, unique `owner-<nonce>.json`, atomic `rename(stageDir, lock)`, legacy flat-file `ENOTDIR` recovery, targeted dead-entry `unlink`, non-recursive `rmdir`)
+- [scripts/lib/desktop-install-transaction.mjs](../../../scripts/lib/desktop-install-transaction.mjs)
+  - `restoreLock` (handles both directory `settings-lock` and legacy flat lock files during Desktop rollback recovery)
 
 ## Properties Checked
 
@@ -50,19 +52,16 @@ Run `git diff --name-only 06a7ee0d896fe614de2646c77a4f25d858b5e6a3..HEAD` (plus 
    - *Guarantee*: No process unlinks a lock file inode currently held by another live process.
    - *Harm*: Removing a live lock file allows a third caller (or the evicting caller's next retry) to create a second lock and enter `action()` concurrently.
 
-## Baseline Findings at Sync Commit `06a7ee0d`
+## Baseline Result at Sync Commit `1b99c429`
 
-At commit `06a7ee0d`, **both `acquirePrepareLock` and `withLock` break mutual exclusion** (confirmed by TLC counterexamples and reproduced directly on the real Node.js functions):
+At commit `1b99c429`, **all checks pass on both models (`exit 0`)**:
 
-1. **Bug in `acquirePrepareLock` (`src/skill-suite/runtime/env-store.mjs:127-145`)**:
-   - *Violated*: `MutualExclusion`, `LiveOwnerNotEvicted`, `OwnerFileIntegrity` (`TypeOK` passes across 6,652 distinct states).
-   - *Counterexample A (stale recovery TOCTOU, zero clock stall required)*: Dead process `p0` leaves `lockDir/owner.json`. Both `p1` and `p2` hit `EEXIST` on `mkdir(lockDir)` and read `owner.json` (`p0`, dead). `p1` pauses before `fsOps.rename(lockDir, graveyard1)` (line 139). `p2` renames `lockDir` to `graveyard2`, removes `graveyard2`, calls `mkdir(lockDir)` and `writeFile(owner.json, p2)`, and enters the critical section. `p1` resumes and runs `fsOps.rename(lockDir, graveyard1)`, renaming `p2`'s live `lockDir` away, removes it, calls `mkdir(lockDir)` + `writeFile(owner.json, p1)`, and also enters the critical section.
-   - *Counterexample B (slow init past `staleGraceMs`)*: `p1` runs `mkdir(lockDir)` and pauses past `staleGraceMs` before `writeFile(owner.json)`. `p2` sees missing `owner.json` and stale mtime, renames `lockDir`, creates a fresh `lockDir`, and writes `owner.json(p2)`. `p1` resumes `writeFile(lockDir/owner.json, payload1)` into `p2`'s directory and both enter the critical section.
-2. **Bug in `withLock` (`src/settings/codex/storage.mjs:42-50`)**:
-   - *Violated*: `MutualExclusion`, `LiveLockNeverUnlinkedByOther` (`TypeOK` passes across 9,757 distinct states).
-   - *Counterexample (stale recovery TOCTOU before `unlink`)*: Dead process `p0` leaves lock inode 1. `p1` reads `stat` (inode 1) and `raw` (`p0`, dead), passes both `await readOptional(lock) === raw` and `(await fs.lstat(lock)).ino === stat.ino` (line 50), and pauses right before `await fs.unlink(lock)`. `p2` recovers and unlinks inode 1, creates fresh live lock inode 2 via `fs.open(lock, "wx")`, writes its owner JSON, and enters `action()`. `p1` resumes `await fs.unlink(lock)`, unlinking `p2`'s live inode 2, retries `fs.open(lock, "wx")` (creating inode 3), and enters `action()` concurrently with `p2`. (Slow creation past 30s before `handle.writeFile(owner)` also breaks mutual exclusion because `handle.writeFile` writes to the unlinked fd.)
+- **`PrepareLock`**: all 5 checks pass (`TypeOK`, `MutualExclusion`, `LiveOwnerNotEvicted`, `OwnerFileIntegrity`, and `NoDeadlock`) across all **1,737 distinct reachable states** (4,007 generated, ~0s), covering both POSIX and Windows `rename` semantics on empty directories.
+- **`StorageLock`**: all 4 checks pass (`TypeOK`, `MutualExclusion`, `LiveLockNeverUnlinkedByOther`, and `NoDeadlock`) across all **847 distinct reachable states** (2,142 generated, ~0s), covering both the new directory lock and recovery from legacy flat lock files (`ENOTDIR`).
 
-Do **not** weaken these invariants or models to make them pass. Fix the lock protocols in product code first, update the models from the fixed code, and confirm TLC reaches `exit 0`.
+Commit `1b99c429` resolved two real mutual-exclusion bugs originally exposed by these models at `06a7ee0d`:
+- `acquirePrepareLock` previously used two-step `mkdir(lockDir)` + `writeFile(owner.json)` and unconditional `rename(lockDir, graveyard)` during stale recovery, allowing a paused recoverer to steal a newer live holder's directory (or overwrite its `owner.json` after `staleGraceMs`). It now stages `owner-<token>.json` privately, publishes atomically via `rename(stageDir, lockDir)`, unlinks only specific dead filenames, and uses non-recursive `rmdir(lockDir)`.
+- `withLock` previously checked `readOptional(lock) === raw && (await fs.lstat(lock)).ino === stat.ino` across an `await` before calling `fs.unlink(lock)`, allowing a paused recoverer to unlink a newer live holder's lock file and enter `action()` concurrently. It now uses the same stage-and-publish unique-token directory mutex while retaining safe recovery of legacy flat lock files (`unlink` on a directory fails atomically with `EISDIR`/`EPERM`).
 
 ## How to Run
 
@@ -96,7 +95,7 @@ Do **not** weaken these invariants or models to make them pass. Fix the lock pro
 
 - **Bounds**: 2 live competing processes (`p1`, `p2`) plus 1 optional initially-dead holder (`p0`), `MaxAttempts = 3` in `PrepareLock`, `MaxCreates = 3` in `StorageLock`.
 - **Assumptions**:
-  - `mkdir` and `open(..., "wx")` are atomic on the target filesystem (POSIX local filesystems; NFS v2/v3 or broken network mounts are outside scope).
+  - `rename(stageDir, lockDir)` fails atomically when `lockDir` is a non-empty directory, `rmdir(lockDir)` fails atomically when `lockDir` is non-empty, and `unlink(lock)` fails atomically when `lock` is a directory (POSIX local filesystems and Windows NTFS/exFAT; broken NFS v2/v3 mounts are outside scope).
   - `process.kill(pid, 0)` does not suffer OS PID reuse during a single lock lifecycle.
 - **Not covered by these models**:
   - OS PID wrap-around / reuse assigning a live process's PID to an old dead lock file.

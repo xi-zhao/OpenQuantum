@@ -9,25 +9,24 @@ export const colors = {
 
 function lockSummary(v) {
   if (!v.dirPresent) return "Unlocked";
-  const owner = v.dirOwner === "none" ? "unwritten" : `owner=${v.dirOwner}`;
-  const age = v.dirAgeStale ? "stale" : "fresh";
-  return `Dir by ${v.dirCreator} (${owner}, ${age})`;
+  const files = [...(v.dirFiles ?? [])].sort();
+  if (files.length === 0) return `Empty dir (by ${v.dirCreator})`;
+  return `Dir [${files.map((f) => `owner-${f}`).join(", ")}]`;
 }
 
 function procSummary(v, p) {
   if (!v.procAlive[p]) return "Crashed";
   switch (v.pc[p]) {
-    case "try_mkdir": return `Try mkdir (#${v.attempt[p]})`;
-    case "write_owner": return "Writing owner.json";
+    case "try_rename": return `Publish rename (#${v.attempt[p]})`;
     case "held": return "In critical section";
-    case "rel_read": return "Release: reading owner";
-    case "rel_rm": return "Release: removing dir";
-    case "eexist_read": return "EEXIST: reading owner";
-    case "eexist_stat": return "EEXIST: checking mtime";
-    case "eexist_rename": return "EEXIST: renaming to graveyard";
-    case "eexist_rm_graveyard": return "EEXIST: removing graveyard";
+    case "rel_unlink": return "Release: unlink own token";
+    case "rel_rmdir": return "Release: non-recursive rmdir";
+    case "rec_readdir": return "Conflict: readdir";
+    case "rec_read_entry": return `Conflict: inspect ${v.seenEntry[p]}`;
+    case "rec_unlink_entry": return `Conflict: unlink dead ${v.seenEntry[p]}`;
+    case "rec_rmdir": return "Conflict: non-recursive rmdir";
     case "done": return "Done";
-    case "failed": return "Failed";
+    case "failed": return "Rejected";
     default: return v.pc[p];
   }
 }
@@ -41,9 +40,7 @@ export const state = (v) => ({
 export const group = (v) => {
   const heldCount = ["p1", "p2"].filter((p) => v.procAlive[p] && v.pc[p] === "held").length;
   if (heldCount > 1 || v.evictedLiveHolder || v.overwroteLiveOwner) return "error";
-  if (["p1", "p2"].some((p) => ["eexist_read", "eexist_stat", "eexist_rename", "eexist_rm_graveyard"].includes(v.pc[p]))) {
-    return "recovering";
-  }
+  if (["p1", "p2"].some((p) => v.pc[p].startsWith("rec_"))) return "recovering";
   if (heldCount === 1 || v.dirPresent) return "active";
   return "idle";
 };
@@ -51,26 +48,24 @@ export const group = (v) => {
 export const step = (action, from, to) => {
   const actor = ["p1", "p2"].find((p) => from.pc[p] !== to.pc[p] || from.attempt[p] !== to.attempt[p] || from.procAlive[p] !== to.procAlive[p]) ?? "";
   switch (action) {
-    case "ClockAdvance":
-      return "clock crosses staleGraceMs";
-    case "TryMkdir":
-      return to.pc[actor] === "write_owner" ? `${actor} creates lockDir` : `${actor} hits EEXIST on lockDir`;
-    case "WriteOwner":
-      return to.pc[actor] === "held" ? `${actor} writes owner.json and enters CS` : `${actor} writeFile hits ENOENT`;
-    case "EexistRead":
-      return `${actor} reads existing owner.json (${to.seenOwner[actor]})`;
-    case "EexistStat":
-      return to.pc[actor] === "failed" ? `${actor} sees fresh init dir and aborts` : `${actor} sees stale dir`;
-    case "EexistRename":
-      return to.graveyard[actor] ? `${actor} renames lockDir to graveyard` : `${actor} rename hits ENOENT and retries`;
-    case "EexistRmGraveyard":
-      return `${actor} removes graveyard and retries`;
+    case "TryPublishRename":
+      return to.pc[actor] === "held" ? `${actor} publishes stageDir into lockDir` : `${actor} hits non-empty lockDir`;
+    case "TryPublishRenameFailOnEmpty":
+      return `${actor} rename fails on empty dir (Windows semantics)`;
+    case "RecReaddir":
+      return `${actor} lists lockDir entries`;
+    case "RecReadEntry":
+      return to.pc[actor] === "failed" ? `${actor} sees live owner and aborts` : `${actor} sees dead owner ${to.seenEntry[actor]}`;
+    case "RecUnlinkEntry":
+      return `${actor} unlinks dead owner-${to.seenEntry[actor]}`;
+    case "RecRmdir":
+      return `${actor} attempts non-recursive rmdir(lockDir)`;
     case "StartRelease":
-      return `${actor} begins release`;
-    case "ReleaseRead":
-      return to.pc[actor] === "rel_rm" ? `${actor} confirms own token` : `${actor} sees foreign token and skips rm`;
-    case "ReleaseRm":
-      return `${actor} removes lockDir`;
+      return `${actor} exits critical section`;
+    case "ReleaseUnlink":
+      return `${actor} unlinks own owner-${actor}`;
+    case "ReleaseRmdir":
+      return `${actor} runs non-recursive rmdir(lockDir)`;
     case "ProcessCrash":
       return `${actor} crashes`;
     case "Done":

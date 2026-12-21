@@ -14,7 +14,7 @@ This skill exhaustively checks every reachable interleaving (within stated bound
 
 ## Sync Status and Coverage Record
 
-- **Last confirmed sync commit**: `06a7ee0d896fe614de2646c77a4f25d858b5e6a3`
+- **Last confirmed sync commit**: `1b99c429d51b1400b80065a6e17d936c1c45af89`
 - **Model**: [DesktopApplication.tla](../../../verification/desktop-application/DesktopApplication.tla)
 - **Config**: [DesktopApplication.cfg](../../../verification/desktop-application/DesktopApplication.cfg)
 - **Plain-language view**: [DesktopApplication.view.mjs](../../../verification/desktop-application/DesktopApplication.view.mjs)
@@ -22,7 +22,7 @@ This skill exhaustively checks every reachable interleaving (within stated bound
 
 ### Covered Files and Functions
 
-Run `git diff --name-only 06a7ee0d896fe614de2646c77a4f25d858b5e6a3..HEAD` (plus `git status --short`). This check applies whenever a change touches any of the files or functions below:
+Run `git diff --name-only 1b99c429d51b1400b80065a6e17d936c1c45af89..HEAD` (plus `git status --short`). This check applies whenever a change touches any of the files or functions below:
 
 - [src/settings/desktop/application.mjs](../../../src/settings/desktop/application.mjs)
   - `createDesktopApplication`: `owned`, `track`, `settings.listeners`, `closeAgent`, `prepare`, `execute`, `request`, `close`
@@ -48,22 +48,14 @@ Run `git diff --name-only 06a7ee0d896fe614de2646c77a4f25d858b5e6a3..HEAD` (plus 
    - *Guarantee*: `app.close()` never rejects solely because a chat's lazy `backendFactory()` rejected earlier without creating live resources.
    - *Harm*: One transient chat initialization failure poisons the `agents` map permanently and breaks clean Desktop shutdown.
 
-## Baseline Findings at Sync Commit `06a7ee0d`
+## Baseline Result at Sync Commit `1b99c429`
 
-At commit `06a7ee0d`, **1 property passes and 3 real bugs fail** (all 3 reproduced directly against the real Node.js `createDesktopApplication` and `Environments` code):
+At commit `1b99c429`, **all 6 checks pass** (`TypeOK`, `ClosedAppDrainsEverything`, `SettingsReconcileWaitsForAllHealthyChats`, `NoLeaseAfterAgentClose`, `CloseToleratesFailedChatInit`, and `NoDeadlock`) across all **18,779 distinct reachable states** (65,581 generated, `exit 0`, ~0s).
 
-- **PASS**: `TypeOK` and `ClosedAppDrainsEverything` pass across all **17,181 distinct reachable states** (60,020 generated).
-- **Bug 1 (`SettingsReconcileWaitsForAllHealthyChats`)**:
-  - *Where*: `src/settings/desktop/application.mjs:44, 65` + `src/settings/codex/application.mjs:397`.
-  - *Counterexample*: Chat `a1`'s `backendFactory()` rejects; `owned(a1)` leaves the rejected promise in `agents`. Chat `a2` initializes cleanly. An unrelated settings save runs `Settings.changed()`, invoking `settings.listeners` (`Promise.all([...agents.values()].map(async p => (await p).settings.backend.reconcileExternal()))`). `Promise.all` immediately rejects on `a1`'s poisoned promise, so `Settings.changed()` (`Promise.allSettled`) returns before `a2`'s `reconcileExternal()` finishes.
-- **Bug 2 (`CloseToleratesFailedChatInit`)**:
-  - *Where*: `src/settings/desktop/application.mjs:44, 74, 117-120`.
-  - *Counterexample*: Chat `a1`'s `backendFactory()` rejects and remains in `agents`. Later, `app.close()` includes `a1` in `activeAgents`, calls `closeAgent(a1)`, awaits the poisoned promise at line 74 (re-throwing the startup error), and rejects `app.close()` via `throwCloseFailure([...sessions, ...shared])`.
-- **Bug 3 (`NoLeaseAfterAgentClose`)**:
-  - *Where*: `src/settings/codex/application.mjs:231-244`, `src/settings/codex/environments.mjs:321-336`, `src/settings/desktop/application.mjs:68-82`.
-  - *Counterexample*: Chat `a1` enters `execute()` -> `callBuiltin()`, passes `signal?.throwIfAborted()` (line 231), and awaits `executionPreparation()` (line 232). Concurrently, `closeAgent(a1)` aborts `owner.controller`, closes `owner.settings.backend` and `owner.settings.environments` (which resolves immediately because no call or install job is active yet), and resolves. `execute()` resumes and calls `this.environments.acquire()` (which never checks `this.closed`), writing a new lease to disk on the already-closed manager before `backend.call()` rejects with `"计算连接已关闭"`.
-
-Do **not** weaken these invariants or models to make them pass. Fix the code bugs first, update `DesktopApplication.tla` from the fixed code, and confirm TLC reaches `exit 0`.
+Commit `1b99c429` resolved three concurrency bugs originally exposed by this model at `06a7ee0d`:
+- `owned()` (`src/settings/desktop/application.mjs`) now evicts a rejected `backendFactory()` promise from `agents`, and `closeAgent()` catches a failed `backendFactory()` rejection as a clean no-op (zero live resources were created) instead of causing `app.close()` to throw the stale init error.
+- `settings.listeners` (`src/settings/desktop/application.mjs`) now uses `Promise.allSettled` instead of `Promise.all`, so a rejected chat promise never short-circuits `reconcileExternal()` for healthy sibling chats before `Settings.changed()` returns.
+- `Environments.acquire()` (`src/settings/codex/environments.mjs`) now checks `this.closed` and `signal?.throwIfAborted()` both before and inside `withLock` (and `Environments.close()` drains active `this.acquires`), while `Settings.callBuiltin()` passes `{ signal }` into `acquire()`.
 
 ## How to Run
 
@@ -92,7 +84,7 @@ Do **not** weaken these invariants or models to make them pass. Fix the code bug
 
 ## Scope, Bounds, and What Is Not Covered
 
-- **Bounds**: 2 concurrent chats (`a1`, `a2`), 1 `execute()` per chat, 1 concurrent shared settings reconciliation request, 1 `app.close()`. Complete state space at sync commit `06a7ee0d` is 17,181 distinct states (when checking passing invariants).
+- **Bounds**: 2 concurrent chats (`a1`, `a2`), 1 `execute()` per chat, 1 concurrent shared settings reconciliation request, 1 `app.close()`. Complete state space at sync commit `1b99c429` is 18,779 distinct states.
 - **Assumptions**:
   - `ExternalSessions.reconcile()` (`runtime/chatgpt/external/client.mjs:141-150`) is a safe no-op once `ExternalSessions.close()` has drained `this.sessions`, so benign reconcile calls during/after `closeAgent()` are not flagged as errors.
   - Per-environment worker draining and lease-vs-job mutual exclusion are modeled separately in [verify-environment-lifecycle](../verify-environment-lifecycle/SKILL.md).

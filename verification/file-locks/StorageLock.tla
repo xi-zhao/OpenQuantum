@@ -1,280 +1,268 @@
 --------------------------- MODULE StorageLock ----------------------------
 (*
- * Formal model of OpenQuantum's cross-process lock file mutex `withLock`.
+ * Formal model of OpenQuantum's cross-process stage-and-publish directory mutex
+ * `withLock` (including backwards-compatible recovery of a legacy flat lock file).
  *
- * Covered source code:
- *   - src/settings/codex/storage.mjs:29-63
- *       withLock(file, action)
+ * Covered source code (sync commit recorded in verify-file-locks):
+ *   - src/settings/codex/storage.mjs:29-115
+ *       recoverStaleLock(lock), withLock(file, action)
  *
- * Every action models one indivisible filesystem syscall or one await boundary
- * in withLock:
- *   - fs.open(lock, "wx", 0o600): atomic exclusive file creation allocating a fresh inode
- *   - handle.writeFile(owner): writes to the process's open file descriptor (even if unlinked!)
- *   - fs.lstat(lock): reads current inode + mtime age
- *   - readOptional(lock): reads current file content at path `lock`
- *   - second readOptional(lock) === raw: re-reads content before unlink
- *   - second fs.lstat(lock).ino === stat.ino: re-reads inode before unlink
- *   - fs.unlink(lock): atomically removes WHATEVER inode currently sits at path `lock`
- *   - finally: handle.close(), readOptional(lock) === owner, fs.unlink(lock)
+ * Protocol:
+ *   1. Each caller creates private `${lock}.stage.${nonce}` containing unique
+ *      `owner-${nonce}.json` (`{ pid, nonce }`) before touching `lock`.
+ *   2. Atomic publish via `fs.rename(stageDir, lock)` (POSIX empty-dir replace
+ *      and Windows empty-dir conflict are both modeled nondeterministically).
+ *   3. Stale recovery:
+ *      - If `lock` is a directory: reads `readdir(lock)`, unlinks ONLY dead
+ *        `owner-<dead>.json` filenames, and calls non-recursive `rmdir(lock)`
+ *        (fails atomically with ENOTEMPTY if any live peer's owner file exists).
+ *      - If `lock` is a legacy flat file from an older build (`ENOTDIR`): checks
+ *        dead PID and calls `fs.unlink(lock)`, which fails atomically with
+ *        EISDIR/EPERM if a peer already replaced it with a directory lock.
+ *   4. Release leaves `action()` first, unlinks ONLY own `owner-${nonce}.json`,
+ *      then calls non-recursive `rmdir(lock)`.
  *
  * Bounds:
- *   - 2 competing live processes (p1, p2) plus an optional initially-dead stale
- *     lock file from p0 (inode 1).
- *   - MaxCreates = 3 bounds distinct lock file creations per trace.
+ *   - 2 competing live processes (p1, p2) plus optional dead p0 (either legacy
+ *     flat lock file or dead directory lock) at Init.
+ *   - MaxAcquires = 3 bounds total successful publishes per trace.
  *)
 EXTENDS Naturals, FiniteSets
 
 CONSTANTS
-  MaxCreates    \* Default: 3 (1 optional stale + up to 2 live creates)
+  MaxCreates    \* Bound on total lock acquisitions in a trace (default: 3)
 
 Procs == {"p1", "p2"}
-AllOwners == {"none", "p0", "p1", "p2"}
-Inodes == 0..MaxCreates
+AllOwners == {"p0", "p1", "p2"}
+OptOwners == {"none", "p0", "p1", "p2"}
+LockKinds == {"none", "dir", "legacy_file"}
 Pcs == {
-  "try_open",
-  "write_owner",
+  "try_rename",
   "held",
-  "rel_read",
   "rel_unlink",
-  "rec_stat",
-  "rec_read",
-  "rec_recheck_read",
-  "rec_recheck_stat",
-  "rec_unlink",
+  "rel_rmdir",
+  "rec_readdir",
+  "rec_legacy_unlink",
+  "rec_read_entry",
+  "rec_unlink_entry",
+  "rec_rmdir",
   "done",
   "failed",
   "crashed"
 }
 
 VARIABLES
-  \* On-disk path `lock` and inode table
-  nextIno,        \* 1..(MaxCreates+1): next fresh inode number
-  lockIno,        \* Inodes: inode currently linked at path `lock` (0 if absent)
-  inoOwner,       \* [1..MaxCreates -> AllOwners]: owner written into each inode ("none" before writeFile)
-  inoCreator,     \* [1..MaxCreates -> AllOwners]: process that created each inode via O_CREAT|O_EXCL
-  inoAgeStale,    \* [1..MaxCreates -> BOOLEAN]: whether (Date.now() - stat.mtimeMs) > 30000
+  \* On-disk state at `${file}.openquantum.lock`
+  acquires,      \* 0..MaxCreates: total successful publishes
+  lockKind,      \* LockKinds: absent, new directory lock, or legacy flat file
+  dirFiles,      \* SUBSET AllOwners: `owner-<o>.json` files inside directory lock
+  legacyOwner,   \* OptOwners: owner of legacy flat file when lockKind = "legacy_file"
 
   \* Per-process state
-  pc,             \* [Procs -> Pcs]
-  procAlive,      \* [Procs -> BOOLEAN]
-  heldIno,        \* [Procs -> Inodes]: inode opened by `handle`
-  seenIno,        \* [Procs -> Inodes]: `stat.ino` captured at line 42
-  seenStaleAge,   \* [Procs -> BOOLEAN]: age > 30000 captured at line 42
-  seenRaw,        \* [Procs -> AllOwners]: `raw` captured at line 43
+  pc,            \* [Procs -> Pcs]
+  procAlive,     \* [Procs -> BOOLEAN]
+  seenEntry,     \* [Procs -> OptOwners]
 
   \* Ghost safety latch
-  unlinkedLiveLock \* BOOLEAN: another process unlinked a live holder's active lock inode
+  unlinkedLiveLock \* BOOLEAN: another process unlinked/removed a live holder's lock
 
 vars == <<
-  nextIno, lockIno, inoOwner, inoCreator, inoAgeStale,
-  pc, procAlive, heldIno, seenIno, seenStaleAge, seenRaw,
-  unlinkedLiveLock
+  acquires, lockKind, dirFiles, legacyOwner,
+  pc, procAlive, seenEntry, unlinkedLiveLock
 >>
 
 IsLiveOwner(o) ==
   o \in Procs /\ procAlive[o]
 
-LockContent ==
-  IF lockIno = 0 THEN "none" ELSE inoOwner[lockIno]
-
 Init ==
-  /\ \E staleInit \in {FALSE, TRUE} :
-       IF staleInit THEN
-         /\ nextIno = 2
-         /\ lockIno = 1
-         /\ inoCreator = [i \in 1..MaxCreates |-> IF i = 1 THEN "p0" ELSE "none"]
-         /\ \E staleWritten \in {FALSE, TRUE} :
-              inoOwner = [i \in 1..MaxCreates |-> IF i = 1 /\ staleWritten THEN "p0" ELSE "none"]
-         /\ inoAgeStale = [i \in 1..MaxCreates |-> (i = 1)]
-       ELSE
-         /\ nextIno = 1
-         /\ lockIno = 0
-         /\ inoCreator = [i \in 1..MaxCreates |-> "none"]
-         /\ inoOwner = [i \in 1..MaxCreates |-> "none"]
-         /\ inoAgeStale = [i \in 1..MaxCreates |-> FALSE]
-  /\ pc = [p \in Procs |-> "try_open"]
+  /\ acquires = 0
+  /\ lockKind \in LockKinds
+  /\ IF lockKind = "dir" THEN
+       /\ dirFiles \in {{}, {"p0"}}
+       /\ legacyOwner = "none"
+     ELSE IF lockKind = "legacy_file" THEN
+       /\ dirFiles = {}
+       /\ legacyOwner = "p0"
+     ELSE
+       /\ dirFiles = {}
+       /\ legacyOwner = "none"
+  /\ pc = [p \in Procs |-> "try_rename"]
   /\ procAlive = [p \in Procs |-> TRUE]
-  /\ heldIno = [p \in Procs |-> 0]
-  /\ seenIno = [p \in Procs |-> 0]
-  /\ seenStaleAge = [p \in Procs |-> FALSE]
-  /\ seenRaw = [p \in Procs |-> "none"]
+  /\ seenEntry = [p \in Procs |-> "none"]
   /\ unlinkedLiveLock = FALSE
 
-\* Time passes: the currently linked lock inode crosses the 30s incomplete-creation window.
-ClockAdvance ==
-  /\ lockIno > 0
-  /\ ~inoAgeStale[lockIno]
-  /\ inoAgeStale' = [inoAgeStale EXCEPT ![lockIno] = TRUE]
-  /\ UNCHANGED <<
-       nextIno, lockIno, inoOwner, inoCreator,
-       pc, procAlive, heldIno, seenIno, seenStaleAge, seenRaw,
-       unlinkedLiveLock
-     >>
-
-\* storage.mjs:36: handle = await fs.open(lock, "wx", 0o600)
-TryOpenWx(p) ==
+\* storage.mjs:96: await fs.rename(stageDir, lock)
+TryPublishRename(p) ==
   /\ procAlive[p]
-  /\ pc[p] = "try_open"
-  /\ IF lockIno = 0 THEN
-       /\ IF nextIno <= MaxCreates THEN
-            /\ lockIno' = nextIno
-            /\ nextIno' = nextIno + 1
-            /\ inoCreator' = [inoCreator EXCEPT ![nextIno] = p]
-            /\ inoOwner' = [inoOwner EXCEPT ![nextIno] = "none"]
-            /\ inoAgeStale' = [inoAgeStale EXCEPT ![nextIno] = FALSE]
-            /\ heldIno' = [heldIno EXCEPT ![p] = nextIno]
-            /\ pc' = [pc EXCEPT ![p] = "write_owner"]
-          ELSE
-            \* Bound reached: model deadline timeout exit
-            /\ pc' = [pc EXCEPT ![p] = "failed"]
-            /\ UNCHANGED <<nextIno, lockIno, inoOwner, inoCreator, inoAgeStale, heldIno>>
+  /\ pc[p] = "try_rename"
+  /\ IF lockKind = "none" \/ (lockKind = "dir" /\ dirFiles = {}) THEN
+       IF acquires < MaxCreates THEN
+         /\ unlinkedLiveLock' =
+              (unlinkedLiveLock \/
+                (\E q \in Procs : q # p /\ procAlive[q] /\ pc[q] = "held"))
+         /\ acquires' = acquires + 1
+         /\ lockKind' = "dir"
+         /\ dirFiles' = {p}
+         /\ legacyOwner' = "none"
+         /\ pc' = [pc EXCEPT ![p] = "held"]
+       ELSE
+         /\ pc' = [pc EXCEPT ![p] = "failed"]
+         /\ UNCHANGED <<acquires, lockKind, dirFiles, legacyOwner, unlinkedLiveLock>>
      ELSE
-       /\ pc' = [pc EXCEPT ![p] = "rec_stat"]
-       /\ UNCHANGED <<nextIno, lockIno, inoOwner, inoCreator, inoAgeStale, heldIno>>
-  /\ UNCHANGED <<procAlive, seenIno, seenStaleAge, seenRaw, unlinkedLiveLock>>
+       \* Non-empty dir (ENOTEMPTY/EEXIST) or legacy flat file (ENOTDIR)
+       /\ pc' = [pc EXCEPT ![p] = "rec_readdir"]
+       /\ UNCHANGED <<acquires, lockKind, dirFiles, legacyOwner, unlinkedLiveLock>>
+  /\ UNCHANGED <<procAlive, seenEntry>>
 
-\* storage.mjs:37: await handle.writeFile(owner)
-\* Writes to the open file descriptor `heldIno[p]` (succeeds even if unlinked!).
-WriteOwner(p) ==
+\* Windows rename semantics: rename onto an empty dir may also fail EEXIST/EPERM
+TryPublishRenameFailOnEmpty(p) ==
   /\ procAlive[p]
-  /\ pc[p] = "write_owner"
-  /\ inoOwner' = [inoOwner EXCEPT ![heldIno[p]] = p]
-  /\ pc' = [pc EXCEPT ![p] = "held"]
-  /\ UNCHANGED <<
-       nextIno, lockIno, inoCreator, inoAgeStale,
-       procAlive, heldIno, seenIno, seenStaleAge, seenRaw,
-       unlinkedLiveLock
-     >>
+  /\ pc[p] = "try_rename"
+  /\ lockKind = "dir"
+  /\ dirFiles = {}
+  /\ pc' = [pc EXCEPT ![p] = "rec_readdir"]
+  /\ UNCHANGED <<acquires, lockKind, dirFiles, legacyOwner, procAlive, seenEntry, unlinkedLiveLock>>
 
-\* storage.mjs:42: const stat = await fs.lstat(lock)
-RecoverStat(p) ==
+\* storage.mjs:37-65: recoverStaleLock(lock) starts with readdir(lock)
+RecoverReaddir(p) ==
   /\ procAlive[p]
-  /\ pc[p] = "rec_stat"
-  /\ IF lockIno = 0 THEN
-       \* ENOENT -> catch ignores and loops back to try_open
-       /\ pc' = [pc EXCEPT ![p] = "try_open"]
-       /\ UNCHANGED <<seenIno, seenStaleAge>>
+  /\ pc[p] = "rec_readdir"
+  /\ IF lockKind = "none" THEN
+       /\ pc' = [pc EXCEPT ![p] = "try_rename"]
+       /\ UNCHANGED seenEntry
+     ELSE IF lockKind = "legacy_file" THEN
+       \* ENOTDIR: legacy flat file owned by dead p0 -> check & unlink
+       /\ pc' = [pc EXCEPT ![p] = "rec_legacy_unlink"]
+       /\ UNCHANGED seenEntry
+     ELSE IF dirFiles = {} THEN
+       /\ pc' = [pc EXCEPT ![p] = "rec_rmdir"]
+       /\ UNCHANGED seenEntry
      ELSE
-       /\ seenIno' = [seenIno EXCEPT ![p] = lockIno]
-       /\ seenStaleAge' = [seenStaleAge EXCEPT ![p] = inoAgeStale[lockIno]]
-       /\ pc' = [pc EXCEPT ![p] = "rec_read"]
-  /\ UNCHANGED <<nextIno, lockIno, inoOwner, inoCreator, inoAgeStale, procAlive, heldIno, seenRaw, unlinkedLiveLock>>
+       /\ \E e \in dirFiles :
+            /\ seenEntry' = [seenEntry EXCEPT ![p] = e]
+            /\ pc' = [pc EXCEPT ![p] = "rec_read_entry"]
+  /\ UNCHANGED <<acquires, lockKind, dirFiles, legacyOwner, procAlive, unlinkedLiveLock>>
 
-\* storage.mjs:43-49: raw = await readOptional(lock); evaluate stale
-RecoverRead(p) ==
+\* storage.mjs:51-53: unlink legacy flat lock file.
+\* On POSIX & Windows, unlink(lock) atomically fails (EISDIR/EPERM) if lock is now a directory!
+RecoverLegacyUnlink(p) ==
   /\ procAlive[p]
-  /\ pc[p] = "rec_read"
-  /\ LET raw == LockContent IN
-     /\ seenRaw' = [seenRaw EXCEPT ![p] = raw]
-     /\ LET isStale ==
-          (raw = "none" /\ seenStaleAge[p]) \/
-          (raw # "none" /\ ~IsLiveOwner(raw))
-        IN
-        IF isStale THEN
-          pc' = [pc EXCEPT ![p] = "rec_recheck_read"]
-        ELSE
-          pc' = [pc EXCEPT ![p] = "try_open"]
-  /\ UNCHANGED <<nextIno, lockIno, inoOwner, inoCreator, inoAgeStale, procAlive, heldIno, seenIno, seenStaleAge, unlinkedLiveLock>>
-
-\* storage.mjs:50 (left conjunct): await readOptional(lock) === raw
-RecoverRecheckRead(p) ==
-  /\ procAlive[p]
-  /\ pc[p] = "rec_recheck_read"
-  /\ IF LockContent = seenRaw[p] THEN
-       pc' = [pc EXCEPT ![p] = "rec_recheck_stat"]
+  /\ pc[p] = "rec_legacy_unlink"
+  /\ IF lockKind = "legacy_file" THEN
+       /\ lockKind' = "none"
+       /\ legacyOwner' = "none"
      ELSE
-       pc' = [pc EXCEPT ![p] = "try_open"]
-  /\ UNCHANGED <<nextIno, lockIno, inoOwner, inoCreator, inoAgeStale, procAlive, heldIno, seenIno, seenStaleAge, seenRaw, unlinkedLiveLock>>
+       \* Directory lock is immune to fs.unlink(lock)!
+       /\ UNCHANGED <<lockKind, legacyOwner>>
+  /\ pc' = [pc EXCEPT ![p] = "try_rename"]
+  /\ UNCHANGED <<acquires, dirFiles, procAlive, seenEntry, unlinkedLiveLock>>
 
-\* storage.mjs:50 (right conjunct): (await fs.lstat(lock)).ino === stat.ino
-RecoverRecheckStat(p) ==
+\* storage.mjs:67-80: inspect entry file inside directory lock
+RecoverReadEntry(p) ==
   /\ procAlive[p]
-  /\ pc[p] = "rec_recheck_stat"
-  /\ IF lockIno # 0 /\ lockIno = seenIno[p] THEN
-       pc' = [pc EXCEPT ![p] = "rec_unlink"]
+  /\ pc[p] = "rec_read_entry"
+  /\ LET e == seenEntry[p] IN
+     IF lockKind # "dir" \/ e \notin dirFiles THEN
+       pc' = [pc EXCEPT ![p] = "rec_rmdir"]
+     ELSE IF IsLiveOwner(e) THEN
+       \* Live owner -> wait and retry (never unlink!)
+       pc' = [pc EXCEPT ![p] = "try_rename"]
      ELSE
-       pc' = [pc EXCEPT ![p] = "try_open"]
-  /\ UNCHANGED <<nextIno, lockIno, inoOwner, inoCreator, inoAgeStale, procAlive, heldIno, seenIno, seenStaleAge, seenRaw, unlinkedLiveLock>>
+       pc' = [pc EXCEPT ![p] = "rec_unlink_entry"]
+  /\ UNCHANGED <<acquires, lockKind, dirFiles, legacyOwner, procAlive, seenEntry, unlinkedLiveLock>>
 
-\* storage.mjs:50 (body): await fs.unlink(lock)
-\* Unlinks WHATEVER inode currently resides at path `lock`!
-RecoverUnlink(p) ==
+\* storage.mjs:78: unlink ONLY the specific dead owner-<nonce>.json entry
+RecoverUnlinkEntry(p) ==
   /\ procAlive[p]
-  /\ pc[p] = "rec_unlink"
-  /\ IF lockIno # 0 THEN
+  /\ pc[p] = "rec_unlink_entry"
+  /\ LET e == seenEntry[p] IN
+     IF lockKind = "dir" /\ e \in dirFiles THEN
        /\ unlinkedLiveLock' =
             (unlinkedLiveLock \/
-              (\E q \in Procs : q # p /\ procAlive[q] /\ pc[q] \in {"write_owner", "held", "rel_read", "rel_unlink"} /\ heldIno[q] = lockIno))
-       /\ lockIno' = 0
+              (\E q \in Procs : q # p /\ procAlive[q] /\ pc[q] = "held" /\ e = q))
+       /\ dirFiles' = dirFiles \ {e}
      ELSE
-       /\ UNCHANGED <<lockIno, unlinkedLiveLock>>
-  /\ pc' = [pc EXCEPT ![p] = "try_open"]
-  /\ UNCHANGED <<nextIno, inoOwner, inoCreator, inoAgeStale, procAlive, heldIno, seenIno, seenStaleAge, seenRaw>>
+       /\ UNCHANGED <<dirFiles, unlinkedLiveLock>>
+  /\ pc' = [pc EXCEPT ![p] = "rec_rmdir"]
+  /\ UNCHANGED <<acquires, lockKind, legacyOwner, procAlive, seenEntry>>
 
-\* storage.mjs:57-60: action() finishes, handle.close(), then readOptional(lock) === owner
+\* storage.mjs:64, 84: non-recursive rmdir(lock) -> fails atomically if non-empty
+RecoverRmdir(p) ==
+  /\ procAlive[p]
+  /\ pc[p] = "rec_rmdir"
+  /\ IF lockKind = "dir" /\ dirFiles = {} THEN
+       /\ unlinkedLiveLock' =
+            (unlinkedLiveLock \/
+              (\E q \in Procs : q # p /\ procAlive[q] /\ pc[q] = "held"))
+       /\ lockKind' = "none"
+     ELSE
+       /\ UNCHANGED <<lockKind, unlinkedLiveLock>>
+  /\ pc' = [pc EXCEPT ![p] = "try_rename"]
+  /\ UNCHANGED <<acquires, dirFiles, legacyOwner, procAlive, seenEntry>>
+
+\* storage.mjs:109: action() completes and enters finally
 StartRelease(p) ==
   /\ procAlive[p]
   /\ pc[p] = "held"
-  /\ pc' = [pc EXCEPT ![p] = "rel_read"]
-  /\ UNCHANGED <<nextIno, lockIno, inoOwner, inoCreator, inoAgeStale, procAlive, heldIno, seenIno, seenStaleAge, seenRaw, unlinkedLiveLock>>
+  /\ pc' = [pc EXCEPT ![p] = "rel_unlink"]
+  /\ UNCHANGED <<acquires, lockKind, dirFiles, legacyOwner, procAlive, seenEntry, unlinkedLiveLock>>
 
-\* storage.mjs:61 (condition): if (await readOptional(lock) === owner)
-ReleaseRead(p) ==
-  /\ procAlive[p]
-  /\ pc[p] = "rel_read"
-  /\ IF LockContent = p THEN
-       pc' = [pc EXCEPT ![p] = "rel_unlink"]
-     ELSE
-       pc' = [pc EXCEPT ![p] = "done"]
-  /\ UNCHANGED <<nextIno, lockIno, inoOwner, inoCreator, inoAgeStale, procAlive, heldIno, seenIno, seenStaleAge, seenRaw, unlinkedLiveLock>>
-
-\* storage.mjs:61 (body): await fs.unlink(lock)
+\* storage.mjs:111: unlink ONLY own owner-<nonce>.json
 ReleaseUnlink(p) ==
   /\ procAlive[p]
   /\ pc[p] = "rel_unlink"
-  /\ IF lockIno # 0 THEN
+  /\ IF lockKind = "dir" /\ p \in dirFiles THEN
+       dirFiles' = dirFiles \ {p}
+     ELSE
+       UNCHANGED dirFiles
+  /\ pc' = [pc EXCEPT ![p] = "rel_rmdir"]
+  /\ UNCHANGED <<acquires, lockKind, legacyOwner, procAlive, seenEntry, unlinkedLiveLock>>
+
+\* storage.mjs:112: non-recursive rmdir(lock)
+ReleaseRmdir(p) ==
+  /\ procAlive[p]
+  /\ pc[p] = "rel_rmdir"
+  /\ IF lockKind = "dir" /\ dirFiles = {} THEN
        /\ unlinkedLiveLock' =
             (unlinkedLiveLock \/
-              (\E q \in Procs : q # p /\ procAlive[q] /\ pc[q] \in {"write_owner", "held", "rel_read", "rel_unlink"} /\ heldIno[q] = lockIno))
-       /\ lockIno' = 0
+              (\E q \in Procs : q # p /\ procAlive[q] /\ pc[q] = "held"))
+       /\ lockKind' = "none"
      ELSE
-       /\ UNCHANGED <<lockIno, unlinkedLiveLock>>
+       /\ UNCHANGED <<lockKind, unlinkedLiveLock>>
   /\ pc' = [pc EXCEPT ![p] = "done"]
-  /\ UNCHANGED <<nextIno, inoOwner, inoCreator, inoAgeStale, procAlive, heldIno, seenIno, seenStaleAge, seenRaw>>
+  /\ UNCHANGED <<acquires, dirFiles, legacyOwner, procAlive, seenEntry>>
 
-\* storage.mjs:52: deadline timeout while waiting to acquire
+\* storage.mjs:102: 5s deadline expires while waiting on contention
 TimeoutFail(p) ==
   /\ procAlive[p]
-  /\ pc[p] = "try_open"
-  /\ lockIno # 0
+  /\ pc[p] = "try_rename"
+  /\ lockKind # "none"
   /\ pc' = [pc EXCEPT ![p] = "failed"]
-  /\ UNCHANGED <<nextIno, lockIno, inoOwner, inoCreator, inoAgeStale, procAlive, heldIno, seenIno, seenStaleAge, seenRaw, unlinkedLiveLock>>
+  /\ UNCHANGED <<acquires, lockKind, dirFiles, legacyOwner, procAlive, seenEntry, unlinkedLiveLock>>
 
-\* Process dies unexpectedly before releasing lock
 ProcessCrash(p) ==
   /\ procAlive[p]
   /\ pc[p] \notin {"done", "failed", "crashed"}
   /\ procAlive' = [procAlive EXCEPT ![p] = FALSE]
   /\ pc' = [pc EXCEPT ![p] = "crashed"]
-  /\ UNCHANGED <<nextIno, lockIno, inoOwner, inoCreator, inoAgeStale, heldIno, seenIno, seenStaleAge, seenRaw, unlinkedLiveLock>>
+  /\ UNCHANGED <<acquires, lockKind, dirFiles, legacyOwner, seenEntry, unlinkedLiveLock>>
 
 Done ==
   /\ \A p \in Procs : pc[p] \in {"done", "failed", "crashed"}
   /\ UNCHANGED vars
 
 Next ==
-  \/ ClockAdvance
   \/ \E p \in Procs :
-       \/ TryOpenWx(p)
-       \/ WriteOwner(p)
-       \/ RecoverStat(p)
-       \/ RecoverRead(p)
-       \/ RecoverRecheckRead(p)
-       \/ RecoverRecheckStat(p)
-       \/ RecoverUnlink(p)
+       \/ TryPublishRename(p)
+       \/ TryPublishRenameFailOnEmpty(p)
+       \/ RecoverReaddir(p)
+       \/ RecoverLegacyUnlink(p)
+       \/ RecoverReadEntry(p)
+       \/ RecoverUnlinkEntry(p)
+       \/ RecoverRmdir(p)
        \/ StartRelease(p)
-       \/ ReleaseRead(p)
        \/ ReleaseUnlink(p)
+       \/ ReleaseRmdir(p)
        \/ TimeoutFail(p)
        \/ ProcessCrash(p)
   \/ Done
@@ -282,30 +270,25 @@ Next ==
 Spec == Init /\ [][Next]_vars
 
 \* ---------------------------------------------------------------------------
-\* Safety Invariants
+\* Safety Invariants (unchanged from bug-finding baseline)
 \* ---------------------------------------------------------------------------
 
 TypeOK ==
-  /\ nextIno \in 1..(MaxCreates + 1)
-  /\ lockIno \in Inodes
-  /\ \A i \in 1..MaxCreates :
-       /\ inoOwner[i] \in AllOwners
-       /\ inoCreator[i] \in AllOwners
-       /\ inoAgeStale[i] \in BOOLEAN
+  /\ acquires \in 0..MaxCreates
+  /\ lockKind \in LockKinds
+  /\ dirFiles \subseteq AllOwners
+  /\ legacyOwner \in OptOwners
   /\ \A p \in Procs :
        /\ pc[p] \in Pcs
        /\ procAlive[p] \in BOOLEAN
-       /\ heldIno[p] \in Inodes
-       /\ seenIno[p] \in Inodes
-       /\ seenStaleAge[p] \in BOOLEAN
-       /\ seenRaw[p] \in AllOwners
+       /\ seenEntry[p] \in OptOwners
   /\ unlinkedLiveLock \in BOOLEAN
 
 \* Property 1: At most one live process executes action() under withLock at once.
 MutualExclusion ==
   Cardinality({p \in Procs : procAlive[p] /\ pc[p] = "held"}) <= 1
 
-\* Property 2: No process unlinks an active lock inode held by another live process.
+\* Property 2: No process unlinks an active lock held by another live process.
 LiveLockNeverUnlinkedByOther ==
   ~unlinkedLiveLock
 

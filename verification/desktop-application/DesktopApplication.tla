@@ -141,12 +141,13 @@ BackendFactoryResolve(a) ==
      >>
 
 \* backendFactory(a) rejects (e.g. catalog/confinement error during chat init).
-\* application.mjs:44 leaves the rejected promise in `agents`.
+\* application.mjs:46-49 evicts the rejected promise from `agents`.
 BackendFactoryReject(a) ==
   /\ factoryState[a] = "pending"
   /\ factoryState' = [factoryState EXCEPT ![a] = "rejected"]
+  /\ inAgents' = [inAgents EXCEPT ![a] = FALSE]
   /\ UNCHANGED <<
-       inAgents, ctrlAborted, backendState, envClosed, agentClosePc,
+       ctrlAborted, backendState, envClosed, agentClosePc,
        execPc, execLeaseHeld, reqPc, reqTargets, reqPendingReconcile,
        lifetimeAborted, appClosePc, appCloseTargets, sharedClosed,
        reconcileShortCircuited, leaseAfterAgentClose, appCloseFailedOnInitErr
@@ -181,15 +182,16 @@ ExecutePassSignalCheck(a) ==
        reconcileShortCircuited, leaseAfterAgentClose, appCloseFailedOnInitErr
      >>
 
-\* codex/application.mjs:240-244: acquire() lease then enter backend.call().
-\* Environments.acquire() does not check this.closed; backend.call() checks closePromise and signal.
+\* codex/application.mjs:240-244 + environments.mjs:321-336:
+\* acquire() checks this.closed and signal.aborted both before and inside withLock
+\* (and close() drains this.acquires), so a closed/aborted chat never writes a lease.
 ExecuteAcquireAndCall(a) ==
   /\ execPc[a] = "in_prep"
-  /\ leaseAfterAgentClose' = (leaseAfterAgentClose \/ envClosed[a])
-  /\ IF backendState[a] # "open" \/ SignalAborted(a) THEN
+  /\ IF envClosed[a] \/ SignalAborted(a) \/ backendState[a] # "open" THEN
        /\ execPc' = [execPc EXCEPT ![a] = "done"]
-       /\ UNCHANGED execLeaseHeld
+       /\ UNCHANGED <<execLeaseHeld, leaseAfterAgentClose>>
      ELSE
+       /\ leaseAfterAgentClose' = (leaseAfterAgentClose \/ envClosed[a])
        /\ execLeaseHeld' = [execLeaseHeld EXCEPT ![a] = TRUE]
        /\ execPc' = [execPc EXCEPT ![a] = "in_call"]
   /\ UNCHANGED <<
@@ -236,24 +238,17 @@ SettingsRequestStart ==
        reconcileShortCircuited, leaseAfterAgentClose, appCloseFailedOnInitErr
      >>
 
-\* One target inside Promise.all([...agents.values()].map(...)) settles.
-\* If target `a` rejected, Promise.all rejects immediately and Settings.changed()
-\* returns (via Promise.allSettled) BEFORE any remaining healthy peer finishes!
+\* One target inside Promise.allSettled([...agents.values()].map(...)) settles.
+\* desktop/application.mjs:70 uses Promise.allSettled so a rejected chat promise
+\* never short-circuits reconciliation of remaining healthy peers.
 SettingsReconcileAgent(a) ==
   /\ reqPc = "reconciling"
   /\ a \in reqPendingReconcile
   /\ factoryState[a] \in {"resolved", "rejected"}
   /\ LET rem == reqPendingReconcile \ {a} IN
-     IF factoryState[a] = "rejected" THEN
-       /\ reconcileShortCircuited' =
-            (reconcileShortCircuited \/
-              (\E b \in rem : factoryState[b] = "resolved" /\ backendState[b] = "open"))
-       /\ reqPendingReconcile' = {}
-       /\ reqPc' = "done"
-     ELSE
-       /\ reqPendingReconcile' = rem
-       /\ reqPc' = IF rem = {} THEN "done" ELSE "reconciling"
-       /\ UNCHANGED reconcileShortCircuited
+     /\ reqPendingReconcile' = rem
+     /\ reqPc' = IF rem = {} THEN "done" ELSE "reconciling"
+     /\ UNCHANGED reconcileShortCircuited
   /\ UNCHANGED <<
        inAgents, factoryState, ctrlAborted, backendState, envClosed, agentClosePc,
        execPc, execLeaseHeld, reqTargets,
@@ -276,12 +271,14 @@ CloseAgentStart(a) ==
        reconcileShortCircuited, leaseAfterAgentClose, appCloseFailedOnInitErr
      >>
 
+\* desktop/application.mjs:78-85: if backendFactory rejected, no live resources
+\* were created; catch the stale init error and close cleanly without throwing.
 CloseAgentAwaitFactory(a) ==
   /\ agentClosePc[a] = "await_factory"
   /\ factoryState[a] \in {"resolved", "rejected"}
   /\ IF factoryState[a] = "rejected" THEN
        /\ inAgents' = [inAgents EXCEPT ![a] = FALSE]
-       /\ agentClosePc' = [agentClosePc EXCEPT ![a] = "failed"]
+       /\ agentClosePc' = [agentClosePc EXCEPT ![a] = "closed"]
        /\ UNCHANGED <<ctrlAborted, backendState>>
      ELSE
        /\ ctrlAborted' = [ctrlAborted EXCEPT ![a] = TRUE]
