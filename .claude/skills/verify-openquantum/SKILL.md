@@ -77,27 +77,28 @@ Also check `gitHead === currentHead` in `doctor`'s JSON output so you never veri
 Follow the feature recipes in [features/README.md](features/README.md). Each recipe uses literal `oq-verify.mjs` calls with stable handles observed from the live app:
 
 - **Browser actions (`$OQ browser <action> --run-dir "$RUN_DIR"`):**
-  - `click`, `fill`, `select`, `wait` accept `--role <role> --name "<accessible name>"`, `--selector "<css>"`, or `--text "<substring>"`, plus optional `--frame "iframe.oq-plugin-settings"` to act inside the embedded OpenQuantum CLI Settings iframe and `--timeout-ms <ms>`.
+  - `click`, `fill`, `select`, `wait` accept `--role <role> --name "<accessible name>"`, `--selector "<css>"`, or `--text "<substring>"`, plus optional `--within "<css>"` (scope search inside a container such as `[role="dialog"]`), `--frame "iframe.oq-plugin-settings"` (act inside the embedded OpenQuantum CLI Settings iframe), and `--timeout-ms <ms>`. Elements inside `[inert]` subtrees are automatically ignored.
   - `wait --absent` waits until a dialog, spinner, or element disappears.
   - `press --key <Escape|Enter|Tab|PageDown|PageUp|ArrowDown|ArrowUp>` dispatches real CDP keyboard events.
   - `reload` reloads the page and waits until the workbench shell re-mounts.
-  - `snapshot --out <file.json>` captures visible dialogs, headings, nav buttons/tabs, buttons, inputs, statuses, and alerts (supports `--frame`).
+  - `snapshot --out <file.json>` captures `lang`, `oqLocale`, `darkTheme`, visible dialogs, headings, nav buttons/tabs, buttons (including `pressed` and `mode`), inputs/textareas (including textarea `value` and `readOnly`), statuses, and alerts (supports `--frame`).
   - `screenshot --out <file.png>` captures a PNG screenshot (`--full-page` optional).
   - `eval --expr '<js>'` reads DOM facts for assertions (never use `eval` to mutate app state instead of user clicks/typing).
 - **Authenticated readback API (`$OQ api --run-dir "$RUN_DIR"`):**
-  - Sends same-origin, cookie-authenticated requests to `/openquantum/api/default-model`, `/openquantum/api/runtime-readiness`, `/openquantum/api/oq-doctor`, `/openquantum/api/capabilities`, or `/openquantum/api/channels`.
-  - Keep `/openquantum/api/capabilities` read-only (`{"action":"snapshot"}`) against a live repo checkout; mutating actions on `/openquantum/api/capabilities` write project files in the repository.
+  - Sends same-origin, cookie-authenticated requests to `/openquantum/api/default-model`, `/openquantum/api/runtime-readiness`, `/openquantum/api/oq-doctor`, `/openquantum/api/preparation`, `/openquantum/api/updates`, `/openquantum/api/capabilities`, or `/openquantum/api/channels`, saving responses wrapped as `{ status, ok, method, path, body }`.
+  - Keep `/openquantum/api/capabilities` and `/openquantum/api/channels` read-only (`{"action":"snapshot"}`) against a live repo checkout; mutating actions on those endpoints write tracked or local config files in the repository.
 - **Isolated `oq` CLI (`$OQ cli --run-dir "$RUN_DIR" [--out <file.json>] -- <args...>`):**
-  - Runs `node bin/oq.mjs <args...>` with `OPENQUANTUM_CONFIG_PATH="$RUN_DIR/oq-home/config.json"` and `OPENQUANTUM_CACHE_DIR="$RUN_DIR/oq-home/cache"`.
+  - Runs `node bin/oq.mjs <args...>` with `HOME`, `USERPROFILE`, `OPENQUANTUM_HOME`, `OPENQUANTUM_CONFIG_PATH`, and `OPENQUANTUM_CACHE_DIR` isolated inside `$RUN_DIR/oq-home`, and saves `--out` wrapped as `{ command, openquantumHome, exitCode, stdout, stderr }`.
 
 Observed stable handles across the live app:
 
 - Settings trigger (`desktop-web`): `.oq-settings-trigger` (`--role button --name "设置"` / `"Settings"`).
 - Settings dialog (`desktop-web`): `.oq-settings[role="dialog"]`; nav buttons `.oq-settings-nav button[data-section="general" | "models" | "openquantum-capabilities"]`.
-- Settings dialog (`web` mode): `[role="dialog"]`; nav buttons by accessible name (`通用设置`, `模型`, `量子组件`, `消息渠道`, `版本更新`, `Agent 预设`).
-- Models editor: `button[data-preset="deepseek" | "openai" | "anthropic" | "google" | "openrouter" | "ollama" | "custom"]`, `.oq-models-editor`, inputs by ARIA label (`提供方标识`, `API 地址`, `API 密钥`, `手动添加模型 ID`), `.oq-model-check-item[data-model-id="<id>"]`, `.oq-m-default-check input[type="checkbox"]`, `.oq-models-row[data-provider="<id>"]`, and default model `<select>` (`--role combobox --name "默认模型"`).
-- OpenQuantum CLI Settings iframe (`desktop-web`): `--frame "iframe.oq-plugin-settings"`, ready when `#content[aria-busy="false"]`, tabs `[data-tab="runtime" | "skills" | "mcp"]`, search `#search`, rows `.catalog-item`.
-- Workspace & chat: `--role button --name "选择工作区"`, in-browser directory picker dialog (`编辑路径`, `打开`), Research Modes dock `.oq-mode-dock` and cards `.oq-mode-card[data-mode="oq-mode" | "grill" | "madscientists" | "lean-verify" | "literature-check" | "oq-setup"]`, composer `[data-composer-seat] textarea`, send button `--role button --name "发送消息"`.
+- Settings dialog (`web` mode): `[role="dialog"]`; nav buttons scoped with `--within '[role="dialog"]'` (`通用设置`, `模型`, `量子组件`, `消息渠道`, `版本更新`, `Agent 预设`).
+- Release updates: sidebar trigger `.oq-update-trigger`, compact notice `aside.oq-update-notice` (close button `.oq-update-close`), and in `--mode web` Settings panel `.oq-updates` (with automatic-check checkbox).
+- Models editor: `button[data-preset="deepseek" | "openai" | "anthropic" | "google" | "openrouter" | "ollama" | "custom"]`, `select.oq-m-more-select`, `.oq-models-editor`, inputs by ARIA label (`提供方标识`, `API 地址`, `API 密钥`, `手动添加模型 ID`), `.oq-model-check-item[data-model-id="<id>"]`, `.oq-m-default-check input[type="checkbox"]`, `.oq-models-row[data-provider="<id>"]`, and default model `<select>` (`--role combobox --name "默认模型"`).
+- OpenQuantum CLI Settings iframe (`desktop-web`): `--frame "iframe.oq-plugin-settings"`, ready when `#content[aria-busy="false"]` (plus `.oq-toolchain-dot[data-state="checking"]` absent for Overview), tabs `button[data-tab="runtime" | "skills" | "mcp"]`, search `#search`, rows `.catalog-list[data-tab="skills" | "mcp"] .catalog-item`.
+- Workspace & chat: `--role button --name "选择工作区"`, in-browser directory picker dialog (`编辑路径`, `[role="dialog"] input:not([type="checkbox"])`, `打开`), Research Modes dock `.oq-mode-dock` and cards `.oq-mode-card[data-mode="oq-mode" | "grill" | "madscientists" | "lean-verify" | "literature-check" | "oq-setup"]`, composer `[data-composer-seat] textarea`, send button `--role button --name "发送消息"`.
 
 ## Evidence
 
@@ -133,8 +134,8 @@ test ! -e "$RUN_DIR" && ls -la "$EVIDENCE_DIR"
 - [scripts/oq-verify.mjs](scripts/oq-verify.mjs) (`chmod +x`, Node 24 ESM, zero external dependencies):
   - `launch --run-dir DIR [--mode desktop-web|web] [--port 0] [--with-mock-llm] [--mock-reply TEXT] [--timeout-ms 45000]`
   - `doctor --run-dir DIR`
-  - `browser <click|fill|select|press|wait|reload|snapshot|screenshot|eval> --run-dir DIR [--frame SELECTOR] [--role ROLE --name NAME | --selector CSS | --text TEXT] [--value VAL] [--key KEY] [--absent] [--out FILE] [--full-page] [--timeout-ms MS]`
+  - `browser <click|fill|select|press|wait|reload|snapshot|screenshot|eval> --run-dir DIR [--within CSS] [--frame SELECTOR] [--role ROLE --name NAME | --selector CSS | --text TEXT] [--value VAL] [--key KEY] [--absent] [--out FILE] [--full-page] [--timeout-ms MS]`
   - `api --run-dir DIR --path /openquantum/api/... [--method POST] [--body JSON] [--out FILE]`
   - `cli --run-dir DIR [--out FILE] -- <oq args...>`
   - `cleanup --run-dir DIR`
-- Feature map index: [features/README.md](features/README.md) (5 mapped user journeys).
+- Feature map index: [features/README.md](features/README.md) (6 mapped user journeys).

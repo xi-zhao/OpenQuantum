@@ -367,7 +367,7 @@ function resolveDoc(frameSelector) {
   return frame.contentDocument;
 }
 function isVisible(el) {
-  if (!el || el.hidden) return false;
+  if (!el || el.hidden || el.closest("[inert]")) return false;
   const style = el.ownerDocument.defaultView.getComputedStyle(el);
   if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0) return false;
   const rect = el.getBoundingClientRect();
@@ -417,19 +417,21 @@ function implicitRole(el) {
 }
 function findTarget(doc, opts) {
   if (!doc) return null;
+  const root = opts.within ? (Array.from(doc.querySelectorAll(opts.within)).find(isVisible) || doc.querySelector(opts.within)) : doc;
+  if (!root) return null;
   if (opts.selector) {
-    const all = Array.from(doc.querySelectorAll(opts.selector));
+    const all = Array.from(root.querySelectorAll(opts.selector));
     return all.find(isVisible) || all[0] || null;
   }
   if (opts.role) {
-    const all = Array.from(doc.querySelectorAll("*")).filter((el) => isVisible(el) && implicitRole(el) === opts.role);
+    const all = Array.from(root.querySelectorAll("*")).filter((el) => isVisible(el) && implicitRole(el) === opts.role);
     if (!opts.name) return all[0] || null;
     const exact = all.find((el) => accessibleName(el) === opts.name);
     if (exact) return exact;
     return all.find((el) => accessibleName(el).includes(opts.name)) || null;
   }
   if (opts.text) {
-    const all = Array.from(doc.querySelectorAll("button,a,label,span,p,h1,h2,h3,h4,div,li,summary")).filter((el) => isVisible(el));
+    const all = Array.from(root.querySelectorAll("button,a,label,span,p,h1,h2,h3,h4,div,li,summary")).filter((el) => isVisible(el));
     const exact = all.find((el) => (el.textContent || "").replace(/\\s+/g, " ").trim() === opts.text);
     if (exact) return exact;
     return all.find((el) => (el.textContent || "").includes(opts.text)) || null;
@@ -833,6 +835,7 @@ async function cmdBrowser(action, flags) {
   const timeoutMs = Number(flags["timeout-ms"] ?? 12000);
   const frameSelector = typeof flags.frame === "string" ? flags.frame : null;
   const targetOpts = {
+    within: typeof flags.within === "string" ? flags.within : null,
     selector: typeof flags.selector === "string" ? flags.selector : null,
     role: typeof flags.role === "string" ? flags.role : null,
     name: typeof flags.name === "string" ? flags.name : null,
@@ -947,9 +950,12 @@ async function cmdBrowser(action, flags) {
             ...(el.dataset?.section ? { section: el.dataset.section } : {}),
             ...(el.dataset?.provider ? { provider: el.dataset.provider } : {}),
             ...(el.dataset?.preset ? { preset: el.dataset.preset } : {}),
+            ...(el.dataset?.mode ? { mode: el.dataset.mode } : {}),
             ...(el.getAttribute("aria-current") ? { current: el.getAttribute("aria-current") } : {}),
             ...(el.getAttribute("aria-selected") ? { selected: el.getAttribute("aria-selected") } : {}),
+            ...(el.getAttribute("aria-pressed") ? { pressed: el.getAttribute("aria-pressed") } : {}),
             ...(el.tagName === "SELECT" ? { value: el.value } : {}),
+            ...(el.tagName === "TEXTAREA" ? { value: el.value, readOnly: el.readOnly } : {}),
             ...(el.tagName === "INPUT" && el.type !== "password" ? { value: el.type === "checkbox" ? el.checked : el.value } : {}),
           }));
         return {
@@ -957,6 +963,8 @@ async function cmdBrowser(action, flags) {
           url: doc.defaultView.location.href,
           title: doc.title,
           lang: doc.documentElement.lang,
+          oqLocale: doc.documentElement.dataset?.oqLocale ?? null,
+          darkTheme: Boolean(doc.body?.hasAttribute("data-ds-dark-theme")),
           dialogs: pick('[role="dialog"]', 10),
           headings: pick('h1,h2,h3,[role="heading"]', 30),
           nav: pick('.oq-settings-nav button, [role="dialog"] nav button, [role="tab"]', 30),
@@ -1049,6 +1057,8 @@ async function cmdCli(flags, passthrough) {
       cwd: REPO_ROOT,
       env: {
         ...process.env,
+        HOME: oqHome,
+        USERPROFILE: oqHome,
         OPENQUANTUM_HOME: oqHome,
         OPENQUANTUM_CONFIG_PATH: path.join(oqHome, "config.json"),
         OPENQUANTUM_CACHE_DIR: path.join(oqHome, "cache"),
