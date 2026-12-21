@@ -580,3 +580,78 @@ test("real local preparation executes twice in one native chat, then policy and 
   assert.equal((await reopened.discover(selection)).state, "ready");
   await reopened.close();
 });
+
+test("DesktopApplication isolates failed chat init from settings reconciliation and app.close(), and rejects acquire() after close()", async t => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "oq-desktop-app-concurrency-"));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+
+  let factoryCalls = 0;
+  let a2ReconcileDone = false;
+  let releaseA2Reconcile;
+  const a2Gate = new Promise(resolve => { releaseA2Reconcile = resolve; });
+  let a2EnteredReconcile;
+  const atA2Reconcile = new Promise(resolve => { a2EnteredReconcile = resolve; });
+
+  const makeBackend = (isA2 = false) => ({
+    root,
+    providers: [],
+    capabilities: [],
+    sourceCapabilities: [],
+    tools: [],
+    providerFor: () => undefined,
+    async reconcileExternal() {
+      if (isA2) {
+        a2EnteredReconcile();
+        await a2Gate;
+        a2ReconcileDone = true;
+      }
+    },
+    async close() {},
+  });
+
+  let rejectA1;
+  const a1Deferred = new Promise((_, reject) => { rejectA1 = reject; });
+  const app = await createDesktopApplication({
+    root,
+    directory,
+    credentials: fixtureCredentials(),
+    backendFactory: async () => {
+      factoryCalls += 1;
+      if (factoryCalls === 1) return makeBackend(false);
+      if (factoryCalls === 2) return a1Deferred;
+      return makeBackend(true);
+    },
+  });
+
+  const a1 = { id: "chat-a1" };
+  const a2 = { id: "chat-a2" };
+  const a1Exec = app.execute("missing", {}, { agent: a1, signal: new AbortController().signal }).catch(error => error);
+  await app.execute("missing", {}, { agent: a2, signal: new AbortController().signal }).catch(() => {});
+
+  // Start settings reconciliation while a1 is still pending, then fail a1:
+  // settings.changed() must still wait for healthy chat a2 to finish reconciling.
+  const reconcilePromise = app.settings.changed();
+  await atA2Reconcile;
+  rejectA1(new Error("Simulated backendFactory failure on chat a1"));
+  const a1Error = await a1Exec;
+  assert.match(a1Error.message, /Simulated backendFactory failure/);
+
+  let changedResolvedEarly = false;
+  void reconcilePromise.then(() => { changedResolvedEarly = true; });
+  await new Promise(resolve => setTimeout(resolve, 40));
+  assert.equal(changedResolvedEarly, false, "Settings.changed() must not return before healthy chat a2 finishes reconcileExternal()");
+  releaseA2Reconcile();
+  await reconcilePromise;
+  assert.equal(a2ReconcileDone, true);
+
+  // Environments.acquire() must refuse to write leases once Environments.close() has run.
+  const env = app.settings.environments;
+  const sampleId = (await env.entries())[0].id;
+  env.status = async () => ({ ready: true, optionalSimulation: true });
+  await env.close();
+  await assert.rejects(() => env.acquire(sampleId, "test_tool"), /已关闭/);
+  assert.equal((await env.read(sampleId)).leases.length, 0);
+
+  // app.close() must resolve cleanly even after a chat's backendFactory previously rejected.
+  await app.close();
+});

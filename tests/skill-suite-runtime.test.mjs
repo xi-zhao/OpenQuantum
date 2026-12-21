@@ -1572,3 +1572,46 @@ test("oq install and uninstall: 6-skill copy, retired pruning, third-party prese
   );
   assert.ok(await fs.stat(path.join(atomicHome, ".agents/skills/oq-mode/SKILL.md")));
 });
+
+test("acquirePrepareLock paused stale-lock recovery cannot evict a newer live holder", async (t) => {
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "oq-prepare-lock-toctou-"));
+  t.after(() => fs.rm(tmp, { recursive: true, force: true }));
+  const lockDir = path.join(tmp, "prepare.lock");
+  const deadPid = 999999997;
+  await fs.mkdir(lockDir, { recursive: true });
+  await fs.writeFile(path.join(lockDir, "owner-dead.json"), JSON.stringify({ token: "dead", pid: deadPid }));
+
+  let atUnlinkResolve;
+  const atUnlink = new Promise((resolve) => { atUnlinkResolve = resolve; });
+  let releaseUnlink;
+  const unlinkGate = new Promise((resolve) => { releaseUnlink = resolve; });
+
+  const fsForP1 = {
+    ...fs,
+    async unlink(target) {
+      if (path.basename(target) === "owner-dead.json") {
+        atUnlinkResolve();
+        await unlinkGate;
+      }
+      return fs.unlink(target);
+    },
+  };
+  const isAlive = (pid) => pid !== deadPid;
+
+  // p1 sees dead owner-dead.json and pauses right before unlinking it.
+  const p1 = acquirePrepareLock(lockDir, { fsOps: fsForP1, isAlive });
+  await atUnlink;
+
+  // p2 recovers owner-dead.json and atomically publishes its live lock directory.
+  const releaseP2 = await acquirePrepareLock(lockDir, { isAlive });
+  const entriesHeldByP2 = await fs.readdir(lockDir);
+  assert.equal(entriesHeldByP2.length, 1);
+
+  // p1 resumes stale unlink + rmdir; neither can touch p2's live owner-<token>.json, so p1 must fail.
+  releaseUnlink();
+  await assert.rejects(p1, /Another prepare process .* holds/);
+  assert.deepEqual(await fs.readdir(lockDir), entriesHeldByP2);
+
+  await releaseP2();
+  await assert.rejects(fs.stat(lockDir), { code: "ENOENT" });
+});

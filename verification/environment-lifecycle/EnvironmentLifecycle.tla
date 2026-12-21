@@ -87,18 +87,18 @@ vars == <<
 \* Helper predicates matching src/settings/codex/environments.mjs
 \* ---------------------------------------------------------------------------
 
-\* environments.mjs:14
+\* environments.mjs:16
 RunningJobStatus(st) == st \in {"starting", "running", "cancelling"}
 
 \* OS process is still alive (child.once("exit") has not fired yet)
 WorkerProcessAlive(j) ==
   j \in JobIds /\ workerState[j] \in {"spawned", "running", "writing_terminal", "exiting"}
 
-\* environments.mjs:19: jobAlive = runningJob(job) && live(job.pid)
+\* environments.mjs:21: jobAlive = runningJob(job) && live(job.pid)
 JobAlive ==
   recJobId \in JobIds /\ RunningJobStatus(recJobStatus) /\ WorkerProcessAlive(recJobId)
 
-\* environments.mjs:126-167: status().ready
+\* environments.mjs:122-171: status().ready
 EnvReady ==
   recCheckReady /\ ~JobAlive /\ recJobStatus \in {"none", "completed"}
 
@@ -140,7 +140,7 @@ Init ==
   /\ badReadyReturn = FALSE
 
 \* ---------------------------------------------------------------------------
-\* 1. Policy, execution lease, and configuration (environments.mjs:219-227, 318-329)
+\* 1. Policy, execution lease, and configuration (environments.mjs:212-218, 321-336)
 \* ---------------------------------------------------------------------------
 
 \* User disables or re-enables the Skill/Tool/Provider while m1 prepare is active.
@@ -155,7 +155,7 @@ TogglePolicy ==
        foreignCancel, badReadyReturn
      >>
 
-\* environments.mjs:318-325 acquire() under withLock
+\* environments.mjs:321-332 acquire() under withLock
 AcquireLease ==
   /\ ~leaseHeld
   /\ EnvReady
@@ -169,7 +169,7 @@ AcquireLease ==
        foreignCancel, badReadyReturn
      >>
 
-\* environments.mjs:326-328 lease.release() under withLock
+\* environments.mjs:333-336 lease.release() under withLock
 ReleaseLease ==
   /\ leaseHeld
   /\ leaseHeld' = FALSE
@@ -181,7 +181,7 @@ ReleaseLease ==
        foreignCancel, badReadyReturn
      >>
 
-\* environments.mjs:219-227 configure() under withLock (on either open manager):
+\* environments.mjs:212-218 configure() under withLock (on either open manager):
 \* Blocked while jobAlive or leases live; deletes record.check and record.job.
 ConfigureEnv ==
   /\ (~M1Closed \/ ~m2Closed)
@@ -200,12 +200,12 @@ ConfigureEnv ==
      >>
 
 \* ---------------------------------------------------------------------------
-\* 2. Direct manager start (Settings UI / Codex calling environments.start)
-\*    src/settings/codex/environments.mjs:233-280
+\* 2. Direct manager start & explicit UI cancel (Settings UI / Codex)
+\*    src/settings/codex/environments.mjs:224-276, 304-314
 \* ---------------------------------------------------------------------------
 
 \* startOwned() under withLock when no alive job and no live leases.
-\* environments.mjs:260 keys this.ownedJobs by unique jobId UUID so earlier
+\* environments.mjs:261 keys this.ownedJobs by unique jobId UUID so earlier
 \* still-exiting workers remain tracked until their exited Promise settles.
 ManagerStartJob(m) ==
   /\ (IF m = "m1" THEN ~M1Closed ELSE ~m2Closed)
@@ -223,6 +223,24 @@ ManagerStartJob(m) ==
   /\ UNCHANGED <<
        leaseHeld, workerAborted,
        m1CloseState, m1CloseTargets, m1ClosePendingCancel, m2Closed,
+       policyAllowed, prepPc, prepOwned, prepJoined, prepOutcome, waiterPc,
+       foreignCancel, badReadyReturn
+     >>
+
+\* environments.mjs:304-314 cancel(id, jobId) under withLock:
+\* Explicit user Settings UI cancel carrying the exact observed random jobId.
+\* Rejects stale jobId without modifying record; sets status="cancelling" only
+\* while record.job.id matches and jobAlive holds (never signals a PID directly).
+UiCancelJob(j) ==
+  /\ (~M1Closed \/ ~m2Closed)
+  /\ recJobId = j
+  /\ JobAlive
+  /\ recJobStatus # "cancelling"
+  /\ recJobStatus' = "cancelling"
+  /\ UNCHANGED <<
+       recJobId, recCheckReady, leaseHeld,
+       nextJob, jobOwner, workerState, workerAborted,
+       m1OwnedJobs, m1CloseState, m1CloseTargets, m1ClosePendingCancel, m2Closed,
        policyAllowed, prepPc, prepOwned, prepJoined, prepOutcome, waiterPc,
        foreignCancel, badReadyReturn
      >>
@@ -624,6 +642,7 @@ Next ==
   \/ ReleaseLease
   \/ ConfigureEnv
   \/ \E m \in Managers : ManagerStartJob(m)
+  \/ \E j \in JobIds : UiCancelJob(j)
   \/ \E j \in JobIds : WorkerBeginRunning(j)
   \/ \E j \in JobIds : WorkerPollCancel(j)
   \/ \E j \in JobIds : WorkerComplete(j)

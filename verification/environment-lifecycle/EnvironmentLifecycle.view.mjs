@@ -77,6 +77,8 @@ export const step = (action, from, to) => {
       return "settings updates configuration";
     case "ManagerStartJob":
       return `manager starts job ${to.recJobId}`;
+    case "UiCancelJob":
+      return `user cancels job ${to.recJobId} from Settings UI`;
     case "WorkerBeginRunning":
       return "worker begins install/check";
     case "WorkerPollCancel":
