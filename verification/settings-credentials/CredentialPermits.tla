@@ -1,0 +1,232 @@
+----------------------- MODULE CredentialPermits ------------------------
+(*
+ * Formal model of OpenQuantum's single-use credential permits across all three
+ * transports: encrypted app channel (credential-channel.mjs), cross-origin
+ * field bridge (credential-bridge.mjs), and standalone loopback window
+ * (credential-window.mjs), sharing credential-requests.mjs and
+ * credential-field-write.mjs (STATE_LIFECYCLES.md protocol B05 + B03 instance).
+ *
+ * Covered source code (sync commit 3f0f0537):
+ *   - src/settings/codex/credential-requests.mjs:9-42
+ *       createCredentialRequests (issue, peek, consume, close)
+ *   - src/settings/codex/credential-channel.mjs:9-48
+ *       createCredentialChannel (prepare, commit: sync consume -> decrypt ->
+ *       unlocked `if (closed)` at L39 -> writeCredentialField)
+ *   - src/settings/codex/credential-bridge.mjs:15-60
+ *       createCredentialBridge (issue, handle: sync consume -> body stream ->
+ *       writeCredentialField without checking closed)
+ *   - src/settings/codex/credential-window.mjs:10-96
+ *       createCredentialWindow (/credential: peek -> withLock -> re-check peek
+ *       & connection.instance & consume -> write credential)
+ *   - src/settings/codex/credential-field-write.mjs:5-36
+ *       writeCredentialField (withLock + session.expires check, no closed check)
+ *
+ * Roles & Bounds:
+ *   - 2 concurrent submitters (s1, s2) racing with the SAME issued nonce.
+ *   - Transport chosen at Init from {"channel", "bridge", "window"}.
+ *   - Concurrent permit expiry, window/channel close(), and connection
+ *     destination update (bumping connection.instance 1 -> 2).
+ *
+ * Every action maps to one indivisible synchronous block or withLock()
+ * critical section in the real Node.js implementation.
+ *)
+EXTENDS Naturals
+
+Submitters == {"s1", "s2"}
+PermitKinds == {"channel", "bridge", "window"}
+SubPcs == {"idle", "async_work", "await_lock", "done_ok", "done_rejected"}
+
+VARIABLES
+  permitKind,         \* PermitKinds: "channel", "bridge", or "window"
+  permitInMap,        \* BOOLEAN: nonce currently present in requests Map
+  permitExpired,      \* BOOLEAN: Date.now() > session.expires
+  permitClosed,       \* BOOLEAN: requests.close() / channel.close() called
+  permitInst,         \* 1..2: connection.instance bound into window permit (1)
+  connInst,           \* 1..2: current connection.instance in settings.json
+  connCredInst,       \* 0..2: connection instance whose token was written
+  permitWrites,       \* 0..2: total credential writes completed for this nonce
+  subPc,              \* [Submitters -> SubPcs]
+
+  \* Ghost safety latches
+  writeAfterExpiry,        \* BOOLEAN: credential written after permitExpired=TRUE
+  writeAfterClose,         \* BOOLEAN: credential written after permitClosed=TRUE
+  crossInstanceTokenWrite  \* BOOLEAN: window wrote token after connection.instance changed
+
+vars == <<
+  permitKind, permitInMap, permitExpired, permitClosed, permitInst,
+  connInst, connCredInst, permitWrites, subPc,
+  writeAfterExpiry, writeAfterClose, crossInstanceTokenWrite
+>>
+
+Init ==
+  /\ permitKind \in PermitKinds
+  /\ permitInMap = TRUE
+  /\ permitExpired = FALSE
+  /\ permitClosed = FALSE
+  /\ permitInst = 1
+  /\ connInst = 1
+  /\ connCredInst = 0
+  /\ permitWrites = 0
+  /\ subPc = [s \in Submitters |-> "idle"]
+  /\ writeAfterExpiry = FALSE
+  /\ writeAfterClose = FALSE
+  /\ crossInstanceTokenWrite = FALSE
+
+PermitExpire ==
+  /\ ~permitExpired
+  /\ permitExpired' = TRUE
+  /\ UNCHANGED <<
+       permitKind, permitInMap, permitClosed, permitInst,
+       connInst, connCredInst, permitWrites, subPc,
+       writeAfterExpiry, writeAfterClose, crossInstanceTokenWrite
+     >>
+
+PermitClose ==
+  /\ ~permitClosed
+  /\ permitClosed' = TRUE
+  /\ permitInMap' = FALSE
+  /\ UNCHANGED <<
+       permitKind, permitExpired, permitInst,
+       connInst, connCredInst, permitWrites, subPc,
+       writeAfterExpiry, writeAfterClose, crossInstanceTokenWrite
+     >>
+
+\* B03 connection.update replaces destination -> bumps connection.instance 1 -> 2
+ConnectionReplaceInstance ==
+  /\ connInst = 1
+  /\ connInst' = 2
+  /\ UNCHANGED <<
+       permitKind, permitInMap, permitExpired, permitClosed, permitInst,
+       connCredInst, permitWrites, subPc,
+       writeAfterExpiry, writeAfterClose, crossInstanceTokenWrite
+     >>
+
+\* Step 1: request arrives.
+\*   - channel (L27) and bridge (L44): synchronous requests.consume(nonce) BEFORE await.
+\*   - window (L33): reads body and calls requests.peek(nonce) before withLock.
+SubmitStart(s) ==
+  /\ subPc[s] = "idle"
+  /\ IF permitKind \in {"channel", "bridge"} THEN
+       IF permitInMap /\ ~permitExpired /\ ~permitClosed THEN
+         /\ permitInMap' = FALSE
+         /\ subPc' = [subPc EXCEPT ![s] = "async_work"]
+       ELSE
+         /\ subPc' = [subPc EXCEPT ![s] = "done_rejected"]
+         /\ UNCHANGED permitInMap
+     ELSE
+       IF permitInMap /\ ~permitExpired /\ ~permitClosed THEN
+         /\ subPc' = [subPc EXCEPT ![s] = "await_lock"]
+         /\ UNCHANGED permitInMap
+       ELSE
+         /\ subPc' = [subPc EXCEPT ![s] = "done_rejected"]
+         /\ UNCHANGED permitInMap
+  /\ UNCHANGED <<
+       permitKind, permitExpired, permitClosed, permitInst,
+       connInst, connCredInst, permitWrites,
+       writeAfterExpiry, writeAfterClose, crossInstanceTokenWrite
+     >>
+
+\* Step 2 (channel & bridge only): async decrypt (channel L31) or body stream (bridge L48) finishes.
+\*   - channel L39 checks `if (closed) return invalid()` OUTSIDE withLock, then calls writeCredentialField.
+\*   - bridge L51 calls writeCredentialField directly without checking closed.
+SubmitEnterWriteLock(s) ==
+  /\ subPc[s] = "async_work"
+  /\ permitKind \in {"channel", "bridge"}
+  /\ IF permitKind = "channel" /\ permitClosed THEN
+       subPc' = [subPc EXCEPT ![s] = "done_rejected"]
+     ELSE
+       subPc' = [subPc EXCEPT ![s] = "await_lock"]
+  /\ UNCHANGED <<
+       permitKind, permitInMap, permitExpired, permitClosed, permitInst,
+       connInst, connCredInst, permitWrites,
+       writeAfterExpiry, writeAfterClose, crossInstanceTokenWrite
+     >>
+
+\* Step 3: executes inside withLock(settings.file).
+\*   - channel & bridge -> writeCredentialField (credential-field-write.mjs:10-35):
+\*     checks `session.expires < Date.now()`, does NOT check closed!
+\*   - window (credential-window.mjs:35-66):
+\*     re-checks requests.peek() (closed + expired), connInst = permitInst,
+\*     then calls requests.consume() and writes credential.
+SubmitWriteUnderLock(s) ==
+  /\ subPc[s] = "await_lock"
+  /\ IF permitKind \in {"channel", "bridge"} THEN
+       IF permitExpired THEN
+         /\ subPc' = [subPc EXCEPT ![s] = "done_rejected"]
+         /\ UNCHANGED <<
+              permitInMap, connCredInst, permitWrites,
+              writeAfterExpiry, writeAfterClose, crossInstanceTokenWrite
+            >>
+       ELSE
+         /\ permitWrites' = permitWrites + 1
+         /\ writeAfterExpiry' = (writeAfterExpiry \/ permitExpired)
+         /\ writeAfterClose' = (writeAfterClose \/ permitClosed)
+         /\ subPc' = [subPc EXCEPT ![s] = "done_ok"]
+         /\ UNCHANGED <<permitInMap, connCredInst, crossInstanceTokenWrite>>
+     ELSE
+       IF ~permitInMap \/ permitExpired \/ permitClosed \/ connInst # permitInst THEN
+         /\ subPc' = [subPc EXCEPT ![s] = "done_rejected"]
+         /\ UNCHANGED <<
+              permitInMap, connCredInst, permitWrites,
+              writeAfterExpiry, writeAfterClose, crossInstanceTokenWrite
+            >>
+       ELSE
+         /\ permitInMap' = FALSE
+         /\ permitWrites' = permitWrites + 1
+         /\ connCredInst' = connInst
+         /\ writeAfterExpiry' = (writeAfterExpiry \/ permitExpired)
+         /\ writeAfterClose' = (writeAfterClose \/ permitClosed)
+         /\ crossInstanceTokenWrite' = (crossInstanceTokenWrite \/ connInst # permitInst)
+         /\ subPc' = [subPc EXCEPT ![s] = "done_ok"]
+  /\ UNCHANGED <<
+       permitKind, permitExpired, permitClosed, permitInst, connInst
+     >>
+
+Done ==
+  /\ \A s \in Submitters : subPc[s] \in {"idle", "done_ok", "done_rejected"}
+  /\ UNCHANGED vars
+
+Next ==
+  \/ PermitExpire
+  \/ PermitClose
+  \/ ConnectionReplaceInstance
+  \/ \E s \in Submitters : SubmitStart(s) \/ SubmitEnterWriteLock(s) \/ SubmitWriteUnderLock(s)
+  \/ Done
+
+Spec == Init /\ [][Next]_vars
+
+\* ---------------------------------------------------------------------------
+\* Safety Invariants
+\* ---------------------------------------------------------------------------
+
+TypeOK ==
+  /\ permitKind \in PermitKinds
+  /\ permitInMap \in BOOLEAN
+  /\ permitExpired \in BOOLEAN
+  /\ permitClosed \in BOOLEAN
+  /\ permitInst \in 1..2
+  /\ connInst \in 1..2
+  /\ connCredInst \in 0..2
+  /\ permitWrites \in 0..2
+  /\ \A s \in Submitters : subPc[s] \in SubPcs
+  /\ writeAfterExpiry \in BOOLEAN
+  /\ writeAfterClose \in BOOLEAN
+  /\ crossInstanceTokenWrite \in BOOLEAN
+
+\* Property 1 (B05): A single-use nonce authorizes at most one credential write (zero replay).
+NonceUsedAtMostOnce ==
+  permitWrites <= 1
+
+\* Property 2 (B05): An expired permit never writes a credential.
+NoExpiredWrite ==
+  ~writeAfterExpiry
+
+\* Property 3 (B05): Once a credential window/channel has closed, in-flight submissions never write a credential.
+NoWriteAfterClose ==
+  ~writeAfterClose
+
+\* Property 4 (B03+B05): A standalone window permit never writes a token onto a replaced connection instance.
+NoCrossInstanceTokenWrite ==
+  ~crossInstanceTokenWrite
+
+=============================================================================
