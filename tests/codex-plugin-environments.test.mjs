@@ -311,3 +311,73 @@ test("external installer cancellation reaps a build child that ignores TERM befo
   assert.throws(() => process.kill(leaf, 0), { code: "ESRCH" });
   leaf = undefined;
 });
+
+test("close completes cleanly when a peer replaces or clears a finished job before cancellation locks", { skip: process.platform === "win32", timeout: 20000 }, async t => {
+  const f = await fixture(t);
+  await f.control({ slow: true });
+  const peer = new Environments(f.options);
+  await f.manager.start(f.id, "install");
+  const pid = Number(await waitFor(() => fs.readFile(path.join(f.directory, "child.pid"), "utf8").catch(() => ""), Boolean));
+  let releaseLock;
+  const lockHeld = new Promise(resolve => {
+    void withLock(f.manager.file(f.id), async () => {
+      resolve();
+      await new Promise(done => { releaseLock = done; });
+      const record = await peer.read(f.id);
+      delete record.job;
+      await peer.write(f.id, record);
+    });
+  });
+  await lockHeld;
+  const closing = f.manager.close();
+  await delay(60);
+  process.kill(pid, "SIGKILL");
+  await waitFor(() => {
+    try { process.kill(pid, 0); return false; }
+    catch (error) { if (error.code !== "ESRCH") throw error; return true; }
+  }, Boolean, 5000);
+  releaseLock();
+  await closing;
+  assert.equal(f.manager.ownedJobs.size, 0);
+  assert.equal((await peer.read(f.id)).job, undefined);
+});
+
+test("close waits for an earlier worker still exiting after the same manager starts a second job", { skip: process.platform === "win32", timeout: 20000 }, async t => {
+  const f = await fixture(t);
+  const workerPath = path.join(f.directory, "delayed-exit-worker.mjs");
+  const storageUrl = new URL("../src/settings/codex/storage.mjs", import.meta.url).href;
+  await fs.writeFile(workerPath, `
+    import fs from "node:fs/promises";
+    import path from "node:path";
+    import { setTimeout as delay } from "node:timers/promises";
+    const { withLock } = await import(${JSON.stringify(storageUrl)});
+    const [id, _jobId, dir] = process.argv.slice(2);
+    const file = path.join(dir, "installations", id + ".json");
+    const countFile = path.join(dir, "spawn-count.txt");
+    const count = Number(await fs.readFile(countFile, "utf8").catch(() => "0")) + 1;
+    await fs.writeFile(countFile, String(count));
+    if (count === 1) {
+      await withLock(file, async () => {
+        const rec = JSON.parse(await fs.readFile(file, "utf8"));
+        rec.check = { ready: true, fingerprint: "ok", paths: [], markers: [] };
+        rec.job.status = "completed";
+        rec.job.pid = process.pid;
+        await fs.writeFile(file, JSON.stringify(rec));
+      });
+      await fs.writeFile(path.join(dir, "first.pid"), String(process.pid));
+      await delay(350);
+      process.exit(0);
+    }
+    process.exit(1);
+  `);
+  const manager = new Environments({ ...f.options, worker: workerPath });
+  await manager.start(f.id, "install");
+  const [firstJobId] = [...manager.ownedJobs.keys()];
+  const firstPid = Number(await waitFor(() => fs.readFile(path.join(f.directory, "first.pid"), "utf8").catch(() => ""), Boolean));
+  assert.doesNotThrow(() => process.kill(firstPid, 0));
+  await manager.start(f.id, "check");
+  assert.equal(manager.ownedJobs.has(firstJobId), true);
+  await manager.close();
+  assert.equal(manager.ownedJobs.size, 0);
+  assert.throws(() => process.kill(firstPid, 0), { code: "ESRCH" });
+});
