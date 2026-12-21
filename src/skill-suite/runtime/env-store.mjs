@@ -104,49 +104,72 @@ export function normalizeEnvGroups(envSpec, requestedGroups = [], { all = false 
   return supported.filter((group) => selected.has(group));
 }
 
-// Ownership-verified cross-platform directory mutex (works on APFS, ext4, NTFS, exFAT, FAT32).
-// Competing stale-lock recovery is serialized via atomic fs.rename into a unique graveyard dir.
+const LOCK_CONFLICT_CODES = new Set(["EEXIST", "ENOTEMPTY", "EPERM", "EACCES", "EBUSY", "ENOTDIR"]);
+
+// Stage-and-publish cross-platform directory mutex (works on APFS, ext4, NTFS, exFAT, FAT32).
+// A live holder never publishes an empty directory: it writes owner-<token>.json inside a
+// private staging dir and atomically publishes via rename(). Stale recovery unlinks only the
+// specific dead owner file and uses non-recursive rmdir(), so a paused recoverer can never
+// evict a newer live holder's directory or overwrite its owner metadata.
 export async function acquirePrepareLock(lockDir, { fsOps = fs, isAlive = isProcessAlive, staleGraceMs = 5000 } = {}) {
   await fsOps.mkdir(path.dirname(lockDir), { recursive: true });
   const token = `${process.pid}-${randomBytes(8).toString("hex")}`;
-  const ownerFile = path.join(lockDir, "owner.json");
+  const ownerFileName = `owner-${token}.json`;
+  const stageDir = `${lockDir}.stage.${token}`;
   const payload = JSON.stringify({ token, pid: process.pid, createdAt: new Date().toISOString() }) + "\n";
 
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      await fsOps.mkdir(lockDir);
-      await fsOps.writeFile(ownerFile, payload, { encoding: "utf8", mode: 0o600 });
-      return async () => {
-        const current = await fsOps.readFile(ownerFile, "utf8").then(JSON.parse).catch(() => null);
-        if (current?.token === token) {
-          await fsOps.rm(lockDir, { recursive: true, force: true }).catch(() => {});
-        }
-      };
-    } catch (error) {
-      if (error.code !== "EEXIST") throw error;
-      const existing = await fsOps.readFile(ownerFile, "utf8").then(JSON.parse).catch(() => null);
-      if (existing && isAlive(existing.pid)) {
-        throw new Error(`Another prepare process (pid ${existing.pid}) holds ${lockDir}; wait for it to finish and retry.`);
-      }
-      if (!existing) {
-        const stat = await fsOps.stat(lockDir).catch(() => null);
-        if (stat && (Date.now() - stat.mtimeMs) < staleGraceMs) {
-          throw new Error(`Another prepare process is initializing ${lockDir}; wait a moment and retry.`);
-        }
-      }
-      const graveyard = `${lockDir}.stale.${token}`;
+  await fsOps.mkdir(stageDir, { mode: 0o700 });
+  let acquired = false;
+  try {
+    await fsOps.writeFile(path.join(stageDir, ownerFileName), payload, { encoding: "utf8", mode: 0o600 });
+
+    for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        await fsOps.rename(lockDir, graveyard);
-      } catch (renameErr) {
-        if (renameErr.code === "ENOENT" || renameErr.code === "EEXIST" || renameErr.code === "EBUSY") {
+        await fsOps.rename(stageDir, lockDir);
+        acquired = true;
+        return async () => {
+          await fsOps.unlink(path.join(lockDir, ownerFileName)).catch(() => {});
+          await fsOps.rmdir(lockDir).catch(() => {});
+        };
+      } catch (error) {
+        if (!LOCK_CONFLICT_CODES.has(error?.code)) throw error;
+        let entries;
+        try {
+          entries = await fsOps.readdir(lockDir);
+        } catch (readDirErr) {
+          if (readDirErr?.code === "ENOENT") continue;
+          throw readDirErr;
+        }
+        if (entries.length === 0) {
+          // Empty lockDir has no owner file; non-recursive rmdir fails atomically with
+          // ENOTEMPTY if a concurrent holder publishes into lockDir first.
+          await fsOps.rmdir(lockDir).catch(() => {});
           continue;
         }
-        throw renameErr;
+        for (const name of entries) {
+          const entryPath = path.join(lockDir, name);
+          const existing = await fsOps.readFile(entryPath, "utf8").then(JSON.parse).catch(() => null);
+          if (existing && Number.isSafeInteger(existing.pid) && isAlive(existing.pid)) {
+            throw new Error(`Another prepare process (pid ${existing.pid}) holds ${lockDir}; wait for it to finish and retry.`);
+          }
+          if (!existing) {
+            const stat = await fsOps.stat(entryPath).catch(() => null);
+            if (stat && (Date.now() - stat.mtimeMs) < staleGraceMs) {
+              throw new Error(`Another prepare process is initializing ${lockDir}; wait a moment and retry.`);
+            }
+          }
+          // Unlink only this specific dead/stale filename; never touches a newer live owner-<token>.json.
+          await fsOps.unlink(entryPath).catch(() => {});
+        }
+        await fsOps.rmdir(lockDir).catch(() => {});
       }
-      await fsOps.rm(graveyard, { recursive: true, force: true }).catch(() => {});
+    }
+    throw new Error(`Could not acquire prepare lock ${lockDir}`);
+  } finally {
+    if (!acquired) {
+      await fsOps.rm(stageDir, { recursive: true, force: true }).catch(() => {});
     }
   }
-  throw new Error(`Could not acquire prepare lock ${lockDir}`);
 }
 
 export function platformKey(platform = process.platform, arch = process.arch) {

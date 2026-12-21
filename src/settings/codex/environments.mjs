@@ -42,6 +42,7 @@ export class Environments {
     this.closed = false;
     this.closePromise = null;
     this.starts = new Set();
+    this.acquires = new Set();
   }
   async entries() { return this.catalog ??= [...await readSdkLibraries(this.root), ...EXTERNAL_MCP.map(entry => ({ id: entry.environmentId, title: entry.title, language: "python", external: true }))]; }
   async entry(id) {
@@ -293,7 +294,7 @@ export class Environments {
   close() {
     this.closed = true;
     return this.closePromise ??= (async () => {
-      await Promise.allSettled([...this.starts]);
+      await Promise.allSettled([...this.starts, ...this.acquires]);
       const results = await Promise.allSettled(
         [...this.ownedJobs.values()].map(owned => this.finishOwned(owned.id, owned.jobId, { cancel: true })),
       );
@@ -319,10 +320,19 @@ export class Environments {
       ...(id === "netqasm-network" && record.configuration.simulationPython ? { OPENQUANTUM_NETQASM_SIMULATION_PYTHON: record.configuration.simulationPython } : {}),
       ...(id === "qdmi-device" && record.configuration.driverConfiguration ? { OPENQUANTUM_QDMI_CONFIG: record.configuration.driverConfiguration } : {}) };
   }
-  async acquire(id, tool) {
+  async acquire(id, tool, { signal } = {}) {
+    const pending = this.acquireTracked(id, tool, { signal });
+    this.acquires.add(pending);
+    try { return await pending; } finally { this.acquires.delete(pending); }
+  }
+  async acquireTracked(id, tool, { signal } = {}) {
+    if (this.closed) throw new Error("环境准备入口已关闭");
+    signal?.throwIfAborted();
     await this.entry(id);
     const nonce = randomUUID(); let values;
     await withLock(this.file(id), async () => {
+      if (this.closed) throw new Error("环境准备入口已关闭");
+      signal?.throwIfAborted();
       const status = await this.status(id), record = await this.read(id);
       if (!status.ready) throw new Error("运行环境尚未准备好，请在 OpenQuantum 设置中安装或检查环境");
       if (tool === "simulate_squidasm_bell_pairs" && !status.optionalSimulation) throw new Error("网络仿真环境尚未配置；程序编译仍可使用。请在设置中配置并检查 SquidASM / NetSquid 环境");

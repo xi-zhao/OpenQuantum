@@ -237,11 +237,11 @@ export class Settings {
       return { isError: true, content: [{ type: "text", text: JSON.stringify({ code: "preparation_required", ...preparation }) }] };
     }
     const id = this.environmentFor(name);
-    const lease = !external && id && this.environments ? await this.environments.acquire(id, name) : null;
+    const lease = !external && id && this.environments ? await this.environments.acquire(id, name, { signal }) : null;
     try {
       const getValues = async () => ({ ...(external && id ? this.environments.values(id, await this.environments.read(id)) : lease?.values), ...await this.providerEnvironment(name, args) });
       const values = await getValues();
-      const result = await this.backend.call(name, args, signal, authorize, values, { ...context, ...(external ? { values: getValues, acquire: () => this.environments.acquire(id, name) } : {}) });
+      const result = await this.backend.call(name, args, signal, authorize, values, { ...context, ...(external ? { values: getValues, acquire: () => this.environments.acquire(id, name, { signal }) } : {}) });
       const capability = this.capabilityFor(name);
       if (capability && !result.isError) await recordSkill(this, capability.id, "used", { selection: { skillId: capability.id, toolName: name }, lastUsedAt: new Date().toISOString() }).catch(() => {});
       return result;

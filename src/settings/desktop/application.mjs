@@ -42,7 +42,14 @@ export async function createDesktopApplication({ root, directory, credentials: p
   async function owned(agent) {
     if (closePromise || !agent || closingAgents.has(agent)) throw new Error("此 Tool 需要当前有效的 Desktop 聊天");
     if (!agents.has(agent)) {
-      agents.set(agent, backendFactory({ root, nodeExecutable, confine }).then(backend => ({ settings: createSettings(backend), controller: new AbortController() })));
+      const pendingOwner = backendFactory({ root, nodeExecutable, confine }).then(
+        backend => ({ settings: createSettings(backend), controller: new AbortController() }),
+        error => {
+          if (agents.get(agent) === pendingOwner) agents.delete(agent);
+          throw error;
+        },
+      );
+      agents.set(agent, pendingOwner);
       agent.ctx?.effect(() => () => closeAgent(agent), "openquantum: close this chat's resources");
     }
     return agents.get(agent);
@@ -61,7 +68,7 @@ export async function createDesktopApplication({ root, directory, credentials: p
     return { ...value, sdk };
   }
   settings.listeners.add(async () => {
-    await Promise.all([...agents.values()].map(async promise => (await promise).settings.backend.reconcileExternal()));
+    await Promise.allSettled([...agents.values()].map(async promise => (await promise).settings.backend.reconcileExternal()));
   });
   function closeAgent(agent) {
     if (closingAgents.has(agent)) return closingAgents.get(agent);
@@ -69,7 +76,13 @@ export async function createDesktopApplication({ root, directory, credentials: p
     const closing = (async () => {
       try {
         if (!promise) return;
-        const owner = await promise;
+        let owner;
+        try {
+          owner = await promise;
+        } catch {
+          // A failed backendFactory created no live settings/backend resources.
+          return;
+        }
         owner.controller.abort();
         throwCloseFailure(await closeSettings(owner.settings));
       } finally {
