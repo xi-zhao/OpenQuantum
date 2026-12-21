@@ -3,11 +3,11 @@
  * Formal model of OpenQuantum's shared Tool Backend shutdown and persistent
  * external MCP session lifecycle (STATE_LIFECYCLES.md protocols C01 + C02).
  *
- * Covered source code (sync commit 9dad92bc):
- *   - src/lib/tool-backend.mjs:78-158
+ * Covered source code (sync commit 1eff3ff5):
+ *   - src/lib/tool-backend.mjs:78-159
  *       createToolBackend (call, reconcileExternal, close, calls drain Map,
  *       synchronous external.close() inside try/catch before controller.abort())
- *   - runtime/chatgpt/external/client.mjs:126-269
+ *   - runtime/chatgpt/external/client.mjs:117-269
  *       ExternalSessions (drop, reconcile, call, #call with post-readValues
  *       this.closed and signal.throwIfAborted() guards, close, sessions Map,
  *       closing Set, session.opening/closing/lease/close ordering)
@@ -34,24 +34,24 @@ OpeningPcs == {"none", "acquiring", "connecting", "done", "failed"}
 DropPcs == {"none", "await_opening", "closing_client", "releasing_lease", "settled_ok", "settled_err"}
 
 VARIABLES
-  \* src/lib/tool-backend.mjs:62-64, 136-155
+  \* src/lib/tool-backend.mjs:62-64, 137-158
   backendClosePc,    \* BackendClosePcs: closePromise lifecycle
   drainingOrd,       \* BOOLEAN: ordinary call snapshotted in draining = [...calls.values()]
   drainingExt,       \* BOOLEAN: external call snapshotted in draining = [...calls.values()]
   ordDrainOutcome,   \* OrdOutcomes: ordinary call drain promise outcome
   extDrainOutcome,   \* ExtOutcomes: external call drain promise outcome (always undefined on exit)
 
-  \* Ordinary (non-external) call in tool-backend.mjs:78-133
+  \* Ordinary (non-external) call in tool-backend.mjs:78-135
   ordPc,             \* OrdPcs
   ordAborted,        \* BOOLEAN: controller.signal.aborted
   ordClientOpen,     \* BOOLEAN: connect() returned client and client.close() not yet finished
 
-  \* External call in tool-backend.mjs:78-104 + runtime/chatgpt/external/client.mjs:176-249
+  \* External call in tool-backend.mjs:78-104 + runtime/chatgpt/external/client.mjs:173-247
   extPc,             \* ExtPcs
   extAborted,        \* BOOLEAN: combined AbortSignal aborted (from backend.close() or caller)
   extAbortListener,  \* BOOLEAN: signal.addEventListener("abort", abort, { once: true }) active
 
-  \* ExternalSessions state in runtime/chatgpt/external/client.mjs:126-257
+  \* ExternalSessions state in runtime/chatgpt/external/client.mjs:117-256
   extClosed,         \* BOOLEAN: this.closed (set synchronously when external.close() executes)
   extClosePc,        \* ExtClosePcs
   extCloseWatched,   \* BOOLEAN: external.close() captured session in active or this.closing
@@ -120,7 +120,7 @@ Init ==
   /\ shutdownOrdCleanupFailed = FALSE
 
 \* ---------------------------------------------------------------------------
-\* 1. Ordinary (non-external) tool call (src/lib/tool-backend.mjs:78-133)
+\* 1. Ordinary (non-external) tool call (src/lib/tool-backend.mjs:78-135)
 \* ---------------------------------------------------------------------------
 
 OrdCallAdmit ==
@@ -243,7 +243,7 @@ OrdCloseClientFail ==
      >>
 
 \* ---------------------------------------------------------------------------
-\* 2. External tool call (tool-backend.mjs:78-104 + external/client.mjs:176-249)
+\* 2. External tool call (tool-backend.mjs:78-104 + external/client.mjs:173-247)
 \* ---------------------------------------------------------------------------
 
 ExtCallAdmit ==
@@ -264,7 +264,7 @@ ExtCallAdmit ==
      >>
 
 \* Passes tool-backend.mjs:91-92 authorize + combined.throwIfAborted(),
-\* enters ExternalSessions.#call:177-187 (this.closed check, validate,
+\* enters ExternalSessions.#call:173-182 (this.closed check, validate,
 \* authorize, then awaits readValues()).
 ExtEnterReadValues ==
   /\ extPc = "auth_backend"
@@ -287,7 +287,7 @@ ExtEnterReadValues ==
      >>
 
 \* Caller aborts its own signal before backend.close() runs.
-\* If the abort listener at client.mjs:203 is attached, drop(session) runs
+\* If the abort listener at client.mjs:199 is attached, drop(session) runs
 \* synchronously inside the abort event dispatch.
 ExtCallerAbort ==
   /\ ExtInCalls
@@ -316,7 +316,7 @@ ExtCallerAbort ==
        shutdownExtDropFailed, shutdownOrdCleanupFailed
      >>
 
-\* client.mjs:189-216: synchronous block immediately after `await readValues()`.
+\* client.mjs:183-212: synchronous block immediately after `await readValues()`.
 \* Checks both `this.closed` and `signal?.throwIfAborted()` before allocating a
 \* session or invoking `acquire()`.
 ExtAfterReadValues ==
@@ -513,10 +513,10 @@ ExtCatchDropDone ==
      >>
 
 \* ---------------------------------------------------------------------------
-\* 3. ExternalSessions.drop(session) (runtime/chatgpt/external/client.mjs:133-147)
+\* 3. ExternalSessions.drop(session) (runtime/chatgpt/external/client.mjs:124-140)
 \* ---------------------------------------------------------------------------
 
-\* Line 139: await session.opening?.catch(() => {})
+\* Line 131: await session.opening?.catch(() => {})
 DropAwaitOpening ==
   /\ sessDropPc = "await_opening"
   /\ sessOpeningPc \in {"none", "done", "failed"}
@@ -533,7 +533,7 @@ DropAwaitOpening ==
        shutdownExtDropFailed, shutdownOrdCleanupFailed
      >>
 
-\* Line 140: session.close() succeeds
+\* Line 132: session.close() succeeds
 DropCloseClientOk ==
   /\ sessDropPc = "closing_client"
   /\ sessClientOpen' = FALSE
@@ -550,7 +550,7 @@ DropCloseClientOk ==
        shutdownExtDropFailed, shutdownOrdCleanupFailed
      >>
 
-\* Line 140: session.close() throws; finally still runs session.lease.release()
+\* Line 132: session.close() throws; finally still runs session.lease.release()
 DropCloseClientFail ==
   /\ sessDropPc = "closing_client"
   /\ sessClientOpen' = FALSE
@@ -568,7 +568,7 @@ DropCloseClientFail ==
        shutdownExtDropFailed, shutdownOrdCleanupFailed
      >>
 
-\* Line 140 + 145: finally { await session.lease?.release() } settles, then
+\* Line 132 + 137: finally { await session.lease?.release() } settles, then
 \* `.finally(() => this.closing.delete(session.closing))` removes it from `this.closing`.
 DropReleaseLease(releaseFailed) ==
   /\ sessDropPc = "releasing_lease"
@@ -592,7 +592,7 @@ DropReleaseLease(releaseFailed) ==
      >>
 
 \* ---------------------------------------------------------------------------
-\* 4. Policy / credential change & ExternalSessions.reconcile() (client.mjs:148-156)
+\* 4. Policy / credential change & ExternalSessions.reconcile() (client.mjs:141-150)
 \* ---------------------------------------------------------------------------
 
 PolicyRevoke ==
@@ -630,10 +630,10 @@ ReconcileDropSession ==
      >>
 
 \* ---------------------------------------------------------------------------
-\* 5. Shared backend shutdown (tool-backend.mjs:136-155 + client.mjs:250-257)
+\* 5. Shared backend shutdown (tool-backend.mjs:137-158 + client.mjs:248-256)
 \* ---------------------------------------------------------------------------
 
-\* tool-backend.mjs:136-155 synchronous body of backend.close():
+\* tool-backend.mjs:137-158 synchronous body of backend.close():
 \*   1. Snapshots draining = [...calls.values()]
 \*   2. Invokes external.close() synchronously inside try/catch, which sets
 \*      external.closed = true, drops any active session, and snapshots
@@ -668,7 +668,7 @@ BackendCloseStart ==
        shutdownExtDropFailed, shutdownOrdCleanupFailed
      >>
 
-\* client.mjs:254-256: external.close() settles after Promise.allSettled([...active, ...this.closing]).
+\* client.mjs:252-254: external.close() settles after Promise.allSettled([...active, ...this.closing]).
 ExternalCloseFinish ==
   /\ extClosePc = "awaiting"
   /\ (~extCloseWatched \/ sessDropPc \in {"settled_ok", "settled_err"})
@@ -685,7 +685,7 @@ ExternalCloseFinish ==
        shutdownExtDropFailed, shutdownOrdCleanupFailed
      >>
 
-\* tool-backend.mjs:149-153: backend.close() settles after Promise.all([externalCleanup, ...draining]).
+\* tool-backend.mjs:150-154: backend.close() settles after Promise.all([externalCleanup, ...draining]).
 BackendCloseFinish ==
   /\ backendClosePc = "awaiting"
   /\ extClosePc \in {"ok", "err"}

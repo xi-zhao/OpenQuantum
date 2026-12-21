@@ -4,7 +4,7 @@
  * acquirePrepareLock used by standalone `oq prepare`.
  *
  * Covered source code (sync commit recorded in verify-file-locks):
- *   - src/skill-suite/runtime/env-store.mjs:109-171
+ *   - src/skill-suite/runtime/env-store.mjs:109-172
  *       acquirePrepareLock(lockDir, { fsOps, isAlive, staleGraceMs })
  *
  * Protocol (works on APFS, ext4, NTFS, exFAT, FAT32):
