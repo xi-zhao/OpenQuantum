@@ -1,15 +1,19 @@
 import { withLock } from "./storage.mjs";
 import { serviceSupported, serviceById, serviceValues, saveServiceValues, validateServiceValues } from "./service-catalog.mjs";
 
+const closedResponse = () => ({ status: 403, message: "保存请求已失效，请先检查刷新后的状态，再重新填写。" });
+const expiredResponse = () => ({ status: 403, message: "保存请求已过期，请重试" });
+
 // Shared by the encrypted app channel and the legacy loopback form. Neither
 // transport owns field validation, read-modify-write or provider authorization.
-export async function writeCredentialField({ settings, credentials }, session, input) {
+export async function writeCredentialField({ settings, credentials }, session, input, { isClosed = () => false } = {}) {
   if (!input || typeof input !== "object" || Array.isArray(input) ||
       Object.keys(input).some(key => key !== "value") || (session.operation === "remove" && Object.keys(input).length)) {
     return { status: 400, message: "凭据字段无效" };
   }
   return withLock(settings.file, async () => {
-    if (session.expires < Date.now()) return { status: 403, message: "保存请求已过期，请重试" };
+    if (isClosed()) return closedResponse();
+    if (session.expires < Date.now()) return expiredResponse();
     const service = serviceById(session.id);
     if (!serviceSupported(service, settings.backend)) return { status: 409, message: "服务已变化，请刷新设置页" };
     if (session.operation === "set") {
@@ -27,6 +31,8 @@ export async function writeCredentialField({ settings, credentials }, session, i
       return { status: 200, configured: session.operation === "set", message: session.operation === "set" ? "已保存；下一次调用生效，账户认证尚未验证。" : "此项凭据已移除。" };
     }
     const values = await serviceValues(credentials, service, { ignoreShared: true });
+    if (isClosed()) return closedResponse();
+    if (session.expires < Date.now()) return expiredResponse();
     if (session.operation === "set") values[session.field] = input.value;
     else delete values[session.field];
     validateServiceValues(service, values);
