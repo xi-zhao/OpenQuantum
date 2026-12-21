@@ -14,7 +14,7 @@ This skill exhaustively checks every reachable asynchronous interleaving (within
 
 ## Sync Status and Coverage Record
 
-- **Last confirmed sync commit**: `9dad92bc9df4be369e57bd6b91b1e43a055b5565`
+- **Last confirmed sync commit**: `1eff3ff5dfa54347be13959050e40388d18bc0c3`
 - **Model**: [ToolBackend.tla](../../../verification/tool-backend/ToolBackend.tla)
 - **Config**: [ToolBackend.cfg](../../../verification/tool-backend/ToolBackend.cfg)
 - **Plain-language view**: [ToolBackend.view.mjs](../../../verification/tool-backend/ToolBackend.view.mjs)
@@ -22,12 +22,12 @@ This skill exhaustively checks every reachable asynchronous interleaving (within
 
 ### Covered Files and Functions
 
-Run `git diff --name-only 9dad92bc9df4be369e57bd6b91b1e43a055b5565..HEAD` (plus `git status --short`). This check applies whenever a change touches either file below:
+Run `git diff --name-only 1eff3ff5dfa54347be13959050e40388d18bc0c3..HEAD` (plus `git status --short`). This check applies whenever a change touches either file below:
 
 - [src/lib/tool-backend.mjs](../../../src/lib/tool-backend.mjs)
-  - `createToolBackend` (`calls` capacity/drain Map, `closePromise`, `call()` lines 78-133, `reconcileExternal()` line 135, `close()` lines 136-155 invoking `external.close()` synchronously inside `try/catch` before `controller.abort()`)
+  - `createToolBackend` (`calls` capacity/drain Map, `closePromise`, `call()` lines 78-135, `reconcileExternal()` line 136, `close()` lines 137-158 invoking `external.close()` synchronously inside `try/catch` before `controller.abort()`)
 - [runtime/chatgpt/external/client.mjs](../../../runtime/chatgpt/external/client.mjs)
-  - `ExternalSessions` (`sessions` Map, `closing` Set, `closed` flag, `drop()` lines 133-147, `reconcile()` lines 148-156, `call()` / `#call()` lines 157-249 checking both `this.closed` and `signal?.throwIfAborted()` after `await readValues()`, `close()` lines 250-257)
+  - `ExternalSessions` (`sessions` Map, `closing` Set, `closed` flag, `drop()` lines 124-140, `reconcile()` lines 141-150, `call()` / `#call()` lines 151-247 checking both `this.closed` and `signal?.throwIfAborted()` after `await readValues()`, `close()` lines 248-256)
 
 ## Properties Checked
 
@@ -46,13 +46,13 @@ Run `git diff --name-only 9dad92bc9df4be369e57bd6b91b1e43a055b5565..HEAD` (plus 
 5. **`TypeOK` and `NoDeadlock`**
    - *Guarantee*: Every modeled state stays within its domain and every path can reach a clean terminal closed state without stalling.
 
-## Baseline Result at Sync Commit `9dad92bc`
+## Baseline Result at Sync Commit `1eff3ff5`
 
-At commit `9dad92bc`, **all 6 checks pass (`exit 0`)** across all **3,362 distinct reachable states** (10,846 generated, depth 21, ~0s): `TypeOK`, `NoLeaseAcquiredAfterCloseOrAbort`, `ShutdownReportsAllCleanupFailures`, `LeaseNeverReleasedBeforeClientClose`, `ClosedBackendDrainsAllResources`, and `NoDeadlock`.
+At commit `1eff3ff5` (PR #116 merge of `9dad92bc` and `911716c4`), **all 6 checks pass (`exit 0`)** across all **3,362 distinct reachable states** (10,846 generated, depth 21, ~0s): `TypeOK`, `NoLeaseAcquiredAfterCloseOrAbort`, `ShutdownReportsAllCleanupFailures`, `LeaseNeverReleasedBeforeClientClose`, `ClosedBackendDrainsAllResources`, and `NoDeadlock`.
 
 Commit `9dad92bc` resolved both real concurrency bugs originally exposed by this model at `67bd1c26`:
-- `ExternalSessions.#call` (`runtime/chatgpt/external/client.mjs:189-191`) now checks `signal?.throwIfAborted()` right after `if (this.closed)` following `await readValues()`, preventing an aborted call from creating a session or calling `acquire()`.
-- `createToolBackend.close()` (`src/lib/tool-backend.mjs:136-155`) now invokes `external.close()` synchronously inside `try/catch` before aborting `calls`, setting `external.closed = true` and snapshotting `[...active, ...this.closing]` before any microtask can remove a failing cleanup promise from `this.closing`.
+- `ExternalSessions.#call` (`runtime/chatgpt/external/client.mjs:183-186`) now checks `signal?.throwIfAborted()` right after `if (this.closed)` following `await readValues()`, preventing an aborted call from creating a session or calling `acquire()`.
+- `createToolBackend.close()` (`src/lib/tool-backend.mjs:137-158`) now invokes `external.close()` synchronously inside `try/catch` before aborting `calls`, setting `external.closed = true` and snapshotting `[...active, ...this.closing]` before any microtask can remove a failing cleanup promise from `this.closing`.
 
 ## How to Run
 
@@ -86,7 +86,7 @@ Commit `9dad92bc` resolved both real concurrency bugs originally exposed by this
 
 ## Scope, Bounds, and What Is Not Covered
 
-- **Bounds**: 1 external persistent call (`ext`) with up to 1 `ExternalSessions` entry (`s`), 1 concurrent ordinary call (`ord`), and `limits.concurrentCalls = 2`. Complete state space at sync commit `9dad92bc` is 3,362 distinct states (depth 21).
+- **Bounds**: 1 external persistent call (`ext`) with up to 1 `ExternalSessions` entry (`s`), 1 concurrent ordinary call (`ord`), and `limits.concurrentCalls = 2`. Complete state space at sync commit `1eff3ff5` is 3,362 distinct states (depth 21).
 - **Assumptions**:
   - `ExternalSessions.reconcile()` observes policy revocation or idle status and triggers `drop(session)`.
   - `connectExternal` cleans up its own partial transport/run directory before rejecting if aborted during `connect()`.

@@ -5,26 +5,26 @@
  * reconciliation, single-chat closeAgent(), and full app.close().
  *
  * Covered source code:
- *   - src/settings/desktop/application.mjs:23-126
+ *   - src/settings/desktop/application.mjs:24-139
  *       createDesktopApplication (owned, track, settings.listeners, closeAgent,
  *       prepare, execute, request, close)
  *   - src/settings/codex/application.mjs:212-249, 397
  *       Settings.callBuiltin (signal check before executionPreparation/acquire/call),
  *       Settings.changed (Promise.allSettled over listeners)
- *   - src/lib/tool-backend.mjs:78-152
+ *   - src/lib/tool-backend.mjs:78-159
  *       createToolBackend (call, reconcileExternal, close)
- *   - src/settings/codex/environments.mjs:321-336
- *       Environments.acquire (no this.closed check)
+ *   - src/settings/codex/environments.mjs:323-346
+ *       Environments.acquire (checks this.closed and signal before and inside withLock)
  *
  * Roles (2 concurrent chats a1, a2 sharing one DesktopApplication instance):
  *   - Each chat `a` can lazily create its own { settings, controller } via
  *     owned(a), run execute(a), and be closed independently via closeAgent(a).
  *   - A concurrent settings update runs Settings.changed() -> settings.listeners,
- *     which awaits Promise.all([...agents.values()].map(p => (await p).settings.backend.reconcileExternal())).
+ *     which awaits Promise.allSettled([...agents.values()].map(async p => (await p).settings.backend.reconcileExternal())).
  *     Note ExternalSessions.reconcile() on a closed backend is a safe no-op,
- *     so calling reconcileExternal() during/after closeAgent() is benign; the
- *     real hazard is Promise.all short-circuiting on a poisoned rejected agent
- *     promise before healthy peers finish reconciling.
+ *     so calling reconcileExternal() during/after closeAgent() is benign; using
+ *     Promise.allSettled prevents a rejected agent promise from short-circuiting
+ *     reconciliation of healthy sibling chats.
  *   - app.close() snapshots activeAgents = [...agents.keys()], aborts lifetime,
  *     closes activeAgents, awaits pending, then closes shared settings.
  *
@@ -42,7 +42,7 @@ ReqPcs == {"idle", "reconciling", "done"}
 AppClosePcs == {"open", "await_agents", "await_pending", "close_shared", "closed", "failed"}
 
 VARIABLES
-  \* Per-chat maps: `agents` Map and `closingAgents` WeakMap (application.mjs:36-37)
+  \* Per-chat maps: `agents` Map and `closingAgents` WeakMap (application.mjs:37-38)
   inAgents,             \* [Agents -> BOOLEAN]: agents.has(a)
   factoryState,         \* [Agents -> FactoryStates]: backendFactory(a) promise status
   ctrlAborted,          \* [Agents -> BOOLEAN]: owner.controller.signal.aborted
@@ -50,21 +50,21 @@ VARIABLES
   envClosed,            \* [Agents -> BOOLEAN]: owner.settings.environments closed
   agentClosePc,         \* [Agents -> AgentClosePcs]: closingAgents.get(a) progress
 
-  \* Tracked operations (`pending` Set, application.mjs:38)
+  \* Tracked operations (`pending` Set, application.mjs:39)
   execPc,               \* [Agents -> ExecPcs]: one execute() call per chat
   execLeaseHeld,        \* [Agents -> BOOLEAN]: lease acquired inside callBuiltin
   reqPc,                \* ReqPcs: one settings update calling Settings.changed()
   reqTargets,           \* SUBSET Agents: snapshotted [...agents.values()] in listener
   reqPendingReconcile,  \* SUBSET Agents: targets whose reconcileExternal() has not completed yet
 
-  \* Application-level shutdown (application.mjs:39-40, 113-124)
+  \* Application-level shutdown (application.mjs:40-41, 125-136)
   lifetimeAborted,      \* BOOLEAN: lifetime.signal.aborted
   appClosePc,           \* AppClosePcs: progress of app.close()
   appCloseTargets,      \* SUBSET Agents: activeAgents = [...agents.keys()]
   sharedClosed,         \* BOOLEAN: shared settings closed
 
   \* Ghost safety latches (checked by invariants)
-  reconcileShortCircuited, \* BOOLEAN: Promise.all in settings.listeners rejected on a failed chat before a healthy peer finished reconciling
+  reconcileShortCircuited, \* BOOLEAN: settings.listeners rejected on a failed chat before a healthy peer finished reconciling
   leaseAfterAgentClose,    \* BOOLEAN: execute() acquired an environment lease after closeAgent(a) already closed it
   appCloseFailedOnInitErr  \* BOOLEAN: app.close() rejected solely because a chat's backendFactory had failed earlier
 
@@ -104,7 +104,7 @@ Init ==
   /\ appCloseFailedOnInitErr = FALSE
 
 \* ---------------------------------------------------------------------------
-\* 1. Lazy per-chat backend creation & execute() (application.mjs:41-52, 95-99)
+\* 1. Lazy per-chat backend creation & execute() (application.mjs:42-55, 107-111)
 \* ---------------------------------------------------------------------------
 
 \* execute(a) enters track() then synchronously enters owned(a) up to await agents.get(a)
@@ -141,7 +141,7 @@ BackendFactoryResolve(a) ==
      >>
 
 \* backendFactory(a) rejects (e.g. catalog/confinement error during chat init).
-\* application.mjs:46-49 evicts the rejected promise from `agents`.
+\* application.mjs:45-50 evicts the rejected promise from `agents`.
 BackendFactoryReject(a) ==
   /\ factoryState[a] = "pending"
   /\ factoryState' = [factoryState EXCEPT ![a] = "rejected"]
@@ -182,7 +182,7 @@ ExecutePassSignalCheck(a) ==
        reconcileShortCircuited, leaseAfterAgentClose, appCloseFailedOnInitErr
      >>
 
-\* codex/application.mjs:240-244 + environments.mjs:321-336:
+\* codex/application.mjs:240-244 + environments.mjs:323-346:
 \* acquire() checks this.closed and signal.aborted both before and inside withLock
 \* (and close() drains this.acquires), so a closed/aborted chat never writes a lease.
 ExecuteAcquireAndCall(a) ==
@@ -215,11 +215,11 @@ ExecuteFinishCall(a) ==
 
 \* ---------------------------------------------------------------------------
 \* 2. Shared settings update & settings.listeners reconciliation
-\*    src/settings/desktop/application.mjs:64-66, src/settings/codex/application.mjs:397
+\*    src/settings/desktop/application.mjs:70-72, src/settings/codex/application.mjs:397
 \* ---------------------------------------------------------------------------
 
 \* Settings.changed() runs listeners via Promise.allSettled; the listener at
-\* desktop/application.mjs:65 uses Promise.all over [...agents.values()].
+\* desktop/application.mjs:71 uses Promise.allSettled over [...agents.values()].
 SettingsRequestStart ==
   /\ reqPc = "idle"
   /\ ~AppClosing
@@ -239,7 +239,7 @@ SettingsRequestStart ==
      >>
 
 \* One target inside Promise.allSettled([...agents.values()].map(...)) settles.
-\* desktop/application.mjs:70 uses Promise.allSettled so a rejected chat promise
+\* desktop/application.mjs:71 uses Promise.allSettled so a rejected chat promise
 \* never short-circuits reconciliation of remaining healthy peers.
 SettingsReconcileAgent(a) ==
   /\ reqPc = "reconciling"
@@ -257,7 +257,7 @@ SettingsReconcileAgent(a) ==
      >>
 
 \* ---------------------------------------------------------------------------
-\* 3. Single-chat disposal: closeAgent(a) (application.mjs:68-82)
+\* 3. Single-chat disposal: closeAgent(a) (application.mjs:73-92)
 \* ---------------------------------------------------------------------------
 
 CloseAgentStart(a) ==
@@ -271,7 +271,7 @@ CloseAgentStart(a) ==
        reconcileShortCircuited, leaseAfterAgentClose, appCloseFailedOnInitErr
      >>
 
-\* desktop/application.mjs:78-85: if backendFactory rejected, no live resources
+\* desktop/application.mjs:79-86: if backendFactory rejected, no live resources
 \* were created; catch the stale init error and close cleanly without throwing.
 CloseAgentAwaitFactory(a) ==
   /\ agentClosePc[a] = "await_factory"
@@ -307,7 +307,7 @@ CloseAgentFinish(a) ==
      >>
 
 \* ---------------------------------------------------------------------------
-\* 4. Full application shutdown: app.close() (application.mjs:113-124)
+\* 4. Full application shutdown: app.close() (application.mjs:125-136)
 \* ---------------------------------------------------------------------------
 
 AppCloseStart ==
