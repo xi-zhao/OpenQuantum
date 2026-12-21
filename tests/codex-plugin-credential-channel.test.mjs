@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import path from "node:path";
 import test from "node:test";
 import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { CompactEncrypt, importJWK } from "jose";
@@ -10,6 +13,7 @@ import { createCredentialWindow } from "../src/settings/codex/credential-window.
 import { sealCredentialField } from "../src/settings/credential-seal.mjs";
 import { Credentials } from "../src/settings/codex/credentials.mjs";
 import { serviceById, serviceValues, serviceCredentialRef } from "../src/settings/codex/service-catalog.mjs";
+import { withLock } from "../src/settings/codex/storage.mjs";
 import { createMcpServer, SETTINGS_TOOL, extractUiSession } from "../runtime/chatgpt/server.mjs";
 
 const target = { id: "fieldqkit", field: "QUAFU_API_TOKEN", operation: "set" };
@@ -138,6 +142,34 @@ test("capabilities expire, remain bounded, and are invalidated when the process 
   assert.equal((await f.channel.commit(pending)).status, 403);
   await assert.rejects(f.channel.prepare(target), /无效/);
   assert.equal(f.secrets.size, 0);
+});
+
+test("closing the channel rejects an in-flight commit waiting on the settings lock or store read", async t => {
+  const f = await setup(t), pending = await envelope(f.channel);
+  let entered, release;
+  const ready = new Promise(resolve => { entered = resolve; });
+  const held = withLock(f.settings.file, async () => { entered(); await new Promise(resolve => { release = resolve; }); });
+  await ready;
+  const commit = f.channel.commit(pending);
+  const lockStagePrefix = `${path.basename(f.settings.file)}.openquantum.lock.stage.`;
+  const deadline = Date.now() + 2000;
+  while (!(await fs.readdir(path.dirname(f.settings.file))).some(name => name.startsWith(lockStagePrefix))) {
+    assert.ok(Date.now() < deadline, "commit should enter withLock before closing");
+    await delay(5);
+  }
+  f.channel.close();
+  release(); await held;
+  assert.equal((await commit).status, 403);
+  assert.equal(f.secrets.size, 0);
+
+  const second = await setup(t), inRead = await envelope(second.channel);
+  const originalResolve = second.credentials.resolve.bind(second.credentials);
+  second.credentials.resolve = async ref => {
+    second.channel.close();
+    return originalResolve(ref);
+  };
+  assert.equal((await second.channel.commit(inRead)).status, 403);
+  assert.equal(second.secrets.size, 0);
 });
 
 test("encrypted credentials survive a native Keyring adapter restart", { skip: process.env.OPENQUANTUM_TEST_KEYCHAIN !== "1" }, async t => {

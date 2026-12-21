@@ -37,8 +37,9 @@ export function createCredentialChannel(context) {
         input = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(plaintext));
       } catch { return invalid(); }
       try {
-        if (closed) return invalid();
-        const result = await writeCredentialField(context, session, input);
+        const isClosed = () => closed || requests.isClosed();
+        if (isClosed()) return invalid();
+        const result = await writeCredentialField(context, session, input, { isClosed });
         if (result.status === 200) await context.settings.changed();
         return result;
       } catch { return { status: 500, message: "保存结果尚未确认，请刷新状态，并检查系统凭据库权限。" }; }
