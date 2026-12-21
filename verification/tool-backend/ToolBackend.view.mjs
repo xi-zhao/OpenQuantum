@@ -13,26 +13,9 @@ export const state = (v) => {
     (v.shutdownExtDropFailed || v.shutdownOrdCleanupFailed);
   if (missedCleanup) return "Closed cleanly despite cleanup error";
   if (v.leaseReleasedBeforeClose) return "Lease released before client closed";
-  if (v.acquiredAfterAbortOrClose) {
-    if (v.backendClosePc === "closed_err") return "Closed with error (after post-abort lease)";
-    if (v.backendClosePc === "microtask_pending" && v.sessDropPc === "settled_err") {
-      return "Drop failed before external.close() ran";
-    }
-    if (v.backendClosePc === "microtask_pending") return "Closing queued (drop still in closing set)";
-    if (v.backendClosePc === "awaiting" && v.extClosePc === "ok") {
-      return "external.close() missed failed drop";
-    }
-    if (v.backendClosePc === "awaiting") return "Deferred external.close() running";
-    if (v.sessDropPc === "releasing_lease") return "Aborted session releasing lease";
-    if (v.sessDropPc !== "none") return "Dropping aborted session";
-    return "Lease acquired after close or abort";
-  }
+  if (v.acquiredAfterAbortOrClose) return "Lease acquired after close or abort";
   if (v.backendClosePc === "closed_ok") return "Backend closed cleanly";
   if (v.backendClosePc === "closed_err") return "Backend closed with cleanup error";
-  if (v.backendClosePc === "microtask_pending") {
-    if (v.sessDropPc === "settled_err") return "Drop failed before external.close() ran (clean start)";
-    return "Closing (abort sent, external.close() queued)";
-  }
   if (v.backendClosePc === "awaiting") return "Closing (waiting on external and calls)";
   if (v.extPc === "ext_read_values" && v.extAborted) return "Aborted while reading credentials";
   if (v.extPc === "ext_read_values") return "External call reading credentials";
@@ -79,7 +62,7 @@ export const step = (action, from, to) => {
       return "caller aborts external call";
     case "ExtAfterReadValues":
       return to.extPc === "done"
-        ? "external call sees closed adapter"
+        ? "external call sees closed or aborted state"
         : "external call creates session and invokes acquire()";
     case "SessAcquireOk":
       return to.sessOpeningPc === "connecting" ? "environment lease acquired" : "lease acquired on aborted session";
@@ -112,9 +95,7 @@ export const step = (action, from, to) => {
     case "ReconcileDropSession":
       return "reconcile drops external session";
     case "BackendCloseStart":
-      return "backend.close() aborts calls and queues external.close()";
-    case "BackendCloseRunExternal":
-      return "deferred external.close() microtask runs";
+      return "backend.close() closes external synchronously and aborts calls";
     case "ExternalCloseFinish":
       return to.extClosePc === "err" ? "external.close() rejects with error" : "external.close() resolves cleanly";
     case "BackendCloseFinish":

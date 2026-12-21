@@ -14,7 +14,7 @@ This skill exhaustively checks every reachable asynchronous interleaving (within
 
 ## Sync Status and Coverage Record
 
-- **Last confirmed sync commit**: `67bd1c267e25561ce4e1e1fb0f2ede60fb34aca5`
+- **Last confirmed sync commit**: `9dad92bc9df4be369e57bd6b91b1e43a055b5565`
 - **Model**: [ToolBackend.tla](../../../verification/tool-backend/ToolBackend.tla)
 - **Config**: [ToolBackend.cfg](../../../verification/tool-backend/ToolBackend.cfg)
 - **Plain-language view**: [ToolBackend.view.mjs](../../../verification/tool-backend/ToolBackend.view.mjs)
@@ -22,12 +22,12 @@ This skill exhaustively checks every reachable asynchronous interleaving (within
 
 ### Covered Files and Functions
 
-Run `git diff --name-only 67bd1c267e25561ce4e1e1fb0f2ede60fb34aca5..HEAD` (plus `git status --short`). This check applies whenever a change touches either file below:
+Run `git diff --name-only 9dad92bc9df4be369e57bd6b91b1e43a055b5565..HEAD` (plus `git status --short`). This check applies whenever a change touches either file below:
 
 - [src/lib/tool-backend.mjs](../../../src/lib/tool-backend.mjs)
-  - `createToolBackend` (`calls` capacity/drain Map, `closePromise`, `call()` lines 78-133, `reconcileExternal()` line 135, `close()` lines 136-149)
+  - `createToolBackend` (`calls` capacity/drain Map, `closePromise`, `call()` lines 78-133, `reconcileExternal()` line 135, `close()` lines 136-155 invoking `external.close()` synchronously inside `try/catch` before `controller.abort()`)
 - [runtime/chatgpt/external/client.mjs](../../../runtime/chatgpt/external/client.mjs)
-  - `ExternalSessions` (`sessions` Map, `closing` Set, `closed` flag, `drop()` lines 133-147, `reconcile()` lines 148-156, `call()` / `#call()` lines 157-247, `close()` lines 248-255)
+  - `ExternalSessions` (`sessions` Map, `closing` Set, `closed` flag, `drop()` lines 133-147, `reconcile()` lines 148-156, `call()` / `#call()` lines 157-249 checking both `this.closed` and `signal?.throwIfAborted()` after `await readValues()`, `close()` lines 250-257)
 
 ## Properties Checked
 
@@ -46,19 +46,13 @@ Run `git diff --name-only 67bd1c267e25561ce4e1e1fb0f2ede60fb34aca5..HEAD` (plus 
 5. **`TypeOK` and `NoDeadlock`**
    - *Guarantee*: Every modeled state stays within its domain and every path can reach a clean terminal closed state without stalling.
 
-## Baseline Findings at Sync Commit `67bd1c26`
+## Baseline Result at Sync Commit `9dad92bc`
 
-TLC explores all **6,119 distinct reachable states** (16,745 generated, depth 22, ~0s). At commit `67bd1c26`, **four checks pass** and **two invariants fail on real bugs confirmed by 1-for-1 Node.js replay**:
+At commit `9dad92bc`, **all 6 checks pass (`exit 0`)** across all **3,362 distinct reachable states** (10,846 generated, depth 21, ~0s): `TypeOK`, `NoLeaseAcquiredAfterCloseOrAbort`, `ShutdownReportsAllCleanupFailures`, `LeaseNeverReleasedBeforeClientClose`, `ClosedBackendDrainsAllResources`, and `NoDeadlock`.
 
-- **Passing at `67bd1c26`**: `TypeOK`, `LeaseNeverReleasedBeforeClientClose`, `ClosedBackendDrainsAllResources`, and `NoDeadlock`.
-- **Finding 1 (`NoLeaseAcquiredAfterCloseOrAbort` violated — 4-step counterexample)**:
-  - *Code cause*: In `ExternalSessions.#call` (`runtime/chatgpt/external/client.mjs:187-213`), after `await readValues()` returns, line 189 checks `if (this.closed)` but does **not** check `signal?.aborted`. Line 205-206 invokes `acquire()` synchronously inside the `session.opening` IIFE *before* line 213 runs `if (signal?.aborted) session.controller.abort()`. Furthermore, `createToolBackend.close()` (`src/lib/tool-backend.mjs:139-146`) aborts `calls` synchronously while deferring `external.close()` two microtask hops behind `Promise.resolve().then(...)`, so a `readValues()` continuation queued just before `backend.close()` also sees `this.closed === false` and calls `acquire()` after `backend.close()` has started.
-  - *Shortest path*: (1) External call admitted -> (2) enters `await readValues()` -> (3) caller aborts `signal` (or `backend.close()` aborts `controller` while `external.close()` is still queued) -> (4) `readValues()` resolves, creates `session`, and invokes `acquire()`.
-- **Finding 2 (`ShutdownReportsAllCleanupFailures` violated — 13-step counterexample)**:
-  - *Code cause*: `createToolBackend.close()` (`src/lib/tool-backend.mjs:139-146`) defers `external.close()` two microtask hops (`Promise.resolve().then(async () => { Promise.resolve().then(() => external.close()) })`), and for external calls `backend.call()`'s `finally` (`src/lib/tool-backend.mjs:120-132`) always settles `drain` with `undefined` because `client` is unused on the external route. When an external session is already in `this.closing` (from caller abort, `reconcile()`, or an in-flight call error) at the moment `backend.close()` is invoked, `session.closing`'s `.finally(() => this.closing.delete(session.closing))` (`runtime/chatgpt/external/client.mjs:145`) can reject and delete itself from `this.closing` on microtask 1 before deferred `external.close()` reads `[...active, ...this.closing]` on microtask 2. `external.close()` and `backend.close()` then both resolve cleanly, silently swallowing the cleanup failure.
-  - *Shortest path*: (1) External call enters `drop(session)` (with `session.closing` in `this.closing` awaiting `lease.release()` after `session.close()` or `release()` fails) -> (2) `backend.close()` is called while `this.closing.size === 1`, queuing `external.close()` two microtasks later -> (3) on microtask 1, `session.closing` rejects and `.finally` removes it from `this.closing` -> (4) on microtask 2, deferred `external.close()` sees empty `sessions` and empty `closing` and resolves cleanly -> (5) `backend.close()` resolves cleanly even though the active cleanup failed.
-
-Do **not** weaken either invariant to make TLC exit 0. Keep both invariants strict until the underlying code in `src/lib/tool-backend.mjs` and `runtime/chatgpt/external/client.mjs` is fixed and the model is updated to reflect the fix.
+Commit `9dad92bc` resolved both real concurrency bugs originally exposed by this model at `67bd1c26`:
+- `ExternalSessions.#call` (`runtime/chatgpt/external/client.mjs:189-191`) now checks `signal?.throwIfAborted()` right after `if (this.closed)` following `await readValues()`, preventing an aborted call from creating a session or calling `acquire()`.
+- `createToolBackend.close()` (`src/lib/tool-backend.mjs:136-155`) now invokes `external.close()` synchronously inside `try/catch` before aborting `calls`, setting `external.closed = true` and snapshotting `[...active, ...this.closing]` before any microtask can remove a failing cleanup promise from `this.closing`.
 
 ## How to Run
 
@@ -68,9 +62,9 @@ Do **not** weaken either invariant to make TLC exit 0. Keep both invariants stri
    ```sh
    node verification/tool-backend/check.mjs
    ```
-   Check a single invariant (for example, to confirm the currently passing invariants still hold while baseline findings remain open):
+   Check a single invariant:
    ```sh
-   node verification/tool-backend/check.mjs --invariant LeaseNeverReleasedBeforeClientClose --invariant ClosedBackendDrainsAllResources
+   node verification/tool-backend/check.mjs --invariant ShutdownReportsAllCleanupFailures
    ```
    If `tla2tools.jar` or Java is missing, `check.mjs` prints the exact pinned `mise install` command (Java + `tla2tools.jar` `v1.7.4` with SHA-256 verification) or accepts `TLA2TOOLS` and `JAVA` environment variables.
 3. **Companion real-code tests**:
@@ -80,19 +74,19 @@ Do **not** weaken either invariant to make TLC exit 0. Keep both invariants stri
 
 ## Workflow When Changing Covered Code
 
-1. **Check whether your change touches covered steps.** Compare your diff against `ToolBackend.tla`. Did you change `backend.close()` microtask scheduling or `draining` aggregation, `calls` registration/deletion, `ExternalSessions.#call` abort/`this.closed` checks, `session.opening` ordering, `drop()`'s `await session.opening` / `close()` / `lease.release()` / `this.closing.delete()` sequence, or `ExternalSessions.close()`?
-2. **Update the model from the code first, never from TLC output.** Model each synchronous block between `await`s (and each microtask boundary) as one indivisible action. If you fix Finding 1 (checking `signal?.aborted` before session creation / `acquire()`) or Finding 2 (invoking `external.close()` synchronously inside `backend.close()` under `try/catch` before aborting `calls` or propagating external cleanup errors through `drain`), update the matching actions in `ToolBackend.tla` (`ExtAfterReadValues`, `BackendCloseStart`, `BackendCloseRunExternal`) to match the real code. Only change an invariant if the product contract changed intentionally.
+1. **Check whether your change touches covered steps.** Compare your diff against `ToolBackend.tla`. Did you change `backend.close()` synchronous vs deferred `external.close()` ordering or `draining` aggregation, `calls` registration/deletion, `ExternalSessions.#call` abort/`this.closed` checks, `session.opening` ordering, `drop()`'s `await session.opening` / `close()` / `lease.release()` / `this.closing.delete()` sequence, or `ExternalSessions.close()`?
+2. **Update the model from the code first, never from TLC output.** Model each synchronous block between `await`s (and any microtask boundary) as one indivisible action. Only change an invariant if the product contract changed intentionally (and cite PR/test/doc evidence).
 3. **Run the check and inspect with `/statechart`.**
 4. **Tell a real bug from a modeling error:**
    - Replay every step of any counterexample trace against the real `createToolBackend` and `ExternalSessions` in a small scratch script or unit test, one step per action.
    - If a step in the trace cannot happen in real Node.js (for example, impossible V8 microtask ordering), tighten that action in `ToolBackend.tla` to match the real runtime semantics, explain the modeling fix, and rerun.
-   - If every step executes on the real code, it is a real bug. Fix the product change (or keep it reported as a finding if auditing existing code) rather than weakening the invariant.
-5. **Confirm every passing invariant can still fail.** Temporarily break a guarded step in a scratch edit (e.g., removing `await session.opening?.catch(() => {})` in `drop()`, or omitting `draining` from `backend.close()`'s `Promise.all`) and confirm TLC catches it, then revert the scratch edit.
-6. **Advance the sync commit only after verification matches the code.** Once `ToolBackend.tla` accurately describes the updated files and TLC + `/statechart` reflect the code's actual behavior, update **Last confirmed sync commit** above to the verified commit. To catch up after changes that skipped this skill, use `/maintain-formal-verification-skill`.
+   - If every step executes on the real code, it is a real bug. Fix the product change (or report the finding if auditing existing code) rather than weakening the invariant.
+5. **Confirm every passing invariant can still fail.** Temporarily break a guarded step in a scratch edit (e.g., removing `signal?.throwIfAborted()` after `readValues()`, omitting `this.closing` from `external.close()`, removing `await session.opening?.catch(() => {})` in `drop()`, or omitting `draining` from `backend.close()`) and confirm TLC catches it, then revert the scratch edit.
+6. **Advance the sync commit only after verification matches the code.** Once `ToolBackend.tla` accurately describes the updated files and TLC + `/statechart` pass on the real code, update **Last confirmed sync commit** above to the verified commit. To catch up after changes that skipped this skill, use `/maintain-formal-verification-skill`.
 
 ## Scope, Bounds, and What Is Not Covered
 
-- **Bounds**: 1 external persistent call (`ext`) with up to 1 `ExternalSessions` entry (`s`), 1 concurrent ordinary call (`ord`), `limits.concurrentCalls = 2`, and a 1-turn pre-queued microtask window (`deferTicks \in {0, 1}`) modeling `tool-backend.mjs:139-146`'s 2-microtask deferral of `external.close()`. Complete state space at sync commit `67bd1c26` is 6,119 distinct states (depth 22).
+- **Bounds**: 1 external persistent call (`ext`) with up to 1 `ExternalSessions` entry (`s`), 1 concurrent ordinary call (`ord`), and `limits.concurrentCalls = 2`. Complete state space at sync commit `9dad92bc` is 3,362 distinct states (depth 21).
 - **Assumptions**:
   - `ExternalSessions.reconcile()` observes policy revocation or idle status and triggers `drop(session)`.
   - `connectExternal` cleans up its own partial transport/run directory before rejecting if aborted during `connect()`.
