@@ -40,6 +40,7 @@ export class Environments {
     this.catalog = null;
     this.ownedJobs = new Map();
     this.closed = false;
+    this.closePromise = null;
     this.starts = new Set();
   }
   async entries() { return this.catalog ??= [...await readSdkLibraries(this.root), ...EXTERNAL_MCP.map(entry => ({ id: entry.environmentId, title: entry.title, language: "python", external: true }))]; }
@@ -255,10 +256,15 @@ export class Environments {
       }
       child.unref();
       if (child.pid) {
-        this.ownedJobs.set(id, { jobId: record.job.id, exited });
+        const jobId = record.job.id;
+        const owned = { id, jobId, exited };
+        this.ownedJobs.set(jobId, owned);
+        exited.finally(() => {
+          if (this.ownedJobs.get(jobId) === owned) this.ownedJobs.delete(jobId);
+        });
         // Only the invocation that created this worker receives its ownership
         // token. A concurrent prepare may wait, but cannot cancel this job.
-        onStarted?.({ id, jobId: record.job.id });
+        onStarted?.({ id, jobId });
       }
       await this.write(id, record);
       if (signal?.aborted) {
@@ -269,30 +275,32 @@ export class Environments {
     });
   }
   async finishOwned(id, jobId, { cancel = false } = {}) {
-    const owned = this.ownedJobs.get(id);
-    if (owned?.jobId !== jobId) return;
+    const owned = this.ownedJobs.get(jobId);
+    if (!owned || owned.id !== id) return;
     if (cancel) {
       // A replacement job is owned by its own caller; never cancel it using an
       // older preparation's token. The original worker detects replacement.
       await withLock(this.file(id), async () => {
         const record = await this.read(id);
-        if (record.job?.id !== jobId || !jobAlive(record.job)) return;
+        if (record.job?.id !== jobId || !jobAlive(record.job) || record.job.status === "cancelling") return;
         record.job.status = "cancelling"; record.job.phase = "正在取消，等待安装进程退出";
         await this.write(id, record);
       });
     }
     await owned.exited;
-    if (this.ownedJobs.get(id) === owned) this.ownedJobs.delete(id);
+    if (this.ownedJobs.get(jobId) === owned) this.ownedJobs.delete(jobId);
   }
-  async close() {
+  close() {
     this.closed = true;
-    await Promise.allSettled([...this.starts]);
-    await Promise.all([...this.ownedJobs].map(async ([id, owned]) => {
-      const record = await this.read(id);
-      if (record.job?.id === owned.jobId && jobAlive(record.job)) await this.cancel(id, owned.jobId);
-      await owned.exited;
-    }));
-    this.ownedJobs.clear();
+    return this.closePromise ??= (async () => {
+      await Promise.allSettled([...this.starts]);
+      const results = await Promise.allSettled(
+        [...this.ownedJobs.values()].map(owned => this.finishOwned(owned.id, owned.jobId, { cancel: true })),
+      );
+      this.ownedJobs.clear();
+      const failure = results.find(result => result.status === "rejected");
+      if (failure) throw failure.reason;
+    })();
   }
   async cancel(id, jobId) {
     await this.entry(id);
