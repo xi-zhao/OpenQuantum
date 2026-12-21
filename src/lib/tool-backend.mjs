@@ -137,11 +137,17 @@ export function createToolBackend({ catalog, limits, connect, createExternal }) 
     close() {
       if (closePromise) return closePromise;
       const draining = [...calls.values()];
-      closePromise = Promise.resolve().then(async () => {
-        // An external adapter may throw synchronously. Still wait for every
-        // admitted call, and publish one terminal outcome to all close callers.
-        const externalCleanup = Promise.resolve().then(() => external.close()).then(() => undefined, error => ({ error }));
-        const outcomes = await Promise.all([externalCleanup, ...draining]);
+      // Invoke external.close() synchronously inside try/catch so this.closed is
+      // set and any live or already-closing external sessions are snapshotted
+      // immediately, while still draining ordinary calls and preserving sync-throw handling.
+      let externalStart;
+      try {
+        externalStart = Promise.resolve(external.close());
+      } catch (error) {
+        externalStart = Promise.reject(error);
+      }
+      const externalCleanup = externalStart.then(() => undefined, error => ({ error }));
+      closePromise = Promise.all([externalCleanup, ...draining]).then(outcomes => {
         const failures = outcomes.filter(Boolean).map(outcome => outcome.error);
         if (failures.length === 1) throw failures[0];
         if (failures.length) throw new AggregateError(failures, "计算连接回收失败");

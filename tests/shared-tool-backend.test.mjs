@@ -7,6 +7,8 @@ import { createHash } from "node:crypto";
 import { stringify } from "yaml";
 import { fileURLToPath } from "node:url";
 import { createToolBackend, boundedSchema, DEFAULT_BACKEND_LIMITS } from "../src/lib/tool-backend.mjs";
+import { ExternalSessions } from "../runtime/chatgpt/external/client.mjs";
+import { externalMcp, externalContract } from "../runtime/chatgpt/external/catalog.mjs";
 import { localComputeEnvironment } from "../src/lib/local-compute-policy.mjs";
 import { createBackend, boundedSchema as codexSchema } from "../runtime/chatgpt/backend.mjs";
 import { createDesktopBackend } from "../src/settings/desktop/backend.mjs";
@@ -329,4 +331,118 @@ test("all 8 upstream required-execution Tools accept omitted execution in both D
       await assert.rejects(backend.validateCall(name, { ...args, execution: { threads: 3 } }), /合同/);
     }
   }
+});
+
+test("backend.close() prevents a queued credential read from acquiring a new external lease", async t => {
+  const entry = externalMcp("qiskit_gym");
+  const contract = await externalContract(projectRoot, entry.id);
+  const firstOp = contract.tools[0].name;
+  const readGate = Promise.withResolvers(), started = Promise.withResolvers();
+  let acquires = 0;
+  const sessions = new ExternalSessions({
+    root: projectRoot,
+    connect: async () => { throw new Error("should not connect after close"); },
+  });
+  const backend = createToolBackend({
+    catalog: {
+      root: projectRoot,
+      capabilities: [],
+      providers: [{ key: "qiskit_gym", kind: "external", tools: [{ name: "qiskit_gym_tool" }] }],
+      tools: [{ name: "qiskit_gym_tool", inputSchema: { type: "object", additionalProperties: true } }],
+      secretFields: {},
+    },
+    limits: DEFAULT_BACKEND_LIMITS,
+    connect: async () => { throw new Error("unused"); },
+    createExternal: () => ({
+      validateCall: async () => {},
+      call: (_provider, input, lifecycle) => sessions.call(entry, input, lifecycle),
+      reconcile: () => sessions.reconcile(),
+      close: () => sessions.close(),
+    }),
+  });
+  t.after(() => backend.close().catch(() => {}));
+
+  const call = backend.call(
+    "qiskit_gym_tool",
+    { operation: firstOp, arguments: {} },
+    undefined,
+    async () => true,
+    {},
+    {
+      values: () => { started.resolve(); return readGate.promise; },
+      acquire: async () => { acquires++; return { release: async () => {} }; },
+    },
+  );
+  await started.promise;
+  // Resolve readGate on the same tick right before backend.close() so its
+  // continuation queues ahead of any microtask-deferred external.close().
+  readGate.resolve({});
+  const closing = backend.close();
+  await assert.rejects(call);
+  await closing;
+  assert.equal(acquires, 0, "backend.close() must prevent queued credential reads from invoking acquire()");
+  assert.equal(sessions.sessions.size, 0);
+});
+
+test("backend.close() synchronously snapshots failing external cleanup already in closing set", async t => {
+  const entry = externalMcp("qiskit_gym");
+  const contract = await externalContract(projectRoot, entry.id);
+  const firstOp = contract.tools[0].name;
+  const inTool = Promise.withResolvers(), releaseGate = Promise.withResolvers(), releasing = Promise.withResolvers();
+  const sessions = new ExternalSessions({
+    root: projectRoot,
+    connect: async () => ({
+      client: {
+        listTools: async () => ({ tools: contract.tools }),
+        callTool: async (_req, _schema, { signal }) => new Promise((_resolve, reject) => {
+          inTool.resolve();
+          signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+        }),
+      },
+      close: async () => { throw new Error("subprocess kill EPERM"); },
+    }),
+  });
+  const backend = createToolBackend({
+    catalog: {
+      root: projectRoot,
+      capabilities: [],
+      providers: [{ key: "qiskit_gym", kind: "external", tools: [{ name: "qiskit_gym_tool" }] }],
+      tools: [{ name: "qiskit_gym_tool", inputSchema: { type: "object", additionalProperties: true } }],
+      secretFields: {},
+    },
+    limits: DEFAULT_BACKEND_LIMITS,
+    connect: async () => { throw new Error("unused"); },
+    createExternal: () => ({
+      validateCall: async () => {},
+      call: (_provider, input, lifecycle) => sessions.call(entry, input, lifecycle),
+      reconcile: () => sessions.reconcile(),
+      close: () => sessions.close(),
+    }),
+  });
+  t.after(() => backend.close().catch(() => {}));
+
+  const ac = new AbortController();
+  const call = backend.call(
+    "qiskit_gym_tool",
+    { operation: firstOp, arguments: {} },
+    ac.signal,
+    async () => true,
+    {},
+    {
+      values: async () => ({}),
+      acquire: async () => ({
+        release: () => { releasing.resolve(); return releaseGate.promise; },
+      }),
+    },
+  );
+  await inTool.promise;
+  ac.abort(new Error("caller cancel"));
+  await releasing.promise;
+  releaseGate.resolve();
+  // Advance one microtask: session.closing is still in sessions.closing, with
+  // its .finally deletion queued on the next microtask.
+  await Promise.resolve();
+  assert.equal(sessions.closing.size, 1);
+  await assert.rejects(backend.close(), /MCP 连接回收失败/);
+  await assert.rejects(call);
 });

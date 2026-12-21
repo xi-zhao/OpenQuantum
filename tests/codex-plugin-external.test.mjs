@@ -494,6 +494,26 @@ test("Agent close prevents an operation awaiting credentials from opening a new 
   assert.equal(f.pool.sessions.size, 0); assert.equal(f.leases(), 0); assert.equal(f.calls.length, 0);
 });
 
+test("caller abort during credential read never creates a session or acquires a lease", async t => {
+  const gate = Promise.withResolvers(), started = Promise.withResolvers();
+  let acquires = 0;
+  const f = await poolFixture(t);
+  const controller = new AbortController();
+  const pending = f.pool.call(f.entry, { operation: "list_bindings_tool", arguments: {} }, {
+    ...f.options,
+    signal: controller.signal,
+    values: async () => { started.resolve(); await gate.promise; return {}; },
+    acquire: async () => { acquires++; return f.options.acquire(); },
+  });
+  await started.promise;
+  controller.abort(new Error("caller cancelled"));
+  gate.resolve();
+  await assert.rejects(pending, /caller cancelled/);
+  assert.equal(acquires, 0, "aborted call must not acquire an environment lease after readValues");
+  assert.equal(f.pool.sessions.size, 0);
+  assert.equal(f.leases(), 0);
+});
+
 test("invalid schemas and account/secret arguments fail before connection or credential reads", async () => {
   const entry = externalMcp("qpanda_runtime");
   await assert.rejects(validateExternal(root, entry, { operation: "setup_origin_quantum_account_tool", arguments: { api_key: "fixture" } }), /账户配置/);

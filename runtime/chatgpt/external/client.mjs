@@ -180,8 +180,10 @@ export class ExternalSessions {
     if (input.operation === "close_session") { await this.drop(session); return { content: [{ type: "text", text: entry.id === "qpanda_runtime"
       ? "本地 MCP 会话已关闭；已提交的云端任务没有取消，可能继续运行。" : "MCP 会话与计算进程已关闭" }] }; }
     const currentValues = await readValues();
-    // Validation, policy and credential reads can yield while the Agent closes.
+    // Validation, policy and credential reads can yield while the Agent closes
+    // or the caller aborts. Check both before allocating a session or lease.
     if (this.closed) throw new Error("MCP 连接已关闭");
+    signal?.throwIfAborted();
     if (session && (session.generation !== generation(entry, currentValues)
         || (session.authenticated && credentialGeneration(currentValues) !== session.authenticated))) {
       await this.drop(session); throw new Error("MCP 配置或凭据已变化；旧会话已关闭，请重新开始");
