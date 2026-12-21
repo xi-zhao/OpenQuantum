@@ -3,35 +3,28 @@
  * Formal model of OpenQuantum's shared Tool Backend shutdown and persistent
  * external MCP session lifecycle (STATE_LIFECYCLES.md protocols C01 + C02).
  *
- * Covered source code (sync baseline 67bd1c26):
- *   - src/lib/tool-backend.mjs:78-152
+ * Covered source code (sync commit 9dad92bc):
+ *   - src/lib/tool-backend.mjs:78-158
  *       createToolBackend (call, reconcileExternal, close, calls drain Map,
- *       closePromise microtask scheduling and synchronous controller.abort())
- *   - runtime/chatgpt/external/client.mjs:126-267
- *       ExternalSessions (drop, reconcile, call, #call, close, sessions Map,
+ *       synchronous external.close() inside try/catch before controller.abort())
+ *   - runtime/chatgpt/external/client.mjs:126-269
+ *       ExternalSessions (drop, reconcile, call, #call with post-readValues
+ *       this.closed and signal.throwIfAborted() guards, close, sessions Map,
  *       closing Set, session.opening/closing/lease/close ordering)
  *
  * Bounds:
  *   - One external persistent call (`ext`) sharing one ExternalSessions instance
  *     with up to one session (`s`), plus one concurrent ordinary (non-external)
  *     call (`ord`), both sharing `limits.concurrentCalls = 2`.
- *   - Microtask deferral window (`deferTicks \in {0, 1}`): models the real V8
- *     FIFO microtask gap in `tool-backend.mjs:139-146` where `close()` aborts
- *     `calls` synchronously while scheduling `external.close()` two microtask
- *     hops later (`Promise.resolve().then(async () => Promise.resolve().then(...))`).
- *     At most one already-queued continuation (`ExtAfterReadValues`,
- *     `DropReleaseLease`, `SessAcquireOk/Fail`, or `OrdCloseClientOk/Fail`) may
- *     drain before `BackendCloseRunExternal` executes; a multi-await chain
- *     started inside `BackendCloseStart` cannot outrun it.
  *   - Nondeterministic caller abort, policy/credential revocation (reconcile),
  *     and adapter/session/lease cleanup failures.
  *
  * Every action corresponds to one indivisible synchronous block between awaits
- * (or one microtask step) in the real Node.js implementation.
+ * in the real Node.js implementation.
  *)
 EXTENDS Naturals
 
-BackendClosePcs == {"open", "microtask_pending", "awaiting", "closed_ok", "closed_err"}
+BackendClosePcs == {"open", "awaiting", "closed_ok", "closed_err"}
 ExtClosePcs == {"open", "awaiting", "ok", "err"}
 OrdPcs == {"idle", "auth", "connecting", "in_call", "closing", "done"}
 OrdOutcomes == {"none", "pending", "ok", "err"}
@@ -41,9 +34,8 @@ OpeningPcs == {"none", "acquiring", "connecting", "done", "failed"}
 DropPcs == {"none", "await_opening", "closing_client", "releasing_lease", "settled_ok", "settled_err"}
 
 VARIABLES
-  \* src/lib/tool-backend.mjs:62-64, 136-149
+  \* src/lib/tool-backend.mjs:62-64, 136-155
   backendClosePc,    \* BackendClosePcs: closePromise lifecycle
-  deferTicks,        \* 0..1: remaining pre-queued microtask turns before external.close() runs
   drainingOrd,       \* BOOLEAN: ordinary call snapshotted in draining = [...calls.values()]
   drainingExt,       \* BOOLEAN: external call snapshotted in draining = [...calls.values()]
   ordDrainOutcome,   \* OrdOutcomes: ordinary call drain promise outcome
@@ -54,13 +46,13 @@ VARIABLES
   ordAborted,        \* BOOLEAN: controller.signal.aborted
   ordClientOpen,     \* BOOLEAN: connect() returned client and client.close() not yet finished
 
-  \* External call in tool-backend.mjs:78-104 + runtime/chatgpt/external/client.mjs:176-247
+  \* External call in tool-backend.mjs:78-104 + runtime/chatgpt/external/client.mjs:176-249
   extPc,             \* ExtPcs
   extAborted,        \* BOOLEAN: combined AbortSignal aborted (from backend.close() or caller)
   extAbortListener,  \* BOOLEAN: signal.addEventListener("abort", abort, { once: true }) active
 
-  \* ExternalSessions state in runtime/chatgpt/external/client.mjs:126-255
-  extClosed,         \* BOOLEAN: this.closed (set when external.close() executes)
+  \* ExternalSessions state in runtime/chatgpt/external/client.mjs:126-257
+  extClosed,         \* BOOLEAN: this.closed (set synchronously when external.close() executes)
   extClosePc,        \* ExtClosePcs
   extCloseWatched,   \* BOOLEAN: external.close() captured session in active or this.closing
   sessInMap,         \* BOOLEAN: this.sessions.has(s)
@@ -81,7 +73,7 @@ VARIABLES
   shutdownOrdCleanupFailed      \* Ghost: an ordinary call snapshotted by shutdown failed client.close()
 
 vars == <<
-  backendClosePc, deferTicks, drainingOrd, drainingExt, ordDrainOutcome, extDrainOutcome,
+  backendClosePc, drainingOrd, drainingExt, ordDrainOutcome, extDrainOutcome,
   ordPc, ordAborted, ordClientOpen,
   extPc, extAborted, extAbortListener,
   extClosed, extClosePc, extCloseWatched,
@@ -95,21 +87,10 @@ vars == <<
 OrdInCalls == ordPc \in {"auth", "connecting", "in_call", "closing"}
 ExtInCalls == extPc \in {"auth_backend", "ext_read_values", "opening", "in_call", "catching_drop"}
 BackendClosing == backendClosePc # "open"
-InMicrotaskWindow == backendClosePc = "microtask_pending"
 SessionLiveOrClosing == sessInMap \/ sessInClosingSet
-
-\* Actions that represent a single already-queued microtask continuation may run
-\* once during `microtask_pending` (decrementing `deferTicks` from 1 to 0);
-\* actions that require fresh I/O or multi-hop chains only run outside that window.
-AllowPreQueuedMicrotask ==
-  ~InMicrotaskWindow \/ deferTicks > 0
-
-ConsumeDeferTick ==
-  IF InMicrotaskWindow THEN deferTicks - 1 ELSE deferTicks
 
 Init ==
   /\ backendClosePc = "open"
-  /\ deferTicks = 0
   /\ drainingOrd = FALSE
   /\ drainingExt = FALSE
   /\ ordDrainOutcome = "none"
@@ -148,7 +129,7 @@ OrdCallAdmit ==
   /\ ordPc' = "auth"
   /\ ordDrainOutcome' = "pending"
   /\ UNCHANGED <<
-       backendClosePc, deferTicks, drainingOrd, drainingExt, extDrainOutcome,
+       backendClosePc, drainingOrd, drainingExt, extDrainOutcome,
        ordAborted, ordClientOpen,
        extPc, extAborted, extAbortListener,
        extClosed, extClosePc, extCloseWatched,
@@ -160,7 +141,6 @@ OrdCallAdmit ==
      >>
 
 OrdAuthorizeAndConnect ==
-  /\ ~InMicrotaskWindow
   /\ ordPc = "auth"
   /\ IF policyRevoked \/ ordAborted THEN
        /\ ordPc' = "done"
@@ -169,7 +149,7 @@ OrdAuthorizeAndConnect ==
        /\ ordPc' = "connecting"
        /\ UNCHANGED ordDrainOutcome
   /\ UNCHANGED <<
-       backendClosePc, deferTicks, drainingOrd, drainingExt, extDrainOutcome,
+       backendClosePc, drainingOrd, drainingExt, extDrainOutcome,
        ordAborted, ordClientOpen,
        extPc, extAborted, extAbortListener,
        extClosed, extClosePc, extCloseWatched,
@@ -181,12 +161,11 @@ OrdAuthorizeAndConnect ==
      >>
 
 OrdConnectSucceed ==
-  /\ ~InMicrotaskWindow
   /\ ordPc = "connecting"
   /\ ordClientOpen' = TRUE
   /\ ordPc' = IF ordAborted THEN "closing" ELSE "in_call"
   /\ UNCHANGED <<
-       backendClosePc, deferTicks, drainingOrd, drainingExt, ordDrainOutcome, extDrainOutcome,
+       backendClosePc, drainingOrd, drainingExt, ordDrainOutcome, extDrainOutcome,
        ordAborted,
        extPc, extAborted, extAbortListener,
        extClosed, extClosePc, extCloseWatched,
@@ -198,12 +177,11 @@ OrdConnectSucceed ==
      >>
 
 OrdConnectFail ==
-  /\ ~InMicrotaskWindow
   /\ ordPc = "connecting"
   /\ ordPc' = "done"
   /\ ordDrainOutcome' = "ok"
   /\ UNCHANGED <<
-       backendClosePc, deferTicks, drainingOrd, drainingExt, extDrainOutcome,
+       backendClosePc, drainingOrd, drainingExt, extDrainOutcome,
        ordAborted, ordClientOpen,
        extPc, extAborted, extAbortListener,
        extClosed, extClosePc, extCloseWatched,
@@ -215,11 +193,10 @@ OrdConnectFail ==
      >>
 
 OrdCallFinish ==
-  /\ ~InMicrotaskWindow
   /\ ordPc = "in_call"
   /\ ordPc' = "closing"
   /\ UNCHANGED <<
-       backendClosePc, deferTicks, drainingOrd, drainingExt, ordDrainOutcome, extDrainOutcome,
+       backendClosePc, drainingOrd, drainingExt, ordDrainOutcome, extDrainOutcome,
        ordAborted, ordClientOpen,
        extPc, extAborted, extAbortListener,
        extClosed, extClosePc, extCloseWatched,
@@ -231,9 +208,7 @@ OrdCallFinish ==
      >>
 
 OrdCloseClientOk ==
-  /\ AllowPreQueuedMicrotask
   /\ ordPc = "closing"
-  /\ deferTicks' = ConsumeDeferTick
   /\ ordClientOpen' = FALSE
   /\ ordPc' = "done"
   /\ ordDrainOutcome' = "ok"
@@ -250,9 +225,7 @@ OrdCloseClientOk ==
      >>
 
 OrdCloseClientFail ==
-  /\ AllowPreQueuedMicrotask
   /\ ordPc = "closing"
-  /\ deferTicks' = ConsumeDeferTick
   /\ ordClientOpen' = FALSE
   /\ ordPc' = "done"
   /\ ordDrainOutcome' = "err"
@@ -270,7 +243,7 @@ OrdCloseClientFail ==
      >>
 
 \* ---------------------------------------------------------------------------
-\* 2. External tool call (tool-backend.mjs:78-104 + external/client.mjs:176-247)
+\* 2. External tool call (tool-backend.mjs:78-104 + external/client.mjs:176-249)
 \* ---------------------------------------------------------------------------
 
 ExtCallAdmit ==
@@ -279,7 +252,7 @@ ExtCallAdmit ==
   /\ extPc' = "auth_backend"
   /\ extDrainOutcome' = "pending"
   /\ UNCHANGED <<
-       backendClosePc, deferTicks, drainingOrd, drainingExt, ordDrainOutcome,
+       backendClosePc, drainingOrd, drainingExt, ordDrainOutcome,
        ordPc, ordAborted, ordClientOpen,
        extAborted, extAbortListener,
        extClosed, extClosePc, extCloseWatched,
@@ -294,7 +267,6 @@ ExtCallAdmit ==
 \* enters ExternalSessions.#call:177-187 (this.closed check, validate,
 \* authorize, then awaits readValues()).
 ExtEnterReadValues ==
-  /\ ~InMicrotaskWindow
   /\ extPc = "auth_backend"
   /\ IF policyRevoked \/ extAborted \/ extClosed THEN
        /\ extPc' = "done"
@@ -303,7 +275,7 @@ ExtEnterReadValues ==
        /\ extPc' = "ext_read_values"
        /\ UNCHANGED extDrainOutcome
   /\ UNCHANGED <<
-       backendClosePc, deferTicks, drainingOrd, drainingExt, ordDrainOutcome,
+       backendClosePc, drainingOrd, drainingExt, ordDrainOutcome,
        ordPc, ordAborted, ordClientOpen,
        extAborted, extAbortListener,
        extClosed, extClosePc, extCloseWatched,
@@ -315,10 +287,9 @@ ExtEnterReadValues ==
      >>
 
 \* Caller aborts its own signal before backend.close() runs.
-\* If the abort listener at client.mjs:201 is attached, drop(session) runs
+\* If the abort listener at client.mjs:203 is attached, drop(session) runs
 \* synchronously inside the abort event dispatch.
 ExtCallerAbort ==
-  /\ ~InMicrotaskWindow
   /\ ExtInCalls
   /\ ~extAborted
   /\ extAborted' = TRUE
@@ -334,7 +305,7 @@ ExtCallerAbort ==
      ELSE
        UNCHANGED <<extAbortListener, sessInMap, sessCtrlAborted, sessDropPc, sessInClosingSet>>
   /\ UNCHANGED <<
-       backendClosePc, deferTicks, drainingOrd, drainingExt, ordDrainOutcome, extDrainOutcome,
+       backendClosePc, drainingOrd, drainingExt, ordDrainOutcome, extDrainOutcome,
        ordPc, ordAborted, ordClientOpen,
        extPc,
        extClosed, extClosePc, extCloseWatched,
@@ -345,16 +316,12 @@ ExtCallerAbort ==
        shutdownExtDropFailed, shutdownOrdCleanupFailed
      >>
 
-\* client.mjs:189-214: synchronous block immediately after `await readValues()`.
-\* Note: line 189 checks `if (this.closed)` but does NOT check `signal.aborted`.
-\* Line 201 attaches `abort` listener (a no-op if signal is already aborted).
-\* Line 205-206 invokes `acquire()` synchronously BEFORE line 213 aborts
-\* `session.controller` when `signal.aborted` is true.
+\* client.mjs:189-216: synchronous block immediately after `await readValues()`.
+\* Checks both `this.closed` and `signal?.throwIfAborted()` before allocating a
+\* session or invoking `acquire()`.
 ExtAfterReadValues ==
-  /\ AllowPreQueuedMicrotask
   /\ extPc = "ext_read_values"
-  /\ deferTicks' = ConsumeDeferTick
-  /\ IF extClosed THEN
+  /\ IF extClosed \/ extAborted THEN
        /\ extPc' = "done"
        /\ extDrainOutcome' = "ok"
        /\ UNCHANGED <<
@@ -364,9 +331,9 @@ ExtAfterReadValues ==
      ELSE
        /\ sessInMap' = TRUE
        /\ sessBusy' = TRUE
-       /\ extAbortListener' = ~extAborted
+       /\ extAbortListener' = TRUE
        /\ sessOpeningPc' = "acquiring"
-       /\ sessCtrlAborted' = extAborted
+       /\ sessCtrlAborted' = FALSE
        /\ acquiredAfterAbortOrClose' = (acquiredAfterAbortOrClose \/ extAborted \/ BackendClosing)
        /\ extPc' = "opening"
        /\ UNCHANGED extDrainOutcome
@@ -381,12 +348,10 @@ ExtAfterReadValues ==
        leaseReleasedBeforeClose, shutdownExtDropFailed, shutdownOrdCleanupFailed
      >>
 
-\* client.mjs:206-208: acquire() resolves and sets session.lease, then checks
+\* client.mjs:208-210: acquire() resolves and sets session.lease, then checks
 \* session.controller.signal.throwIfAborted() before calling this.connect().
 SessAcquireOk ==
-  /\ AllowPreQueuedMicrotask
   /\ sessOpeningPc = "acquiring"
-  /\ deferTicks' = ConsumeDeferTick
   /\ sessLeaseHeld' = TRUE
   /\ sessOpeningPc' = IF sessCtrlAborted THEN "failed" ELSE "connecting"
   /\ UNCHANGED <<
@@ -402,9 +367,7 @@ SessAcquireOk ==
      >>
 
 SessAcquireFail ==
-  /\ AllowPreQueuedMicrotask
   /\ sessOpeningPc = "acquiring"
-  /\ deferTicks' = ConsumeDeferTick
   /\ sessOpeningPc' = "failed"
   /\ UNCHANGED <<
        backendClosePc, drainingOrd, drainingExt, ordDrainOutcome, extDrainOutcome,
@@ -418,16 +381,15 @@ SessAcquireFail ==
        shutdownExtDropFailed, shutdownOrdCleanupFailed
      >>
 
-\* client.mjs:208-211: connect() succeeds (assigning session.client/close) and
+\* client.mjs:210-213: connect() succeeds (assigning session.client/close) and
 \* listTools matches contract.
 SessConnectOk ==
-  /\ ~InMicrotaskWindow
   /\ sessOpeningPc = "connecting"
   /\ ~sessCtrlAborted
   /\ sessClientOpen' = TRUE
   /\ sessOpeningPc' = "done"
   /\ UNCHANGED <<
-       backendClosePc, deferTicks, drainingOrd, drainingExt, ordDrainOutcome, extDrainOutcome,
+       backendClosePc, drainingOrd, drainingExt, ordDrainOutcome, extDrainOutcome,
        ordPc, ordAborted, ordClientOpen,
        extPc, extAborted, extAbortListener,
        extClosed, extClosePc, extCloseWatched,
@@ -441,11 +403,10 @@ SessConnectOk ==
 \* connect() fails (or aborts inside connectExternal, which cleans up its own
 \* partial transport/client before rethrowing), or listTools fails after connect.
 SessConnectFail ==
-  /\ ~InMicrotaskWindow
   /\ sessOpeningPc = "connecting"
   /\ sessOpeningPc' = "failed"
   /\ UNCHANGED <<
-       backendClosePc, deferTicks, drainingOrd, drainingExt, ordDrainOutcome, extDrainOutcome,
+       backendClosePc, drainingOrd, drainingExt, ordDrainOutcome, extDrainOutcome,
        ordPc, ordAborted, ordClientOpen,
        extPc, extAborted, extAbortListener,
        extClosed, extClosePc, extCloseWatched,
@@ -456,10 +417,9 @@ SessConnectFail ==
        shutdownExtDropFailed, shutdownOrdCleanupFailed
      >>
 
-\* client.mjs:214-230: #call resumes after `await session.opening`.
+\* client.mjs:216-232: #call resumes after `await session.opening`.
 \* On failure, abort, or revoked authorization, enters `catch { await this.drop(session) }`.
 ExtAfterOpening ==
-  /\ ~InMicrotaskWindow
   /\ extPc = "opening"
   /\ sessOpeningPc \in {"done", "failed"}
   /\ IF sessOpeningPc = "failed" \/ extAborted \/ sessCtrlAborted \/ policyRevoked THEN
@@ -475,7 +435,7 @@ ExtAfterOpening ==
        /\ extPc' = "in_call"
        /\ UNCHANGED <<sessInMap, sessCtrlAborted, sessDropPc, sessInClosingSet>>
   /\ UNCHANGED <<
-       backendClosePc, deferTicks, drainingOrd, drainingExt, ordDrainOutcome, extDrainOutcome,
+       backendClosePc, drainingOrd, drainingExt, ordDrainOutcome, extDrainOutcome,
        ordPc, ordAborted, ordClientOpen,
        extAborted, extAbortListener,
        extClosed, extClosePc, extCloseWatched,
@@ -486,9 +446,8 @@ ExtAfterOpening ==
        shutdownExtDropFailed, shutdownOrdCleanupFailed
      >>
 
-\* client.mjs:231-246: persistent call succeeds; session stays open & idle in sessions.
+\* client.mjs:233-248: persistent call succeeds; session stays open & idle in sessions.
 ExtCallSucceedPersistent ==
-  /\ ~InMicrotaskWindow
   /\ extPc = "in_call"
   /\ ~extAborted
   /\ ~sessCtrlAborted
@@ -497,7 +456,7 @@ ExtCallSucceedPersistent ==
   /\ sessBusy' = FALSE
   /\ extAbortListener' = FALSE
   /\ UNCHANGED <<
-       backendClosePc, deferTicks, drainingOrd, drainingExt, ordDrainOutcome,
+       backendClosePc, drainingOrd, drainingExt, ordDrainOutcome,
        ordPc, ordAborted, ordClientOpen,
        extAborted,
        extClosed, extClosePc, extCloseWatched,
@@ -508,9 +467,8 @@ ExtCallSucceedPersistent ==
        shutdownExtDropFailed, shutdownOrdCleanupFailed
      >>
 
-\* client.mjs:231-245: callTool fails or aborts; catch calls await this.drop(session).
+\* client.mjs:233-247: callTool fails or aborts; catch calls await this.drop(session).
 ExtCallFailOrAbort ==
-  /\ ~InMicrotaskWindow
   /\ extPc = "in_call"
   /\ extPc' = "catching_drop"
   /\ IF sessDropPc = "none" THEN
@@ -521,7 +479,7 @@ ExtCallFailOrAbort ==
      ELSE
        UNCHANGED <<sessInMap, sessCtrlAborted, sessDropPc, sessInClosingSet>>
   /\ UNCHANGED <<
-       backendClosePc, deferTicks, drainingOrd, drainingExt, ordDrainOutcome, extDrainOutcome,
+       backendClosePc, drainingOrd, drainingExt, ordDrainOutcome, extDrainOutcome,
        ordPc, ordAborted, ordClientOpen,
        extAborted, extAbortListener,
        extClosed, extClosePc, extCloseWatched,
@@ -532,11 +490,10 @@ ExtCallFailOrAbort ==
        shutdownExtDropFailed, shutdownOrdCleanupFailed
      >>
 
-\* client.mjs:245-246 + tool-backend.mjs:120-132: await this.drop(session) finishes;
+\* client.mjs:247-248 + tool-backend.mjs:120-132: await this.drop(session) finishes;
 \* finally clears session.busy, removes abort listener, deletes controller from calls,
 \* and resolves drain with `undefined` (client is undefined for external calls).
 ExtCatchDropDone ==
-  /\ ~InMicrotaskWindow
   /\ extPc = "catching_drop"
   /\ sessDropPc \in {"settled_ok", "settled_err"}
   /\ extPc' = "done"
@@ -544,7 +501,7 @@ ExtCatchDropDone ==
   /\ sessBusy' = FALSE
   /\ extAbortListener' = FALSE
   /\ UNCHANGED <<
-       backendClosePc, deferTicks, drainingOrd, drainingExt, ordDrainOutcome,
+       backendClosePc, drainingOrd, drainingExt, ordDrainOutcome,
        ordPc, ordAborted, ordClientOpen,
        extAborted,
        extClosed, extClosePc, extCloseWatched,
@@ -561,12 +518,11 @@ ExtCatchDropDone ==
 
 \* Line 139: await session.opening?.catch(() => {})
 DropAwaitOpening ==
-  /\ ~InMicrotaskWindow
   /\ sessDropPc = "await_opening"
   /\ sessOpeningPc \in {"none", "done", "failed"}
   /\ sessDropPc' = IF sessClientOpen THEN "closing_client" ELSE "releasing_lease"
   /\ UNCHANGED <<
-       backendClosePc, deferTicks, drainingOrd, drainingExt, ordDrainOutcome, extDrainOutcome,
+       backendClosePc, drainingOrd, drainingExt, ordDrainOutcome, extDrainOutcome,
        ordPc, ordAborted, ordClientOpen,
        extPc, extAborted, extAbortListener,
        extClosed, extClosePc, extCloseWatched,
@@ -579,12 +535,11 @@ DropAwaitOpening ==
 
 \* Line 140: session.close() succeeds
 DropCloseClientOk ==
-  /\ ~InMicrotaskWindow
   /\ sessDropPc = "closing_client"
   /\ sessClientOpen' = FALSE
   /\ sessDropPc' = "releasing_lease"
   /\ UNCHANGED <<
-       backendClosePc, deferTicks, drainingOrd, drainingExt, ordDrainOutcome, extDrainOutcome,
+       backendClosePc, drainingOrd, drainingExt, ordDrainOutcome, extDrainOutcome,
        ordPc, ordAborted, ordClientOpen,
        extPc, extAborted, extAbortListener,
        extClosed, extClosePc, extCloseWatched,
@@ -597,13 +552,12 @@ DropCloseClientOk ==
 
 \* Line 140: session.close() throws; finally still runs session.lease.release()
 DropCloseClientFail ==
-  /\ ~InMicrotaskWindow
   /\ sessDropPc = "closing_client"
   /\ sessClientOpen' = FALSE
   /\ sessDropErr' = TRUE
   /\ sessDropPc' = "releasing_lease"
   /\ UNCHANGED <<
-       backendClosePc, deferTicks, drainingOrd, drainingExt, ordDrainOutcome, extDrainOutcome,
+       backendClosePc, drainingOrd, drainingExt, ordDrainOutcome, extDrainOutcome,
        ordPc, ordAborted, ordClientOpen,
        extPc, extAborted, extAbortListener,
        extClosed, extClosePc, extCloseWatched,
@@ -616,14 +570,9 @@ DropCloseClientFail ==
 
 \* Line 140 + 145: finally { await session.lease?.release() } settles, then
 \* `.finally(() => this.closing.delete(session.closing))` removes it from `this.closing`.
-\* If `sessDropPc` was already in `"releasing_lease"` when `backend.close()` was called,
-\* its `.finally` continuation can run on microtask 1 before deferred `external.close()`
-\* runs on microtask 2.
 DropReleaseLease(releaseFailed) ==
-  /\ AllowPreQueuedMicrotask
   /\ sessDropPc = "releasing_lease"
   /\ releaseFailed \in (IF sessLeaseHeld THEN {FALSE, TRUE} ELSE {FALSE})
-  /\ deferTicks' = ConsumeDeferTick
   /\ leaseReleasedBeforeClose' =
        (leaseReleasedBeforeClose \/ (sessLeaseHeld /\ (sessOpeningPc \in {"acquiring", "connecting"} \/ sessClientOpen)))
   /\ sessLeaseHeld' = FALSE
@@ -647,11 +596,10 @@ DropReleaseLease(releaseFailed) ==
 \* ---------------------------------------------------------------------------
 
 PolicyRevoke ==
-  /\ ~InMicrotaskWindow
   /\ ~policyRevoked
   /\ policyRevoked' = TRUE
   /\ UNCHANGED <<
-       backendClosePc, deferTicks, drainingOrd, drainingExt, ordDrainOutcome, extDrainOutcome,
+       backendClosePc, drainingOrd, drainingExt, ordDrainOutcome, extDrainOutcome,
        ordPc, ordAborted, ordClientOpen,
        extPc, extAborted, extAbortListener,
        extClosed, extClosePc, extCloseWatched,
@@ -662,7 +610,6 @@ PolicyRevoke ==
      >>
 
 ReconcileDropSession ==
-  /\ ~InMicrotaskWindow
   /\ sessInMap
   /\ (policyRevoked \/ ~sessBusy)
   /\ sessDropPc = "none"
@@ -671,7 +618,7 @@ ReconcileDropSession ==
   /\ sessDropPc' = "await_opening"
   /\ sessInClosingSet' = TRUE
   /\ UNCHANGED <<
-       backendClosePc, deferTicks, drainingOrd, drainingExt, ordDrainOutcome, extDrainOutcome,
+       backendClosePc, drainingOrd, drainingExt, ordDrainOutcome, extDrainOutcome,
        ordPc, ordAborted, ordClientOpen,
        extPc, extAborted, extAbortListener,
        extClosed, extClosePc, extCloseWatched,
@@ -683,55 +630,26 @@ ReconcileDropSession ==
      >>
 
 \* ---------------------------------------------------------------------------
-\* 5. Shared backend shutdown (tool-backend.mjs:136-149 + client.mjs:248-255)
+\* 5. Shared backend shutdown (tool-backend.mjs:136-155 + client.mjs:250-257)
 \* ---------------------------------------------------------------------------
 
-\* tool-backend.mjs:136-148 synchronous body of backend.close():
+\* tool-backend.mjs:136-155 synchronous body of backend.close():
 \*   1. Snapshots draining = [...calls.values()]
-\*   2. Queues external.close() inside Promise.resolve().then(...) (2 microtasks away)
-\*   3. Synchronously calls controller.abort() for every entry in calls,
-\*      which synchronously fires any attached external abort listener -> drop(session)!
+\*   2. Invokes external.close() synchronously inside try/catch, which sets
+\*      external.closed = true, drops any active session, and snapshots
+\*      [...active, ...this.closing] before any microtask can delete from closing
+\*   3. Synchronously calls controller.abort() for every entry in calls
 BackendCloseStart ==
   /\ backendClosePc = "open"
-  /\ backendClosePc' = "microtask_pending"
-  /\ deferTicks' = 1
+  /\ backendClosePc' = "awaiting"
   /\ drainingOrd' = OrdInCalls
   /\ drainingExt' = ExtInCalls
   /\ ordAborted' = (ordAborted \/ OrdInCalls)
   /\ extAborted' = (extAborted \/ ExtInCalls)
-  /\ IF ExtInCalls /\ extAbortListener THEN
-       /\ extAbortListener' = FALSE
-       /\ IF sessDropPc = "none" THEN
-            /\ sessInMap' = FALSE
-            /\ sessCtrlAborted' = TRUE
-            /\ sessDropPc' = "await_opening"
-            /\ sessInClosingSet' = TRUE
-          ELSE
-            UNCHANGED <<sessInMap, sessCtrlAborted, sessDropPc, sessInClosingSet>>
-     ELSE
-       UNCHANGED <<extAbortListener, sessInMap, sessCtrlAborted, sessDropPc, sessInClosingSet>>
-  /\ UNCHANGED <<
-       ordDrainOutcome, extDrainOutcome,
-       ordPc, ordClientOpen,
-       extPc,
-       extClosed, extClosePc, extCloseWatched,
-       sessOpeningPc, sessLeaseHeld, sessClientOpen,
-       sessDropErr, sessBusy,
-       policyRevoked,
-       acquiredAfterAbortOrClose, leaseReleasedBeforeClose,
-       shutdownExtDropFailed, shutdownOrdCleanupFailed
-     >>
-
-\* tool-backend.mjs:142 + client.mjs:248-255: deferred microtask executes
-\* external.close(), sets this.closed = true, drops any remaining active
-\* session in this.sessions, and snapshots [...active, ...this.closing].
-BackendCloseRunExternal ==
-  /\ backendClosePc = "microtask_pending"
-  /\ backendClosePc' = "awaiting"
-  /\ deferTicks' = 0
   /\ extClosed' = TRUE
   /\ extClosePc' = "awaiting"
   /\ extCloseWatched' = SessionLiveOrClosing
+  /\ extAbortListener' = IF ExtInCalls THEN FALSE ELSE extAbortListener
   /\ IF sessInMap /\ sessDropPc = "none" THEN
        /\ sessInMap' = FALSE
        /\ sessCtrlAborted' = TRUE
@@ -740,9 +658,9 @@ BackendCloseRunExternal ==
      ELSE
        UNCHANGED <<sessInMap, sessCtrlAborted, sessDropPc, sessInClosingSet>>
   /\ UNCHANGED <<
-       drainingOrd, drainingExt, ordDrainOutcome, extDrainOutcome,
-       ordPc, ordAborted, ordClientOpen,
-       extPc, extAborted, extAbortListener,
+       ordDrainOutcome, extDrainOutcome,
+       ordPc, ordClientOpen,
+       extPc,
        sessOpeningPc, sessLeaseHeld, sessClientOpen,
        sessDropErr, sessBusy,
        policyRevoked,
@@ -750,13 +668,13 @@ BackendCloseRunExternal ==
        shutdownExtDropFailed, shutdownOrdCleanupFailed
      >>
 
-\* client.mjs:252-254: external.close() settles after Promise.allSettled([...active, ...this.closing]).
+\* client.mjs:254-256: external.close() settles after Promise.allSettled([...active, ...this.closing]).
 ExternalCloseFinish ==
   /\ extClosePc = "awaiting"
   /\ (~extCloseWatched \/ sessDropPc \in {"settled_ok", "settled_err"})
   /\ extClosePc' = IF extCloseWatched /\ sessDropPc = "settled_err" THEN "err" ELSE "ok"
   /\ UNCHANGED <<
-       backendClosePc, deferTicks, drainingOrd, drainingExt, ordDrainOutcome, extDrainOutcome,
+       backendClosePc, drainingOrd, drainingExt, ordDrainOutcome, extDrainOutcome,
        ordPc, ordAborted, ordClientOpen,
        extPc, extAborted, extAbortListener,
        extClosed, extCloseWatched,
@@ -767,7 +685,7 @@ ExternalCloseFinish ==
        shutdownExtDropFailed, shutdownOrdCleanupFailed
      >>
 
-\* tool-backend.mjs:143-146: backend.close() settles after Promise.all([externalCleanup, ...draining]).
+\* tool-backend.mjs:149-153: backend.close() settles after Promise.all([externalCleanup, ...draining]).
 BackendCloseFinish ==
   /\ backendClosePc = "awaiting"
   /\ extClosePc \in {"ok", "err"}
@@ -776,7 +694,7 @@ BackendCloseFinish ==
   /\ LET hasErr == (extClosePc = "err") \/ (drainingOrd /\ ordDrainOutcome = "err") IN
      backendClosePc' = IF hasErr THEN "closed_err" ELSE "closed_ok"
   /\ UNCHANGED <<
-       deferTicks, drainingOrd, drainingExt, ordDrainOutcome, extDrainOutcome,
+       drainingOrd, drainingExt, ordDrainOutcome, extDrainOutcome,
        ordPc, ordAborted, ordClientOpen,
        extPc, extAborted, extAbortListener,
        extClosed, extClosePc, extCloseWatched,
@@ -821,7 +739,6 @@ Next ==
   \/ PolicyRevoke
   \/ ReconcileDropSession
   \/ BackendCloseStart
-  \/ BackendCloseRunExternal
   \/ ExternalCloseFinish
   \/ BackendCloseFinish
   \/ Done
@@ -834,7 +751,6 @@ Spec == Init /\ [][Next]_vars
 
 TypeOK ==
   /\ backendClosePc \in BackendClosePcs
-  /\ deferTicks \in {0, 1}
   /\ drainingOrd \in BOOLEAN
   /\ drainingExt \in BOOLEAN
   /\ ordDrainOutcome \in OrdOutcomes
