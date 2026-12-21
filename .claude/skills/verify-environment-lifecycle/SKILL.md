@@ -14,7 +14,7 @@ This skill checks every reachable interleaving (within the stated bounds) of Ope
 
 ## Sync Status and Coverage Record
 
-- **Last confirmed sync commit**: `7b33d6e41620d225e283a1cb071a2153622cbfac`
+- **Last confirmed sync commit**: `06a7ee0d896fe614de2646c77a4f25d858b5e6a3`
 - **Model**: [EnvironmentLifecycle.tla](../../../verification/environment-lifecycle/EnvironmentLifecycle.tla)
 - **Config**: [EnvironmentLifecycle.cfg](../../../verification/environment-lifecycle/EnvironmentLifecycle.cfg)
 - **Plain-language view**: [EnvironmentLifecycle.view.mjs](../../../verification/environment-lifecycle/EnvironmentLifecycle.view.mjs)
@@ -22,7 +22,7 @@ This skill checks every reachable interleaving (within the stated bounds) of Ope
 
 ### Covered Files and Functions
 
-Run `git diff --name-only 7b33d6e41620d225e283a1cb071a2153622cbfac..HEAD` (plus working tree `git status --short`). This check applies whenever a change touches any of the files or functions below, or any new caller that writes `installations/<id>.json` or mutates `ownedJobs`, `leases`, `record.job`, or `record.check`:
+Run `git diff --name-only 06a7ee0d896fe614de2646c77a4f25d858b5e6a3..HEAD` (plus working tree `git status --short`). This check applies whenever a change touches any of the files or functions below, or any new caller that writes `installations/<id>.json` or mutates `ownedJobs`, `leases`, `record.job`, or `record.check`:
 
 - [src/settings/codex/environments.mjs](../../../src/settings/codex/environments.mjs)
   - `runningJob`, `jobAlive`, `Environments.status`, `Environments.configure`, `Environments.start`, `Environments.startOwned`, `Environments.finishOwned`, `Environments.close`, `Environments.cancel`, `Environments.acquire`, and the returned `lease.release`
@@ -59,9 +59,9 @@ Each invariant states a concrete guarantee the code makes and the user harm if i
    - *Guarantee*: Every reachable state can make progress until managers close, leases release, and workers exit.
    - *Harm*: A lock, shutdown wait, or preparation loop hangs permanently.
 
-## Baseline Result at Sync Commit `7b33d6e4`
+## Baseline Result at Sync Commit `06a7ee0d`
 
-At commit `7b33d6e4`, **all 8 checks pass** (`TypeOK`, `LeaseAndJobMutualExclusion`, `ReadyRequiresNoActiveJob`, `OwnerOnlyCancellation`, `CloseNeverFailsOnSupersededJob`, `ClosedManagerDrainsAllOwnedWorkers`, `PostWaitReadyHonorsPolicy`, and `NoDeadlock`) across all **64,906 distinct reachable states** (`exit 0`).
+At commit `06a7ee0d` (including explicit Settings UI `Environments.cancel(id, jobId)` modeled as `UiCancelJob`), **all 8 checks pass** (`TypeOK`, `LeaseAndJobMutualExclusion`, `ReadyRequiresNoActiveJob`, `OwnerOnlyCancellation`, `CloseNeverFailsOnSupersededJob`, `ClosedManagerDrainsAllOwnedWorkers`, `PostWaitReadyHonorsPolicy`, and `NoDeadlock`) across all **83,145 distinct reachable states** (`exit 0`, ~1s).
 
 Commit `7b33d6e4` resolved two concurrency bugs originally caught by this model at `45bf2264`:
 - `Environments.close()` now delegates each owned job to `finishOwned(id, jobId, { cancel: true })` under `withLock` via `Promise.allSettled` (and caches `closePromise`) instead of doing an unlocked `this.read(id)` followed by throwing `this.cancel()`.
@@ -99,12 +99,14 @@ Commit `7b33d6e4` resolved two concurrency bugs originally caught by this model 
 
 ## Scope, Bounds, and What Is Not Covered
 
-- **Bounds**: 1 environment (`installations/<id>.json`), 2 concurrent `Environments` managers (`m1` focal manager + `m2` peer/waiter manager), at most `MaxJobs = 2` worker spawns per trace, 1 abstract lease flag (`leaseHeld`), and 1 policy bit (`policyAllowed`). Complete state space at sync commit `7b33d6e4` is 64,906 distinct states.
+- **Bounds**: 1 environment (`installations/<id>.json`), 2 concurrent `Environments` managers (`m1` focal manager + `m2` peer/waiter manager), at most `MaxJobs = 2` worker spawns per trace, 1 abstract lease flag (`leaseHeld`), and 1 policy bit (`policyAllowed`). Complete state space at sync commit `06a7ee0d` (with `UiCancelJob`) is 83,145 distinct states.
 - **Assumptions**:
-  - `withLock` (`src/settings/codex/storage.mjs`) provides mutual exclusion on `installations/<id>.json`, and `atomicWrite` writes the JSON record atomically.
+  - `withLock` (`src/settings/codex/storage.mjs`) provides mutual exclusion on `installations/<id>.json` (modeled separately in [verify-file-locks](../verify-file-locks/SKILL.md)), and `atomicWrite` writes the JSON record atomically.
   - `process.kill(pid, 0)` accurately reflects whether a worker process is alive without OS PID reuse during a single install lifecycle.
+- **Companion formal checks**:
+  - [verify-file-locks](../verify-file-locks/SKILL.md) models `withLock` (`src/settings/codex/storage.mjs`) and `acquirePrepareLock` (`src/skill-suite/runtime/env-store.mjs`).
+  - [verify-desktop-application](../verify-desktop-application/SKILL.md) models multi-chat `createDesktopApplication` orchestration (`src/settings/desktop/application.mjs`) and `Environments.acquire()` vs `closeAgent()`.
 - **Not covered by this model**:
-  - Correctness of `withLock` stale-lock eviction itself or `atomicWrite` filesystem durability across power loss.
   - Multi-environment interactions (for example, `Promise.allSettled` continuing to drain `envB` if `envA` encounters a disk error during `close()`).
   - Real `uv` / Julia / Lean / CMake subprocess tree reaping (`runSetupCommand`), file-hash integrity (`fingerprint` / `markers`), or `quantum-algorithms` dependency-group selection.
   - Unbounded `MaxJobs > 2` or > 2 concurrent managers (bugs requiring 3+ simultaneous managers or 3+ sequential spawns are outside this bound).
