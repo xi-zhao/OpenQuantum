@@ -4,7 +4,7 @@
  * `withLock` (including backwards-compatible recovery of a legacy flat lock file).
  *
  * Covered source code (sync commit recorded in verify-file-locks):
- *   - src/settings/codex/storage.mjs:29-115
+ *   - src/settings/codex/storage.mjs:30-123
  *       recoverStaleLock(lock), withLock(file, action)
  *
  * Protocol:
@@ -157,7 +157,7 @@ RecoverLegacyUnlink(p) ==
   /\ pc' = [pc EXCEPT ![p] = "try_rename"]
   /\ UNCHANGED <<acquires, dirFiles, procAlive, seenEntry, unlinkedLiveLock>>
 
-\* storage.mjs:67-80: inspect entry file inside directory lock
+\* storage.mjs:69-87: inspect entry file inside directory lock
 RecoverReadEntry(p) ==
   /\ procAlive[p]
   /\ pc[p] = "rec_read_entry"
@@ -171,7 +171,7 @@ RecoverReadEntry(p) ==
        pc' = [pc EXCEPT ![p] = "rec_unlink_entry"]
   /\ UNCHANGED <<acquires, lockKind, dirFiles, legacyOwner, procAlive, seenEntry, unlinkedLiveLock>>
 
-\* storage.mjs:78: unlink ONLY the specific dead owner-<nonce>.json entry
+\* storage.mjs:82: unlink ONLY the specific dead owner-<nonce>.json entry
 RecoverUnlinkEntry(p) ==
   /\ procAlive[p]
   /\ pc[p] = "rec_unlink_entry"
@@ -186,7 +186,7 @@ RecoverUnlinkEntry(p) ==
   /\ pc' = [pc EXCEPT ![p] = "rec_rmdir"]
   /\ UNCHANGED <<acquires, lockKind, legacyOwner, procAlive, seenEntry>>
 
-\* storage.mjs:64, 84: non-recursive rmdir(lock) -> fails atomically if non-empty
+\* storage.mjs:66, 89: non-recursive rmdir(lock) -> fails atomically if non-empty
 RecoverRmdir(p) ==
   /\ procAlive[p]
   /\ pc[p] = "rec_rmdir"
@@ -200,14 +200,14 @@ RecoverRmdir(p) ==
   /\ pc' = [pc EXCEPT ![p] = "try_rename"]
   /\ UNCHANGED <<acquires, dirFiles, legacyOwner, procAlive, seenEntry>>
 
-\* storage.mjs:109: action() completes and enters finally
+\* storage.mjs:118: action() completes and enters finally
 StartRelease(p) ==
   /\ procAlive[p]
   /\ pc[p] = "held"
   /\ pc' = [pc EXCEPT ![p] = "rel_unlink"]
   /\ UNCHANGED <<acquires, lockKind, dirFiles, legacyOwner, procAlive, seenEntry, unlinkedLiveLock>>
 
-\* storage.mjs:111: unlink ONLY own owner-<nonce>.json
+\* storage.mjs:120: unlink ONLY own owner-<nonce>.json
 ReleaseUnlink(p) ==
   /\ procAlive[p]
   /\ pc[p] = "rel_unlink"
@@ -218,7 +218,7 @@ ReleaseUnlink(p) ==
   /\ pc' = [pc EXCEPT ![p] = "rel_rmdir"]
   /\ UNCHANGED <<acquires, lockKind, legacyOwner, procAlive, seenEntry, unlinkedLiveLock>>
 
-\* storage.mjs:112: non-recursive rmdir(lock)
+\* storage.mjs:121: non-recursive rmdir(lock)
 ReleaseRmdir(p) ==
   /\ procAlive[p]
   /\ pc[p] = "rel_rmdir"
@@ -232,7 +232,7 @@ ReleaseRmdir(p) ==
   /\ pc' = [pc EXCEPT ![p] = "done"]
   /\ UNCHANGED <<acquires, dirFiles, legacyOwner, procAlive, seenEntry>>
 
-\* storage.mjs:102: 5s deadline expires while waiting on contention
+\* storage.mjs:111: 5s deadline expires while waiting on contention
 TimeoutFail(p) ==
   /\ procAlive[p]
   /\ pc[p] = "try_rename"

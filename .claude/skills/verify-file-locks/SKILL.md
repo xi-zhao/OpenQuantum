@@ -13,19 +13,19 @@ This skill exhaustively checks every reachable interleaving (within stated bound
 
 ## Sync Status and Coverage Record
 
-- **Last confirmed sync commit**: `1b99c429d51b1400b80065a6e17d936c1c45af89`
+- **Last confirmed sync commit**: `1eff3ff5dfa54347be13959050e40388d18bc0c3`
 - **Model 1 (`PrepareLock`)**: [PrepareLock.tla](../../../verification/file-locks/PrepareLock.tla), [PrepareLock.cfg](../../../verification/file-locks/PrepareLock.cfg), [PrepareLock.view.mjs](../../../verification/file-locks/PrepareLock.view.mjs)
 - **Model 2 (`StorageLock`)**: [StorageLock.tla](../../../verification/file-locks/StorageLock.tla), [StorageLock.cfg](../../../verification/file-locks/StorageLock.cfg), [StorageLock.view.mjs](../../../verification/file-locks/StorageLock.view.mjs)
 - **Runner**: [check.mjs](../../../verification/file-locks/check.mjs) (pinned `tla2tools.jar` `v1.7.4` + Java 11+)
 
 ### Covered Files and Functions
 
-Run `git diff --name-only 1b99c429d51b1400b80065a6e17d936c1c45af89..HEAD` (plus `git status --short`). This check applies whenever a change touches either file below or adds a new caller writing lock directories/files under the same paths:
+Run `git diff --name-only 1eff3ff5dfa54347be13959050e40388d18bc0c3..HEAD` (plus `git status --short`). This check applies whenever a change touches either file below or adds a new caller writing lock directories/files under the same paths:
 
 - [src/skill-suite/runtime/env-store.mjs](../../../src/skill-suite/runtime/env-store.mjs)
-  - `acquirePrepareLock` (lines 109-171: private `stageDir`, unique `owner-<token>.json`, atomic `rename(stageDir, lockDir)`, targeted dead-entry `unlink`, non-recursive `rmdir`)
+  - `acquirePrepareLock` (lines 109-172: private `stageDir`, unique `owner-<token>.json`, atomic `rename(stageDir, lockDir)`, targeted dead-entry `unlink`, non-recursive `rmdir`)
 - [src/settings/codex/storage.mjs](../../../src/settings/codex/storage.mjs)
-  - `recoverStaleLock`, `withLock` (lines 29-115: private `stageDir`, unique `owner-<nonce>.json`, atomic `rename(stageDir, lock)`, legacy flat-file `ENOTDIR` recovery, targeted dead-entry `unlink`, non-recursive `rmdir`)
+  - `recoverStaleLock`, `withLock` (lines 30-123: private `stageDir`, unique `owner-<nonce>.json`, atomic `rename(stageDir, lock)`, legacy flat-file `ENOTDIR` recovery, targeted dead-entry `unlink`, non-recursive `rmdir`)
 - [scripts/lib/desktop-install-transaction.mjs](../../../scripts/lib/desktop-install-transaction.mjs)
   - `restoreLock` (handles both directory `settings-lock` and legacy flat lock files during Desktop rollback recovery)
 
@@ -52,12 +52,12 @@ Run `git diff --name-only 1b99c429d51b1400b80065a6e17d936c1c45af89..HEAD` (plus 
    - *Guarantee*: No process unlinks a lock file inode currently held by another live process.
    - *Harm*: Removing a live lock file allows a third caller (or the evicting caller's next retry) to create a second lock and enter `action()` concurrently.
 
-## Baseline Result at Sync Commit `1b99c429`
+## Baseline Result at Sync Commit `1eff3ff5`
 
-At commit `1b99c429`, **all checks pass on both models (`exit 0`)**:
+At commit `1eff3ff5` (unchanged covered files since `1b99c429`), **all checks pass on both models (`exit 0`)**:
 
-- **`PrepareLock`**: all 5 checks pass (`TypeOK`, `MutualExclusion`, `LiveOwnerNotEvicted`, `OwnerFileIntegrity`, and `NoDeadlock`) across all **1,737 distinct reachable states** (4,007 generated, ~0s), covering both POSIX and Windows `rename` semantics on empty directories.
-- **`StorageLock`**: all 4 checks pass (`TypeOK`, `MutualExclusion`, `LiveLockNeverUnlinkedByOther`, and `NoDeadlock`) across all **847 distinct reachable states** (2,142 generated, ~0s), covering both the new directory lock and recovery from legacy flat lock files (`ENOTDIR`).
+- **`PrepareLock`**: all 5 checks pass (`TypeOK`, `MutualExclusion`, `LiveOwnerNotEvicted`, `OwnerFileIntegrity`, and `NoDeadlock`) across all **1,737 distinct reachable states** (4,007 generated, depth 21, ~0s), covering both POSIX and Windows `rename` semantics on empty directories.
+- **`StorageLock`**: all 4 checks pass (`TypeOK`, `MutualExclusion`, `LiveLockNeverUnlinkedByOther`, and `NoDeadlock`) across all **847 distinct reachable states** (2,142 generated, depth 18, ~0s), covering both the new directory lock and recovery from legacy flat lock files (`ENOTDIR`).
 
 Commit `1b99c429` resolved two real mutual-exclusion bugs originally exposed by these models at `06a7ee0d`:
 - `acquirePrepareLock` previously used two-step `mkdir(lockDir)` + `writeFile(owner.json)` and unconditional `rename(lockDir, graveyard)` during stale recovery, allowing a paused recoverer to steal a newer live holder's directory (or overwrite its `owner.json` after `staleGraceMs`). It now stages `owner-<token>.json` privately, publishes atomically via `rename(stageDir, lockDir)`, unlinks only specific dead filenames, and uses non-recursive `rmdir(lockDir)`.
