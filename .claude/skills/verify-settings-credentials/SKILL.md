@@ -16,7 +16,7 @@ This skill bundles three focused TLA+ models checking `STATE_LIFECYCLES.md` prot
 
 ## Sync Status and Coverage Record
 
-- **Last confirmed sync commit**: `3f0f0537813f4b10fc51ef82fa97346d959da0c3`
+- **Last confirmed sync commit**: `d2c9eaf2f30b946d14e59dc3e877fff65c9b5e9f`
 - **Model 1 (`SettingsRecovery`, B01)**: [SettingsRecovery.tla](../../../verification/settings-credentials/SettingsRecovery.tla), [SettingsRecovery.cfg](../../../verification/settings-credentials/SettingsRecovery.cfg), [SettingsRecovery.view.mjs](../../../verification/settings-credentials/SettingsRecovery.view.mjs)
 - **Model 2 (`CustomConnections`, B03 + B04)**: [CustomConnections.tla](../../../verification/settings-credentials/CustomConnections.tla), [CustomConnections.cfg](../../../verification/settings-credentials/CustomConnections.cfg), [CustomConnections.view.mjs](../../../verification/settings-credentials/CustomConnections.view.mjs)
 - **Model 3 (`CredentialPermits`, B05 + B03 instance)**: [CredentialPermits.tla](../../../verification/settings-credentials/CredentialPermits.tla), [CredentialPermits.cfg](../../../verification/settings-credentials/CredentialPermits.cfg), [CredentialPermits.view.mjs](../../../verification/settings-credentials/CredentialPermits.view.mjs)
@@ -24,7 +24,7 @@ This skill bundles three focused TLA+ models checking `STATE_LIFECYCLES.md` prot
 
 ### Covered Files and Functions
 
-Run `git diff --name-only 3f0f0537813f4b10fc51ef82fa97346d959da0c3..HEAD` (plus `git status --short`). This check applies whenever a change touches any file below:
+Run `git diff --name-only d2c9eaf2f30b946d14e59dc3e877fff65c9b5e9f..HEAD` (plus `git status --short`). This check applies whenever a change touches any file below:
 
 - [runtime/chatgpt/ui/settings-recovery.mjs](../../../runtime/chatgpt/ui/settings-recovery.mjs)
   - `isSettingsSave`, `sameConnectionDestination`, `settingsSaveMatches`, `SettingsSession` (`update`, `refresh`, `perform`, lines 1-81)
@@ -33,15 +33,15 @@ Run `git diff --name-only 3f0f0537813f4b10fc51ef82fa97346d959da0c3..HEAD` (plus 
 - [src/settings/codex/connections.mjs](../../../src/settings/codex/connections.mjs)
   - `Connections` (`bounded` `active <= 2`, `connect` under `withLock`, `closeClient`, `probeConnection`, `callConnection`, `close`, lines 25-110)
 - [src/settings/codex/credential-requests.mjs](../../../src/settings/codex/credential-requests.mjs)
-  - `createCredentialRequests` (`issue`, `peek`, `consume`, `has`, `close`, lines 9-42)
+  - `createCredentialRequests` (`issue`, `peek`, `consume`, `has`, `isClosed`, `close`, lines 9-44)
 - [src/settings/codex/credential-channel.mjs](../../../src/settings/codex/credential-channel.mjs)
-  - `createCredentialChannel` (`prepare`, `commit`, `close`, lines 9-48)
+  - `createCredentialChannel` (`prepare`, `commit`, `close`, lines 9-49)
 - [src/settings/codex/credential-bridge.mjs](../../../src/settings/codex/credential-bridge.mjs)
-  - `createCredentialBridge` (`issue`, `handle`, lines 15-60)
+  - `createCredentialBridge` (`issue`, `handle`, lines 15-62)
 - [src/settings/codex/credential-window.mjs](../../../src/settings/codex/credential-window.mjs)
   - `createCredentialWindow` (`/credential`, `/credential-info`, `open`, `openService`, `close`, lines 10-96)
 - [src/settings/codex/credential-field-write.mjs](../../../src/settings/codex/credential-field-write.mjs)
-  - `writeCredentialField` (lines 5-36)
+  - `writeCredentialField` (lines 8-42)
 
 ## Properties Checked
 
@@ -68,18 +68,12 @@ Run `git diff --name-only 3f0f0537813f4b10fc51ef82fa97346d959da0c3..HEAD` (plus 
 3. **`NoWriteAfterClose`**: Once `window.close()` or `channel.close()` closes `requests`, in-flight submissions never write a credential to the OS store. (*Harm*: closing the Desktop app or credential window reports shutdown complete while an in-flight write still mutates the OS keychain afterward.)
 4. **`NoCrossInstanceTokenWrite`**: A standalone window permit never writes a token onto a replaced `connection.instance`. (*Harm*: an old credential window saves a token onto a newly edited connection destination.)
 
-## Baseline Result at Sync Commit `3f0f0537`
+## Baseline Result at Sync Commit `d2c9eaf2`
 
 - **`SettingsRecovery`**: **all 7 checks pass (`exit 0`)** across **373 distinct reachable states** (842 generated, depth 8, ~0s; `/statechart` draws an 8-state chart).
 - **`CustomConnections`**: **all 7 checks pass (`exit 0`)** across **10,690 distinct reachable states** (38,368 generated, depth 17, ~0s).
-- **`CredentialPermits`**: **403 distinct reachable states** (1,221 generated, depth 8, ~0s):
-  - `TypeOK`, `NonceUsedAtMostOnce`, `NoExpiredWrite`, `NoCrossInstanceTokenWrite`, and `NoDeadlock` **all pass**.
-  - **`NoWriteAfterClose` FAILS (`exit 1`) — exposing TWO verified real concurrency bugs at `3f0f0537`** (both confirmed live on real Node.js `createCredentialWindow` and `createCredentialChannel` against `withLock`):
-    1. **Encrypted channel post-close write (`src/settings/codex/credential-channel.mjs:39-41` + `credential-field-write.mjs:10-35`)**: `commit()` checks `if (closed) return invalid()` *outside* `withLock(settings.file)` before invoking `writeCredentialField()`. When `channel.close()` runs while `writeCredentialField()` is queued on `withLock(settings.file)`, `channel.close()` returns immediately, and once the lock frees, `writeCredentialField()` (which checks `session.expires` but not `closed`) writes the credential to the OS store and returns `status: 200`.
-    2. **Cross-origin field bridge post-close write (`src/settings/codex/credential-bridge.mjs:44-55` + `credential-field-write.mjs:10-35`)**: `bridge.handle()` synchronously consumes the nonce at line 44, reads the HTTP body, and calls `writeCredentialField()` without ever checking whether `requests.close()` / `window.close()` ran. If `window.close()` resolves while `writeCredentialField()` awaits `withLock(settings.file)`, the orphaned handler still writes the credential to the OS store after `window.close()` resolved.
-    - By contrast, the standalone window `/credential` route (`src/settings/codex/credential-window.mjs:35-66`) re-checks `requests.peek()` and calls `requests.consume()` *inside* `withLock(settings.file)`, so it is immune to this race.
-
-Do **not** weaken `NoWriteAfterClose` to make `CredentialPermits` pass. Once product code checks `closed` inside `withLock(settings.file)` in `writeCredentialField` (and/or exposes a closed predicate from `createCredentialRequests` / `createCredentialChannel`), update `CredentialPermits.tla` from the fixed code and confirm all 5 invariants pass.
+- **`CredentialPermits`**: **all 6 checks pass (`exit 0`)** across **481 distinct reachable states** (1,461 generated, depth 9, ~0s; `/statechart` draws a 21-state, 32-arrow chart covering `TypeOK`, `NonceUsedAtMostOnce`, `NoExpiredWrite`, `NoWriteAfterClose`, `NoCrossInstanceTokenWrite`, and `NoDeadlock`).
+  - Commit `d2c9eaf2` resolved the two `NoWriteAfterClose` races previously exposed at `3f0f0537` by exposing `requests.isClosed()`, checking `isClosed()` before entering `writeCredentialField()` in both `credential-channel.mjs` and `credential-bridge.mjs`, and re-checking `isClosed()` and `session.expires` inside `withLock(settings.file)` both on lock entry and immediately before `saveServiceValues()`.
 
 ## How to Run
 
@@ -114,7 +108,7 @@ Do **not** weaken `NoWriteAfterClose` to make `CredentialPermits` pass. Once pro
 - **Bounds**:
   - `SettingsRecovery`: up to 2 queued user saves, 1 concurrent external replacement writer, `MaxRev = 4` (373 states).
   - `CustomConnections`: 1 custom connection (`instance` `1 -> 2`), `MaxToggles = 2`, 1 contract drift + 1 inventory refresh, 3 concurrent callers competing for `active <= 2` (10,690 states).
-  - `CredentialPermits`: 1 issued single-use nonce raced by 2 concurrent submitters across all 3 transports (`channel`, `bridge`, `window`), with concurrent expiry, `close()`, and `connection.instance` replacement (403 states).
+  - `CredentialPermits`: 1 issued single-use nonce raced by 2 concurrent submitters across all 3 transports (`channel`, `bridge`, `window`), modeling both lock-wait and mid-lock store-read suspension points, with concurrent expiry, `close()`, and `connection.instance` replacement (481 states).
 - **Assumptions**:
   - `withLock` (`src/settings/codex/storage.mjs`) provides mutual exclusion on `settings.json` (verified separately in [verify-file-locks](../verify-file-locks/SKILL.md)).
   - RSA-OAEP-256 / A256GCM JWE cryptography (`jose`), `allowedOrigin`, and `MAX_REQUESTS = 32` cap are checked by unit tests rather than modeled symbolically.

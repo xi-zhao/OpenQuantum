@@ -6,20 +6,21 @@
  * (credential-window.mjs), sharing credential-requests.mjs and
  * credential-field-write.mjs (STATE_LIFECYCLES.md protocol B05 + B03 instance).
  *
- * Covered source code (sync commit 3f0f0537):
- *   - src/settings/codex/credential-requests.mjs:9-42
- *       createCredentialRequests (issue, peek, consume, close)
- *   - src/settings/codex/credential-channel.mjs:9-48
+ * Covered source code (sync commit d2c9eaf2):
+ *   - src/settings/codex/credential-requests.mjs:9-44
+ *       createCredentialRequests (issue, peek, consume, has, isClosed, close)
+ *   - src/settings/codex/credential-channel.mjs:9-49
  *       createCredentialChannel (prepare, commit: sync consume -> decrypt ->
- *       unlocked `if (closed)` at L39 -> writeCredentialField)
- *   - src/settings/codex/credential-bridge.mjs:15-60
+ *       if (isClosed()) -> writeCredentialField(..., { isClosed }))
+ *   - src/settings/codex/credential-bridge.mjs:15-62
  *       createCredentialBridge (issue, handle: sync consume -> body stream ->
- *       writeCredentialField without checking closed)
+ *       if (isClosed()) -> writeCredentialField(..., { isClosed }))
  *   - src/settings/codex/credential-window.mjs:10-96
  *       createCredentialWindow (/credential: peek -> withLock -> re-check peek
- *       & connection.instance & consume -> write credential)
- *   - src/settings/codex/credential-field-write.mjs:5-36
- *       writeCredentialField (withLock + session.expires check, no closed check)
+ *       -> async read -> re-check connInst & consume -> write credential)
+ *   - src/settings/codex/credential-field-write.mjs:8-42
+ *       writeCredentialField (withLock -> check isClosed & expires -> async
+ *       serviceValues -> re-check isClosed & expires -> saveServiceValues)
  *
  * Roles & Bounds:
  *   - 2 concurrent submitters (s1, s2) racing with the SAME issued nonce.
@@ -27,14 +28,14 @@
  *   - Concurrent permit expiry, window/channel close(), and connection
  *     destination update (bumping connection.instance 1 -> 2).
  *
- * Every action maps to one indivisible synchronous block or withLock()
- * critical section in the real Node.js implementation.
+ * Every action maps to one indivisible synchronous block between await points
+ * or one mutually exclusive critical section inside withLock(settings.file).
  *)
 EXTENDS Naturals
 
 Submitters == {"s1", "s2"}
 PermitKinds == {"channel", "bridge", "window"}
-SubPcs == {"idle", "async_work", "await_lock", "done_ok", "done_rejected"}
+SubPcs == {"idle", "async_work", "await_lock", "in_lock_read", "done_ok", "done_rejected"}
 
 VARIABLES
   permitKind,         \* PermitKinds: "channel", "bridge", or "window"
@@ -126,13 +127,12 @@ SubmitStart(s) ==
        writeAfterExpiry, writeAfterClose, crossInstanceTokenWrite
      >>
 
-\* Step 2 (channel & bridge only): async decrypt (channel L31) or body stream (bridge L48) finishes.
-\*   - channel L39 checks `if (closed) return invalid()` OUTSIDE withLock, then calls writeCredentialField.
-\*   - bridge L51 calls writeCredentialField directly without checking closed.
+\* Step 2 (channel & bridge only): async decrypt (channel L31) or body stream (bridge L49) finishes.
+\*   - Both channel (L40) and bridge (L51) check isClosed() before entering writeCredentialField.
 SubmitEnterWriteLock(s) ==
   /\ subPc[s] = "async_work"
   /\ permitKind \in {"channel", "bridge"}
-  /\ IF permitKind = "channel" /\ permitClosed THEN
+  /\ IF permitClosed THEN
        subPc' = [subPc EXCEPT ![s] = "done_rejected"]
      ELSE
        subPc' = [subPc EXCEPT ![s] = "await_lock"]
@@ -142,16 +142,38 @@ SubmitEnterWriteLock(s) ==
        writeAfterExpiry, writeAfterClose, crossInstanceTokenWrite
      >>
 
-\* Step 3: executes inside withLock(settings.file).
-\*   - channel & bridge -> writeCredentialField (credential-field-write.mjs:10-35):
-\*     checks `session.expires < Date.now()`, does NOT check closed!
-\*   - window (credential-window.mjs:35-66):
-\*     re-checks requests.peek() (closed + expired), connInst = permitInst,
-\*     then calls requests.consume() and writes credential.
-SubmitWriteUnderLock(s) ==
+\* Step 3: acquires withLock(settings.file) (mutually exclusive) and runs pre-read checks
+\*   before awaiting serviceValues() / settings.read().
+\*   - channel & bridge (credential-field-write.mjs:15-33): checks isClosed() and session.expires.
+\*   - window (credential-window.mjs:35-42): re-checks requests.peek() (inMap + not closed + not expired).
+SubmitAcquireLockRead(s) ==
   /\ subPc[s] = "await_lock"
+  /\ ~\E q \in Submitters : subPc[q] = "in_lock_read"
   /\ IF permitKind \in {"channel", "bridge"} THEN
-       IF permitExpired THEN
+       IF permitClosed \/ permitExpired THEN
+         subPc' = [subPc EXCEPT ![s] = "done_rejected"]
+       ELSE
+         subPc' = [subPc EXCEPT ![s] = "in_lock_read"]
+     ELSE
+       IF ~permitInMap \/ permitExpired \/ permitClosed THEN
+         subPc' = [subPc EXCEPT ![s] = "done_rejected"]
+       ELSE
+         subPc' = [subPc EXCEPT ![s] = "in_lock_read"]
+  /\ UNCHANGED <<
+       permitKind, permitInMap, permitExpired, permitClosed, permitInst,
+       connInst, connCredInst, permitWrites,
+       writeAfterExpiry, writeAfterClose, crossInstanceTokenWrite
+     >>
+
+\* Step 4: resumes inside withLock(settings.file) after async store/settings read and commits write.
+\*   - channel & bridge (credential-field-write.mjs:34-40): re-checks isClosed() and session.expires
+\*     immediately before saveServiceValues() (writeField fast path has no await after Step 3).
+\*   - window (credential-window.mjs:51-66): checks connInst = permitInst and calls requests.consume()
+\*     immediately before saving the credential.
+SubmitWriteUnderLock(s) ==
+  /\ subPc[s] = "in_lock_read"
+  /\ IF permitKind \in {"channel", "bridge"} THEN
+       IF permitClosed \/ permitExpired THEN
          /\ subPc' = [subPc EXCEPT ![s] = "done_rejected"]
          /\ UNCHANGED <<
               permitInMap, connCredInst, permitWrites,
@@ -190,7 +212,11 @@ Next ==
   \/ PermitExpire
   \/ PermitClose
   \/ ConnectionReplaceInstance
-  \/ \E s \in Submitters : SubmitStart(s) \/ SubmitEnterWriteLock(s) \/ SubmitWriteUnderLock(s)
+  \/ \E s \in Submitters :
+       \/ SubmitStart(s)
+       \/ SubmitEnterWriteLock(s)
+       \/ SubmitAcquireLockRead(s)
+       \/ SubmitWriteUnderLock(s)
   \/ Done
 
 Spec == Init /\ [][Next]_vars

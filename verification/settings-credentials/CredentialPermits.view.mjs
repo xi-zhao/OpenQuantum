@@ -41,12 +41,14 @@ export const step = (action, _from, to) => {
         : `${to.permitKind} consumes permit synchronously before async work`;
     case "SubmitEnterWriteLock":
       return to.permitKind === "channel"
-        ? "channel finishes compactDecrypt, passes unlocked if(closed), enters writeCredentialField"
-        : "bridge finishes body stream and enters writeCredentialField (no closed check)";
+        ? "channel finishes compactDecrypt, checks isClosed(), enters writeCredentialField"
+        : "bridge finishes body stream, checks isClosed(), enters writeCredentialField";
+    case "SubmitAcquireLockRead":
+      return `${to.permitKind} acquires withLock, checks permit validity, awaits store/settings read`;
     case "SubmitWriteUnderLock":
       return to.writeAfterClose
         ? `${to.permitKind} writes credential inside withLock AFTER close()`
-        : `${to.permitKind} finishes credential check/write inside withLock`;
+        : `${to.permitKind} re-checks permit inside withLock and commits or rejects`;
     case "Done":
       return "quiescent state";
     default:
