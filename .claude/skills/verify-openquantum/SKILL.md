@@ -47,7 +47,7 @@ Readiness criteria enforced by `launch` before returning exit code `0`:
 
 Isolation notes:
 
-- Two runs can execute side by side: each run allocates free loopback ports for Harness, Chrome CDP, and the optional mock LLM, and owns isolated `$RUN_DIR/dsh`, `$RUN_DIR/oq-home`, `$RUN_DIR/workspace`, and `$RUN_DIR/chrome-profile`.
+- Two runs can execute side by side: each run allocates free loopback ports for Harness, Chrome CDP, and the optional mock LLM, owns isolated `$RUN_DIR/dsh`, `$RUN_DIR/oq-home`, `$RUN_DIR/workspace`, and `$RUN_DIR/chrome-profile`, starts headless Chrome with `--lang=zh-CN` for a deterministic Chinese baseline across OS locales, and strips inherited `OPENQUANTUM_UPDATE_CHECK` so release-updates checks see default update-service behavior.
 - On macOS, `/tmp` is a symlink to `/private/tmp`, and `prepareOpenQuantumHarnessHome` refuses symlink ancestors via `assertNoLinks`. `oq-verify.mjs` canonicalizes `--run-dir` automatically via `realpathSync`, so `--run-dir /tmp/...` works safely on both macOS and Linux.
 - Never drive an OpenQuantum instance started outside this verification run. Always run **Cleanup** after both passing and failing runs so no processes or ports are stranded.
 

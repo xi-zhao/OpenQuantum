@@ -565,28 +565,30 @@ async function cmdLaunch(flags) {
     const harnessArgs = mode === "desktop-web"
       ? [harnessBin, "web", "--host", "127.0.0.1", "--port", String(port), "--trusted-host", `127.0.0.1:${port}`]
       : [path.join(REPO_ROOT, "scripts/run-harness.mjs"), "--port", String(port), "--trusted-host", `127.0.0.1:${port}`];
+    const harnessEnv = {
+      ...process.env,
+      DSH_HOME: dshHome,
+      OPENQUANTUM_HOME: oqHome,
+      OPENQUANTUM_CONFIG_PATH: path.join(oqHome, "config.json"),
+      OPENQUANTUM_CACHE_DIR: path.join(oqHome, "cache"),
+      OPENQUANTUM_WORKSPACE_ROOT: workspaceDir,
+      OPENQUANTUM_NODE_EXECUTABLE: process.execPath,
+      OPENQUANTUM_PUBLIC_API_KEY: "",
+      OPENQUANTUM_PRIVATE_API_KEY: "",
+      OPENQUANTUM_PUBLIC_BASE_URL: "",
+      OPENQUANTUM_PRIVATE_BASE_URL: "",
+      DSH_TELEMETRY_DISABLED: "1",
+      // Force Harness's shipped in-browser directory picker instead of OS modal pickers.
+      SSH_TTY: process.env.SSH_TTY || "oq-verify-browse",
+    };
+    delete harnessEnv.OPENQUANTUM_UPDATE_CHECK;
     const harnessChild = spawn(
       process.execPath,
       harnessArgs,
       {
         cwd: REPO_ROOT,
         detached: true,
-        env: {
-          ...process.env,
-          DSH_HOME: dshHome,
-          OPENQUANTUM_HOME: oqHome,
-          OPENQUANTUM_CONFIG_PATH: path.join(oqHome, "config.json"),
-          OPENQUANTUM_CACHE_DIR: path.join(oqHome, "cache"),
-          OPENQUANTUM_WORKSPACE_ROOT: workspaceDir,
-          OPENQUANTUM_NODE_EXECUTABLE: process.execPath,
-          OPENQUANTUM_PUBLIC_API_KEY: "",
-          OPENQUANTUM_PRIVATE_API_KEY: "",
-          OPENQUANTUM_PUBLIC_BASE_URL: "",
-          OPENQUANTUM_PRIVATE_BASE_URL: "",
-          DSH_TELEMETRY_DISABLED: "1",
-          // Force Harness's shipped in-browser directory picker instead of OS modal pickers.
-          SSH_TTY: process.env.SSH_TTY || "oq-verify-browse",
-        },
+        env: harnessEnv,
         stdio: ["ignore", "pipe", "pipe"],
       },
     );
@@ -647,12 +649,18 @@ async function cmdLaunch(flags) {
         "--disable-gpu",
         "--no-first-run",
         "--no-default-browser-check",
+        "--lang=zh-CN",
         "--window-size=1280,840",
         `--remote-debugging-port=${cdpPort}`,
         `--user-data-dir=${chromeProfile}`,
         "about:blank",
       ],
-      { cwd: REPO_ROOT, detached: true, stdio: ["ignore", chromeLog, chromeLog] },
+      {
+        cwd: REPO_ROOT,
+        detached: true,
+        env: { ...process.env, LANG: "zh_CN.UTF-8", LC_ALL: "zh_CN.UTF-8", LANGUAGE: "zh_CN:zh" },
+        stdio: ["ignore", chromeLog, chromeLog],
+      },
     );
     fs.closeSync(chromeLog);
     chromeChild.unref();
