@@ -14,7 +14,7 @@ This skill checks every reachable interleaving (within the stated bounds) of Ope
 
 ## Sync Status and Coverage Record
 
-- **Last confirmed sync commit**: `45bf2264ebe7b06b145c8ec897dfc65bf8c70db4`
+- **Last confirmed sync commit**: `7b33d6e41620d225e283a1cb071a2153622cbfac`
 - **Model**: [EnvironmentLifecycle.tla](../../../verification/environment-lifecycle/EnvironmentLifecycle.tla)
 - **Config**: [EnvironmentLifecycle.cfg](../../../verification/environment-lifecycle/EnvironmentLifecycle.cfg)
 - **Plain-language view**: [EnvironmentLifecycle.view.mjs](../../../verification/environment-lifecycle/EnvironmentLifecycle.view.mjs)
@@ -22,7 +22,7 @@ This skill checks every reachable interleaving (within the stated bounds) of Ope
 
 ### Covered Files and Functions
 
-Run `git diff --name-only 45bf2264ebe7b06b145c8ec897dfc65bf8c70db4..HEAD` (plus working tree `git status --short`). This check applies whenever a change touches any of the files or functions below, or any new caller that writes `installations/<id>.json` or mutates `ownedJobs`, `leases`, `record.job`, or `record.check`:
+Run `git diff --name-only 7b33d6e41620d225e283a1cb071a2153622cbfac..HEAD` (plus working tree `git status --short`). This check applies whenever a change touches any of the files or functions below, or any new caller that writes `installations/<id>.json` or mutates `ownedJobs`, `leases`, `record.job`, or `record.check`:
 
 - [src/settings/codex/environments.mjs](../../../src/settings/codex/environments.mjs)
   - `runningJob`, `jobAlive`, `Environments.status`, `Environments.configure`, `Environments.start`, `Environments.startOwned`, `Environments.finishOwned`, `Environments.close`, `Environments.cancel`, `Environments.acquire`, and the returned `lease.release`
@@ -59,24 +59,23 @@ Each invariant states a concrete guarantee the code makes and the user harm if i
    - *Guarantee*: Every reachable state can make progress until managers close, leases release, and workers exit.
    - *Harm*: A lock, shutdown wait, or preparation loop hangs permanently.
 
-## Known Baseline Findings at Sync Commit `45bf2264`
+## Baseline Result at Sync Commit `7b33d6e4`
 
-At commit `45bf2264`, **2 invariants fail** on real, reproduced concurrency bugs in `src/settings/codex/environments.mjs` while the other 5 checks (`TypeOK`, `LeaseAndJobMutualExclusion`, `ReadyRequiresNoActiveJob`, `OwnerOnlyCancellation`, `PostWaitReadyHonorsPolicy`, and `NoDeadlock`) hold across all 85,723 reachable states:
+At commit `7b33d6e4`, **all 8 checks pass** (`TypeOK`, `LeaseAndJobMutualExclusion`, `ReadyRequiresNoActiveJob`, `OwnerOnlyCancellation`, `CloseNeverFailsOnSupersededJob`, `ClosedManagerDrainsAllOwnedWorkers`, `PostWaitReadyHonorsPolicy`, and `NoDeadlock`) across all **64,906 distinct reachable states** (`exit 0`).
 
-- **Finding 1 (`CloseNeverFailsOnSupersededJob` fails in 6 steps)**: `Environments.close()` (`src/settings/codex/environments.mjs:294-295`) performs an unlocked `this.read(id)` and `jobAlive(record.job)` check, then calls `this.cancel(id, owned.jobId)` which yields at `await this.entry(id)` and `await withLock(this.file(id))` (lines 301-302). If the worker exits/crashes and a peer manager runs `configure()` or `start()` before `cancel()` enters `withLock`, `cancel()` throws `"环境操作已变化，请刷新后重试"` (line 304). Because `close()` uses fail-fast `Promise.all`, it rejects, skips `await owned.exited` for remaining workers, and skips `this.ownedJobs.clear()`.
-- **Finding 2 (`ClosedManagerDrainsAllOwnedWorkers` fails in 9 steps)**: `Environments.startOwned()` (`src/settings/codex/environments.mjs:268`) stores only one `ownedJobs.set(id, { jobId, exited })` entry per environment ID. If Worker 1 writes `status = "completed"` (or `"failed"`/`"cancelled"`) and releases `withLock` while its OS process is still finishing `finally { await pendingPoll }` (`environment-worker.mjs:78`), `jobAlive` becomes false, so a second `start()` on the same manager overwrites Worker 1's `exited` handle. Subsequent `close()` waits only for Worker 2 and resolves while Worker 1 is still alive.
-
-Do **not** weaken either invariant to make the suite green. Both should pass only after the underlying code in `src/settings/codex/environments.mjs` is fixed and the model is updated to reflect the fixed code.
+Commit `7b33d6e4` resolved two concurrency bugs originally caught by this model at `45bf2264`:
+- `Environments.close()` now delegates each owned job to `finishOwned(id, jobId, { cancel: true })` under `withLock` via `Promise.allSettled` (and caches `closePromise`) instead of doing an unlocked `this.read(id)` followed by throwing `this.cancel()`.
+- `Environments.ownedJobs` is now keyed by unique `jobId` (with `exited.finally` cleanup) instead of environment `id`, so starting a second job before an earlier worker exits `finally` no longer drops the earlier worker's `exited` handle.
 
 ## How to Run
 
 1. **Read every TLA+ result with the pstack `/statechart` skill.**
-   Invoke `/statechart` on `verification/environment-lifecycle/EnvironmentLifecycle.tla` using config `verification/environment-lifecycle/EnvironmentLifecycle.cfg` and plain-language view `verification/environment-lifecycle/EnvironmentLifecycle.view.mjs`, writing output to a temporary scratch folder outside the repository. `/statechart` shows each violated invariant as its shortest plain-language trace (and draws the state chart when all rules pass).
-2. **Direct TLC command** (fast CI / regression check, ~2 seconds, zero files written to the repo):
+   Invoke `/statechart` on `verification/environment-lifecycle/EnvironmentLifecycle.tla` using config `verification/environment-lifecycle/EnvironmentLifecycle.cfg` and plain-language view `verification/environment-lifecycle/EnvironmentLifecycle.view.mjs`, writing output to a temporary scratch folder outside the repository. `/statechart` shows each violated invariant as its shortest plain-language trace (and summarizes all passing rules or draws the state chart within its 500-state budget).
+2. **Direct TLC command** (fast CI / regression check, ~1-2 seconds, zero files written to the repo):
    ```sh
    node verification/environment-lifecycle/check.mjs
    ```
-   Check a single invariant (useful while debugging one property or checking a fix):
+   Check a single invariant:
    ```sh
    node verification/environment-lifecycle/check.mjs --invariant LeaseAndJobMutualExclusion
    ```
@@ -95,17 +94,17 @@ Do **not** weaken either invariant to make the suite green. Both should pass onl
    - Replay every step of any counterexample trace against the real Node.js code (`Environments`, `runEnvironmentJob`, `prepareDesktopSkill`) as a small scratch reproduction or unit test, one step per action.
    - If a step in the trace cannot actually happen in the Node.js code, the model is over-approximate: tighten that action in `EnvironmentLifecycle.tla` to match the real code guard, explain what was wrong, and rerun.
    - If every step executes on the real code, it is a real bug. Fix your change (or report the finding if you are auditing existing code) rather than weakening the invariant.
-5. **Confirm a passing check can still fail.** If you added a new guard or fixed one of the baseline findings so all invariants pass, temporarily break that guard in a scratch edit and verify TLC catches it, then revert the scratch edit.
-6. **Advance the sync commit only after verification matches the code.** Once `EnvironmentLifecycle.tla` accurately describes the updated files and TLC + `/statechart` reflect the true state of the code, update the **Last confirmed sync commit** above to the commit you verified. For catching up after changes that skipped this skill, use `/maintain-formal-verification-skill`.
+5. **Confirm a passing check can still fail.** After modifying the model or adding a new guard, temporarily break that guard in a scratch edit and verify TLC catches it, then revert the scratch edit.
+6. **Advance the sync commit only after verification matches the code.** Once `EnvironmentLifecycle.tla` accurately describes the updated files and TLC + `/statechart` pass on the real code, update the **Last confirmed sync commit** above to the commit you verified. For catching up after changes that skipped this skill, use `/maintain-formal-verification-skill`.
 
 ## Scope, Bounds, and What Is Not Covered
 
-- **Bounds**: 1 environment (`installations/<id>.json`), 2 concurrent `Environments` managers (`m1` focal manager + `m2` peer/waiter manager), at most `MaxJobs = 2` worker spawns per trace, 1 abstract lease flag (`leaseHeld`), and 1 policy bit (`policyAllowed`). Complete state space at sync commit `45bf2264` is 85,723 distinct states.
+- **Bounds**: 1 environment (`installations/<id>.json`), 2 concurrent `Environments` managers (`m1` focal manager + `m2` peer/waiter manager), at most `MaxJobs = 2` worker spawns per trace, 1 abstract lease flag (`leaseHeld`), and 1 policy bit (`policyAllowed`). Complete state space at sync commit `7b33d6e4` is 64,906 distinct states.
 - **Assumptions**:
   - `withLock` (`src/settings/codex/storage.mjs`) provides mutual exclusion on `installations/<id>.json`, and `atomicWrite` writes the JSON record atomically.
   - `process.kill(pid, 0)` accurately reflects whether a worker process is alive without OS PID reuse during a single install lifecycle.
 - **Not covered by this model**:
   - Correctness of `withLock` stale-lock eviction itself or `atomicWrite` filesystem durability across power loss.
-  - Multi-environment interactions (for example, `Environments.close()` failing on `envA` and aborting `Promise.all` before `envB` finishes exiting; Finding 1 already exposes the single-environment root cause).
+  - Multi-environment interactions (for example, `Promise.allSettled` continuing to drain `envB` if `envA` encounters a disk error during `close()`).
   - Real `uv` / Julia / Lean / CMake subprocess tree reaping (`runSetupCommand`), file-hash integrity (`fingerprint` / `markers`), or `quantum-algorithms` dependency-group selection.
   - Unbounded `MaxJobs > 2` or > 2 concurrent managers (bugs requiring 3+ simultaneous managers or 3+ sequential spawns are outside this bound).

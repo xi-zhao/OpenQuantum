@@ -36,7 +36,9 @@ function m1Summary(v) {
     return leaked ? "Closed (worker still alive)" : "Closed";
   }
   if (cs !== "open") return "Closing";
-  if (v.m1OwnedJob > 0) return `Owns job ${v.m1OwnedJob}`;
+  const owned = [...(v.m1OwnedJobs ?? [])].sort((a, b) => a - b);
+  if (owned.length === 1) return `Owns job ${owned[0]}`;
+  if (owned.length > 1) return `Owns jobs ${owned.join(" & ")}`;
   return "Open";
 }
 
@@ -111,14 +113,12 @@ export const step = (action, from, to) => {
       return "peer waiter aborts";
     case "M1CloseStart":
       return "manager begins close";
-    case "M1CloseReadUnlocked":
-      return "close reads record without lock";
-    case "M1CloseCancelStep":
+    case "M1CloseCancelOwned":
       return to.m1CloseState === "failed"
         ? "close cancel throws on changed job"
-        : "close cancels owned job";
-    case "M1CloseAwaitExit":
-      return "close finishes waiting for exit";
+        : "close cancels owned job under lock";
+    case "M1CloseFinish":
+      return "close drains owned workers";
     case "M2Close":
       return "peer manager closes";
     case "Done":

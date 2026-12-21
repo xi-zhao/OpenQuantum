@@ -17,15 +17,16 @@
  * Roles (two Environments managers sharing one installations/<id>.json dir, as
  * in createDesktopApplication's shared settings manager + per-chat manager):
  *   - "m1": focal Environments manager running direct start(), configure(),
- *           prepareDesktopSkill(), and full multi-step close().
+ *           prepareDesktopSkill(), and multi-step close() over ownedJobs
+ *           (keyed by jobId UUID, draining via finishOwned + Promise.allSettled).
  *   - "m2": concurrent peer manager running start(), configure(), a concurrent
  *           non-owning prepareDesktopSkill() waiter (join + abort), and
  *           bystander close().
  *
  * Every action maps to one indivisible step or one withLock(...) critical
- * section in the real Node.js code. Unlocked reads (close() line 294 reading
- * record before cancel(), prepareDesktopSkill() polling inspectPreparation())
- * are separate steps from locked mutations so TOCTOU races are exposed.
+ * section in the real Node.js code. Unlocked reads (prepareDesktopSkill()
+ * polling inspectPreparation()) remain separate from subsequent locked writes
+ * so TOCTOU races stay exposed.
  *)
 EXTENDS Naturals, FiniteSets
 
@@ -37,48 +38,47 @@ JobIds == 1..MaxJobs
 OptJobIds == 0..MaxJobs
 JobStatuses == {"none", "starting", "running", "cancelling", "completed", "failed", "cancelled"}
 WorkerStates == {"idle", "spawned", "running", "writing_terminal", "exiting", "exited"}
-CloseStates == {"open", "closing_read", "closing_cancel", "closing_wait", "closed", "failed"}
+CloseStates == {"open", "closing", "closed", "failed"}
 PrepPcs == {"idle", "waiting", "finishing_cancel", "finishing_wait", "recheck", "done"}
 PrepOutcomes == {"none", "ready", "nonready", "abort_or_err"}
 WaiterPcs == {"idle", "waiting", "done"}
 
 VARIABLES
   \* On-disk installation record (installations/<id>.json, mutated under withLock)
-  recJobId,          \* OptJobIds: record.job.id (0 when record.job absent)
-  recJobStatus,      \* JobStatuses: record.job.status
-  recCheckReady,     \* BOOLEAN: Boolean(record.check?.ready) with intact files/fingerprint
-  leaseHeld,         \* BOOLEAN: non-empty live record.leases (environments.mjs acquire/release)
+  recJobId,             \* OptJobIds: record.job.id (0 when record.job absent)
+  recJobStatus,         \* JobStatuses: record.job.status
+  recCheckReady,        \* BOOLEAN: Boolean(record.check?.ready) with intact files/fingerprint
+  leaseHeld,            \* BOOLEAN: non-empty live record.leases (environments.mjs acquire/release)
 
   \* Per-worker OS process & controller state (environment-worker.mjs)
-  nextJob,           \* 1..(MaxJobs+1): next fresh UUID job id
-  jobOwner,          \* [JobIds -> Managers \cup {"none"}]: manager that spawned this job
-  workerState,       \* [JobIds -> WorkerStates]: OS process & runEnvironmentJob phase
-  workerAborted,     \* [JobIds -> BOOLEAN]: controller.signal.aborted inside worker
+  nextJob,              \* 1..(MaxJobs+1): next fresh UUID job id
+  jobOwner,             \* [JobIds -> Managers \cup {"none"}]: manager that spawned this job
+  workerState,          \* [JobIds -> WorkerStates]: OS process & runEnvironmentJob phase
+  workerAborted,        \* [JobIds -> BOOLEAN]: controller.signal.aborted inside worker
 
   \* Per-manager in-memory state (src/settings/codex/environments.mjs)
-  m1OwnedJob,        \* OptJobIds: m1.ownedJobs.get(id)?.jobId (single slot per id!)
-  m1CloseState,      \* CloseStates: multi-step progress of m1.close()
-  m1CloseTarget,     \* OptJobIds: snapshotted owned.jobId when m1.close() starts
-  m1CloseSeenJob,    \* OptJobIds: unlocked read of record.job?.id (line 294)
-  m1CloseSeenAlive,  \* BOOLEAN: unlocked read of jobAlive(record.job) (line 295)
-  m2Closed,          \* BOOLEAN: peer manager m2 closed
+  m1OwnedJobs,          \* SUBSET JobIds: this.ownedJobs keys (keyed by unique jobId)
+  m1CloseState,         \* CloseStates: progress of m1.close()
+  m1CloseTargets,       \* SUBSET JobIds: snapshotted [...this.ownedJobs.values()]
+  m1ClosePendingCancel, \* SUBSET JobIds: targets whose locked finishOwned cancel has not run yet
+  m2Closed,             \* BOOLEAN: peer manager m2 closed
 
   \* Policy & prepareDesktopSkill callers
-  policyAllowed,     \* BOOLEAN: Skill/Tool/Provider allowed in settings
-  prepPc,            \* PrepPcs: m1 prepareDesktopSkill control state
-  prepOwned,         \* OptJobIds: `started.jobId` from onStarted callback on m1
-  prepJoined,        \* OptJobIds: `jobId` returned by prepareSkill on m1
-  prepOutcome,       \* PrepOutcomes: loop exit outcome before finally/recheck
-  waiterPc,          \* WaiterPcs: concurrent non-owning waiter on m2
+  policyAllowed,        \* BOOLEAN: Skill/Tool/Provider allowed in settings
+  prepPc,               \* PrepPcs: m1 prepareDesktopSkill control state
+  prepOwned,            \* OptJobIds: `started.jobId` from onStarted callback on m1
+  prepJoined,           \* OptJobIds: `jobId` returned by prepareSkill on m1
+  prepOutcome,          \* PrepOutcomes: loop exit outcome before finally/recheck
+  waiterPc,             \* WaiterPcs: concurrent non-owning waiter on m2
 
   \* Ghost violation latches (checked by invariants)
-  foreignCancel,     \* BOOLEAN: TRUE iff any actor cancelled a job it did not own
-  badReadyReturn     \* BOOLEAN: TRUE iff prepareDesktopSkill returned ready while blocked/active
+  foreignCancel,        \* BOOLEAN: TRUE iff any actor cancelled a job it did not own
+  badReadyReturn        \* BOOLEAN: TRUE iff prepareDesktopSkill returned ready while blocked/active
 
 vars == <<
   recJobId, recJobStatus, recCheckReady, leaseHeld,
   nextJob, jobOwner, workerState, workerAborted,
-  m1OwnedJob, m1CloseState, m1CloseTarget, m1CloseSeenJob, m1CloseSeenAlive, m2Closed,
+  m1OwnedJobs, m1CloseState, m1CloseTargets, m1ClosePendingCancel, m2Closed,
   policyAllowed, prepPc, prepOwned, prepJoined, prepOutcome, waiterPc,
   foreignCancel, badReadyReturn
 >>
@@ -125,11 +125,10 @@ Init ==
   /\ jobOwner = [j \in JobIds |-> "none"]
   /\ workerState = [j \in JobIds |-> "idle"]
   /\ workerAborted = [j \in JobIds |-> FALSE]
-  /\ m1OwnedJob = 0
+  /\ m1OwnedJobs = {}
   /\ m1CloseState = "open"
-  /\ m1CloseTarget = 0
-  /\ m1CloseSeenJob = 0
-  /\ m1CloseSeenAlive = FALSE
+  /\ m1CloseTargets = {}
+  /\ m1ClosePendingCancel = {}
   /\ m2Closed = FALSE
   /\ policyAllowed = TRUE
   /\ prepPc = "idle"
@@ -151,7 +150,7 @@ TogglePolicy ==
   /\ UNCHANGED <<
        recJobId, recJobStatus, recCheckReady, leaseHeld,
        nextJob, jobOwner, workerState, workerAborted,
-       m1OwnedJob, m1CloseState, m1CloseTarget, m1CloseSeenJob, m1CloseSeenAlive, m2Closed,
+       m1OwnedJobs, m1CloseState, m1CloseTargets, m1ClosePendingCancel, m2Closed,
        prepPc, prepOwned, prepJoined, prepOutcome, waiterPc,
        foreignCancel, badReadyReturn
      >>
@@ -165,7 +164,7 @@ AcquireLease ==
   /\ UNCHANGED <<
        recJobId, recJobStatus, recCheckReady,
        nextJob, jobOwner, workerState, workerAborted,
-       m1OwnedJob, m1CloseState, m1CloseTarget, m1CloseSeenJob, m1CloseSeenAlive, m2Closed,
+       m1OwnedJobs, m1CloseState, m1CloseTargets, m1ClosePendingCancel, m2Closed,
        policyAllowed, prepPc, prepOwned, prepJoined, prepOutcome, waiterPc,
        foreignCancel, badReadyReturn
      >>
@@ -177,7 +176,7 @@ ReleaseLease ==
   /\ UNCHANGED <<
        recJobId, recJobStatus, recCheckReady,
        nextJob, jobOwner, workerState, workerAborted,
-       m1OwnedJob, m1CloseState, m1CloseTarget, m1CloseSeenJob, m1CloseSeenAlive, m2Closed,
+       m1OwnedJobs, m1CloseState, m1CloseTargets, m1ClosePendingCancel, m2Closed,
        policyAllowed, prepPc, prepOwned, prepJoined, prepOutcome, waiterPc,
        foreignCancel, badReadyReturn
      >>
@@ -195,19 +194,19 @@ ConfigureEnv ==
   /\ UNCHANGED <<
        leaseHeld,
        nextJob, jobOwner, workerState, workerAborted,
-       m1OwnedJob, m1CloseState, m1CloseTarget, m1CloseSeenJob, m1CloseSeenAlive, m2Closed,
+       m1OwnedJobs, m1CloseState, m1CloseTargets, m1ClosePendingCancel, m2Closed,
        policyAllowed, prepPc, prepOwned, prepJoined, prepOutcome, waiterPc,
        foreignCancel, badReadyReturn
      >>
 
 \* ---------------------------------------------------------------------------
 \* 2. Direct manager start (Settings UI / Codex calling environments.start)
-\*    src/settings/codex/environments.mjs:233-277
+\*    src/settings/codex/environments.mjs:233-280
 \* ---------------------------------------------------------------------------
 
 \* startOwned() under withLock when no alive job and no live leases.
-\* environments.mjs:268 stores a single slot `this.ownedJobs.set(id, { jobId, exited })`,
-\* overwriting any earlier job on m1 even if its OS process is still exiting.
+\* environments.mjs:260 keys this.ownedJobs by unique jobId UUID so earlier
+\* still-exiting workers remain tracked until their exited Promise settles.
 ManagerStartJob(m) ==
   /\ (IF m = "m1" THEN ~M1Closed ELSE ~m2Closed)
   /\ ~JobAlive
@@ -220,10 +219,10 @@ ManagerStartJob(m) ==
      /\ nextJob' = nextJob + 1
      /\ jobOwner' = [jobOwner EXCEPT ![j] = m]
      /\ workerState' = [workerState EXCEPT ![j] = "spawned"]
-     /\ m1OwnedJob' = IF m = "m1" THEN j ELSE m1OwnedJob
+     /\ m1OwnedJobs' = IF m = "m1" THEN m1OwnedJobs \cup {j} ELSE m1OwnedJobs
   /\ UNCHANGED <<
        leaseHeld, workerAborted,
-       m1CloseState, m1CloseTarget, m1CloseSeenJob, m1CloseSeenAlive, m2Closed,
+       m1CloseState, m1CloseTargets, m1ClosePendingCancel, m2Closed,
        policyAllowed, prepPc, prepOwned, prepJoined, prepOutcome, waiterPc,
        foreignCancel, badReadyReturn
      >>
@@ -249,7 +248,7 @@ WorkerBeginRunning(j) ==
   /\ UNCHANGED <<
        recJobId, recCheckReady, leaseHeld,
        nextJob, jobOwner,
-       m1OwnedJob, m1CloseState, m1CloseTarget, m1CloseSeenJob, m1CloseSeenAlive, m2Closed,
+       m1OwnedJobs, m1CloseState, m1CloseTargets, m1ClosePendingCancel, m2Closed,
        policyAllowed, prepPc, prepOwned, prepJoined, prepOutcome, waiterPc,
        foreignCancel, badReadyReturn
      >>
@@ -264,7 +263,7 @@ WorkerPollCancel(j) ==
   /\ UNCHANGED <<
        recJobId, recJobStatus, recCheckReady, leaseHeld,
        nextJob, jobOwner,
-       m1OwnedJob, m1CloseState, m1CloseTarget, m1CloseSeenJob, m1CloseSeenAlive, m2Closed,
+       m1OwnedJobs, m1CloseState, m1CloseTargets, m1ClosePendingCancel, m2Closed,
        policyAllowed, prepPc, prepOwned, prepJoined, prepOutcome, waiterPc,
        foreignCancel, badReadyReturn
      >>
@@ -289,7 +288,7 @@ WorkerComplete(j) ==
   /\ UNCHANGED <<
        recJobId, leaseHeld,
        nextJob, jobOwner,
-       m1OwnedJob, m1CloseState, m1CloseTarget, m1CloseSeenJob, m1CloseSeenAlive, m2Closed,
+       m1OwnedJobs, m1CloseState, m1CloseTargets, m1ClosePendingCancel, m2Closed,
        policyAllowed, prepPc, prepOwned, prepJoined, prepOutcome, waiterPc,
        foreignCancel, badReadyReturn
      >>
@@ -302,7 +301,7 @@ WorkerFail(j) ==
   /\ UNCHANGED <<
        recJobId, recJobStatus, recCheckReady, leaseHeld,
        nextJob, jobOwner, workerAborted,
-       m1OwnedJob, m1CloseState, m1CloseTarget, m1CloseSeenJob, m1CloseSeenAlive, m2Closed,
+       m1OwnedJobs, m1CloseState, m1CloseTargets, m1ClosePendingCancel, m2Closed,
        policyAllowed, prepPc, prepOwned, prepJoined, prepOutcome, waiterPc,
        foreignCancel, badReadyReturn
      >>
@@ -321,34 +320,37 @@ WorkerWriteTerminal(j) ==
   /\ UNCHANGED <<
        recJobId, leaseHeld,
        nextJob, jobOwner,
-       m1OwnedJob, m1CloseState, m1CloseTarget, m1CloseSeenJob, m1CloseSeenAlive, m2Closed,
+       m1OwnedJobs, m1CloseState, m1CloseTargets, m1ClosePendingCancel, m2Closed,
        policyAllowed, prepPc, prepOwned, prepJoined, prepOutcome, waiterPc,
        foreignCancel, badReadyReturn
      >>
 
-\* environment-worker.mjs:76-82 finally block finishes and OS process exits
+\* environment-worker.mjs:76-82 finally block finishes and OS process exits.
+\* environments.mjs:262 exited.finally() removes this jobId from this.ownedJobs.
 WorkerExit(j) ==
   /\ workerState[j] = "exiting"
   /\ workerState' = [workerState EXCEPT ![j] = "exited"]
   /\ workerAborted' = [workerAborted EXCEPT ![j] = FALSE]
+  /\ m1OwnedJobs' = m1OwnedJobs \ {j}
   /\ UNCHANGED <<
        recJobId, recJobStatus, recCheckReady, leaseHeld,
        nextJob, jobOwner,
-       m1OwnedJob, m1CloseState, m1CloseTarget, m1CloseSeenJob, m1CloseSeenAlive, m2Closed,
+       m1CloseState, m1CloseTargets, m1ClosePendingCancel, m2Closed,
        policyAllowed, prepPc, prepOwned, prepJoined, prepOutcome, waiterPc,
        foreignCancel, badReadyReturn
      >>
 
 \* Worker OS process dies unexpectedly (SIGKILL/OOM) without writing terminal status.
-\* Environments.status() derives "interrupted" and jobAlive becomes FALSE.
+\* Environments.status() derives "interrupted" and exited.finally() cleans ownedJobs.
 WorkerCrash(j) ==
   /\ workerState[j] \in {"spawned", "running", "writing_terminal"}
   /\ workerState' = [workerState EXCEPT ![j] = "exited"]
   /\ workerAborted' = [workerAborted EXCEPT ![j] = FALSE]
+  /\ m1OwnedJobs' = m1OwnedJobs \ {j}
   /\ UNCHANGED <<
        recJobId, recJobStatus, recCheckReady, leaseHeld,
        nextJob, jobOwner,
-       m1OwnedJob, m1CloseState, m1CloseTarget, m1CloseSeenJob, m1CloseSeenAlive, m2Closed,
+       m1CloseState, m1CloseTargets, m1ClosePendingCancel, m2Closed,
        policyAllowed, prepPc, prepOwned, prepJoined, prepOutcome, waiterPc,
        foreignCancel, badReadyReturn
      >>
@@ -364,14 +366,14 @@ PrepareStart ==
   /\ IF ~policyAllowed \/ EnvReady THEN
        /\ ClearPrep
        /\ policyAllowed' = TRUE
-       /\ UNCHANGED <<recJobId, recJobStatus, recCheckReady, nextJob, jobOwner, workerState, m1OwnedJob>>
+       /\ UNCHANGED <<recJobId, recJobStatus, recCheckReady, nextJob, jobOwner, workerState, m1OwnedJobs>>
      ELSE IF JobAlive THEN
        \* Join existing job as a non-owning waiter (onStarted is NOT called!)
        /\ prepPc' = "waiting"
        /\ prepJoined' = recJobId
        /\ prepOwned' = 0
        /\ prepOutcome' = "none"
-       /\ UNCHANGED <<recJobId, recJobStatus, recCheckReady, nextJob, jobOwner, workerState, m1OwnedJob, policyAllowed>>
+       /\ UNCHANGED <<recJobId, recJobStatus, recCheckReady, nextJob, jobOwner, workerState, m1OwnedJobs, policyAllowed>>
      ELSE
        \* Start a new worker owned by m1 iff no live leases and within bound
        /\ ~leaseHeld
@@ -383,7 +385,7 @@ PrepareStart ==
           /\ nextJob' = nextJob + 1
           /\ jobOwner' = [jobOwner EXCEPT ![j] = "m1"]
           /\ workerState' = [workerState EXCEPT ![j] = "spawned"]
-          /\ m1OwnedJob' = j
+          /\ m1OwnedJobs' = m1OwnedJobs \cup {j}
           /\ prepPc' = "waiting"
           /\ prepOwned' = j
           /\ prepJoined' = j
@@ -391,7 +393,7 @@ PrepareStart ==
           /\ UNCHANGED policyAllowed
   /\ UNCHANGED <<
        leaseHeld, workerAborted,
-       m1CloseState, m1CloseTarget, m1CloseSeenJob, m1CloseSeenAlive, m2Closed,
+       m1CloseState, m1CloseTargets, m1ClosePendingCancel, m2Closed,
        waiterPc, foreignCancel, badReadyReturn
      >>
 
@@ -419,7 +421,7 @@ PreparePoll ==
   /\ UNCHANGED <<
        recJobId, recJobStatus, recCheckReady, leaseHeld,
        nextJob, jobOwner, workerState, workerAborted,
-       m1OwnedJob, m1CloseState, m1CloseTarget, m1CloseSeenJob, m1CloseSeenAlive, m2Closed,
+       m1OwnedJobs, m1CloseState, m1CloseTargets, m1ClosePendingCancel, m2Closed,
        policyAllowed, prepOwned, waiterPc, foreignCancel, badReadyReturn
      >>
 
@@ -432,15 +434,15 @@ PrepareAbort ==
   /\ UNCHANGED <<
        recJobId, recJobStatus, recCheckReady, leaseHeld,
        nextJob, jobOwner, workerState, workerAborted,
-       m1OwnedJob, m1CloseState, m1CloseTarget, m1CloseSeenJob, m1CloseSeenAlive, m2Closed,
+       m1OwnedJobs, m1CloseState, m1CloseTargets, m1ClosePendingCancel, m2Closed,
        policyAllowed, prepOwned, waiterPc, foreignCancel, badReadyReturn
      >>
 
-\* preparation.mjs:30 -> environments.mjs:278-287 finishOwned cancel phase under withLock.
+\* preparation.mjs:30 -> environments.mjs:276-291 finishOwned cancel phase under withLock.
 \* Non-owning waiters (prepOwned = 0) never call finishOwned.
 PrepareFinishCancel ==
   /\ prepPc = "finishing_cancel"
-  /\ IF prepOwned = 0 \/ m1OwnedJob # prepOwned THEN
+  /\ IF prepOwned = 0 \/ prepOwned \notin m1OwnedJobs THEN
        /\ IF prepOutcome = "abort_or_err" THEN
             /\ ClearPrep
             /\ policyAllowed' = TRUE
@@ -450,7 +452,7 @@ PrepareFinishCancel ==
             /\ UNCHANGED <<prepJoined, prepOutcome, policyAllowed>>
        /\ UNCHANGED <<recJobStatus, foreignCancel>>
      ELSE
-       /\ IF prepOutcome # "ready" /\ recJobId = prepOwned /\ JobAlive THEN
+       /\ IF prepOutcome # "ready" /\ recJobId = prepOwned /\ JobAlive /\ recJobStatus # "cancelling" THEN
             /\ recJobStatus' = "cancelling"
             /\ foreignCancel' = (foreignCancel \/ jobOwner[prepOwned] # "m1")
           ELSE
@@ -460,15 +462,15 @@ PrepareFinishCancel ==
   /\ UNCHANGED <<
        recJobId, recCheckReady, leaseHeld,
        nextJob, jobOwner, workerState, workerAborted,
-       m1OwnedJob, m1CloseState, m1CloseTarget, m1CloseSeenJob, m1CloseSeenAlive, m2Closed,
+       m1OwnedJobs, m1CloseState, m1CloseTargets, m1ClosePendingCancel, m2Closed,
        waiterPc, badReadyReturn
      >>
 
-\* environments.mjs:288-289 finishOwned waits for owned.exited then clears ownedJobs slot
+\* environments.mjs:290-291 finishOwned waits for owned.exited then clears ownedJobs entry
 PrepareFinishWait ==
   /\ prepPc = "finishing_wait"
   /\ WorkerExited(prepOwned)
-  /\ m1OwnedJob' = IF m1OwnedJob = prepOwned THEN 0 ELSE m1OwnedJob
+  /\ m1OwnedJobs' = m1OwnedJobs \ {prepOwned}
   /\ IF prepOutcome = "abort_or_err" THEN
        /\ ClearPrep
        /\ policyAllowed' = TRUE
@@ -479,7 +481,7 @@ PrepareFinishWait ==
   /\ UNCHANGED <<
        recJobId, recJobStatus, recCheckReady, leaseHeld,
        nextJob, jobOwner, workerState, workerAborted,
-       m1CloseState, m1CloseTarget, m1CloseSeenJob, m1CloseSeenAlive, m2Closed,
+       m1CloseState, m1CloseTargets, m1ClosePendingCancel, m2Closed,
        waiterPc, foreignCancel, badReadyReturn
      >>
 
@@ -495,7 +497,7 @@ PrepareRecheck ==
   /\ UNCHANGED <<
        recJobId, recJobStatus, recCheckReady, leaseHeld,
        nextJob, jobOwner, workerState, workerAborted,
-       m1OwnedJob, m1CloseState, m1CloseTarget, m1CloseSeenJob, m1CloseSeenAlive, m2Closed,
+       m1OwnedJobs, m1CloseState, m1CloseTargets, m1ClosePendingCancel, m2Closed,
        waiterPc, foreignCancel
      >>
 
@@ -513,7 +515,7 @@ PeerWaiterJoin ==
   /\ UNCHANGED <<
        recJobId, recJobStatus, recCheckReady, leaseHeld,
        nextJob, jobOwner, workerState, workerAborted,
-       m1OwnedJob, m1CloseState, m1CloseTarget, m1CloseSeenJob, m1CloseSeenAlive, m2Closed,
+       m1OwnedJobs, m1CloseState, m1CloseTargets, m1ClosePendingCancel, m2Closed,
        policyAllowed, prepPc, prepOwned, prepJoined, prepOutcome,
        foreignCancel, badReadyReturn
      >>
@@ -525,97 +527,68 @@ PeerWaiterAbort ==
   /\ UNCHANGED <<
        recJobId, recJobStatus, recCheckReady, leaseHeld,
        nextJob, jobOwner, workerState, workerAborted,
-       m1OwnedJob, m1CloseState, m1CloseTarget, m1CloseSeenJob, m1CloseSeenAlive, m2Closed,
+       m1OwnedJobs, m1CloseState, m1CloseTargets, m1ClosePendingCancel, m2Closed,
        policyAllowed, prepPc, prepOwned, prepJoined, prepOutcome,
        foreignCancel, badReadyReturn
      >>
 
 \* ---------------------------------------------------------------------------
-\* 6. Manager shutdown: src/settings/codex/environments.mjs:291-299
-\*      (1) line 294 unlocked this.read(id)
-\*      (2) line 295 locked this.cancel(id, owned.jobId) (throws on mismatch!)
-\*      (3) line 296 await owned.exited; line 298 this.ownedJobs.clear()
+\* 6. Manager shutdown: src/settings/codex/environments.mjs:293-303
+\*    close() sets this.closed = true, awaits this.starts, snapshots
+\*    [...this.ownedJobs.values()], runs finishOwned(id, jobId, { cancel: true })
+\*    for every tracked job via Promise.allSettled, and clears this.ownedJobs.
 \* ---------------------------------------------------------------------------
 
-\* environments.mjs:291-293 on focal manager m1
+\* environments.mjs:293-297: mark closed and snapshot all tracked owned jobs
 M1CloseStart ==
   /\ m1CloseState = "open"
-  /\ IF m1OwnedJob = 0 THEN
+  /\ IF m1OwnedJobs = {} THEN
        /\ m1CloseState' = "closed"
-       /\ UNCHANGED m1CloseTarget
+       /\ UNCHANGED <<m1CloseTargets, m1ClosePendingCancel>>
      ELSE
-       /\ m1CloseState' = "closing_read"
-       /\ m1CloseTarget' = m1OwnedJob
+       /\ m1CloseState' = "closing"
+       /\ m1CloseTargets' = m1OwnedJobs
+       /\ m1ClosePendingCancel' = m1OwnedJobs
   /\ UNCHANGED <<
        recJobId, recJobStatus, recCheckReady, leaseHeld,
        nextJob, jobOwner, workerState, workerAborted,
-       m1OwnedJob, m1CloseSeenJob, m1CloseSeenAlive, m2Closed,
+       m1OwnedJobs, m2Closed,
        policyAllowed, prepPc, prepOwned, prepJoined, prepOutcome, waiterPc,
        foreignCancel, badReadyReturn
      >>
 
-\* environments.mjs:294-295: UNLOCKED `const record = await this.read(id)` and
-\* `jobAlive(record.job)` check before `this.cancel(id, owned.jobId)` enters
-\* `withLock(this.file(id))` at line 302.
-M1CloseReadUnlocked ==
-  /\ m1CloseState = "closing_read"
-  /\ m1CloseSeenJob' = recJobId
-  /\ m1CloseSeenAlive' = JobAlive
-  /\ m1CloseState' = "closing_cancel"
-  /\ UNCHANGED <<
-       recJobId, recJobStatus, recCheckReady, leaseHeld,
-       nextJob, jobOwner, workerState, workerAborted,
-       m1OwnedJob, m1CloseTarget, m2Closed,
-       policyAllowed, prepPc, prepOwned, prepJoined, prepOutcome, waiterPc,
-       foreignCancel, badReadyReturn
-     >>
-
-\* environments.mjs:295 -> 300-309:
-\*   if (record.job?.id === owned.jobId && jobAlive(record.job))
-\*     await this.cancel(id, owned.jobId);
-\* Inside cancel() under withLock:
-\*   if (record.job?.id !== jobId) throw new Error("环境操作已变化，请刷新后重试");
-M1CloseCancelStep ==
-  /\ m1CloseState = "closing_cancel"
-  /\ m1CloseSeenJob' = 0
-  /\ m1CloseSeenAlive' = FALSE
-  /\ IF m1CloseSeenJob = m1CloseTarget /\ m1CloseSeenAlive THEN
-       IF recJobId # m1CloseTarget THEN
-         \* cancel() throws! Promise.all rejects, skipping await owned.exited
-         \* and skipping this.ownedJobs.clear().
-         /\ m1CloseState' = "failed"
-         /\ m1CloseTarget' = 0
-         /\ UNCHANGED <<recJobStatus, foreignCancel>>
-       ELSE IF JobAlive THEN
-         /\ recJobStatus' = "cancelling"
-         /\ foreignCancel' = (foreignCancel \/ jobOwner[m1CloseTarget] # "m1")
-         /\ m1CloseState' = "closing_wait"
-         /\ UNCHANGED m1CloseTarget
-       ELSE
-         /\ m1CloseState' = "closing_wait"
-         /\ UNCHANGED <<recJobStatus, foreignCancel, m1CloseTarget>>
+\* environments.mjs:281-288 (called from close() via finishOwned):
+\* Acquires withLock, checks record.job?.id === jobId && jobAlive && status !== "cancelling".
+\* Superseded or cleared jobs return cleanly without throwing or cancelling foreign jobs.
+M1CloseCancelOwned(j) ==
+  /\ m1CloseState = "closing"
+  /\ j \in m1ClosePendingCancel
+  /\ m1ClosePendingCancel' = m1ClosePendingCancel \ {j}
+  /\ IF recJobId = j /\ JobAlive /\ recJobStatus # "cancelling" THEN
+       /\ recJobStatus' = "cancelling"
+       /\ foreignCancel' = (foreignCancel \/ jobOwner[j] # "m1")
      ELSE
-       /\ m1CloseState' = "closing_wait"
-       /\ UNCHANGED <<recJobStatus, foreignCancel, m1CloseTarget>>
+       /\ UNCHANGED <<recJobStatus, foreignCancel>>
   /\ UNCHANGED <<
        recJobId, recCheckReady, leaseHeld,
        nextJob, jobOwner, workerState, workerAborted,
-       m1OwnedJob, m2Closed,
+       m1OwnedJobs, m1CloseState, m1CloseTargets, m2Closed,
        policyAllowed, prepPc, prepOwned, prepJoined, prepOutcome, waiterPc,
        badReadyReturn
      >>
 
-\* environments.mjs:296-298: await owned.exited; this.ownedJobs.clear();
-M1CloseAwaitExit ==
-  /\ m1CloseState = "closing_wait"
-  /\ WorkerExited(m1CloseTarget)
-  /\ m1OwnedJob' = 0
-  /\ m1CloseTarget' = 0
+\* environments.mjs:297-300: Promise.allSettled waits for every owned.exited, then clears ownedJobs
+M1CloseFinish ==
+  /\ m1CloseState = "closing"
+  /\ m1ClosePendingCancel = {}
+  /\ \A j \in m1CloseTargets : WorkerExited(j)
+  /\ m1OwnedJobs' = {}
+  /\ m1CloseTargets' = {}
   /\ m1CloseState' = "closed"
   /\ UNCHANGED <<
        recJobId, recJobStatus, recCheckReady, leaseHeld,
        nextJob, jobOwner, workerState, workerAborted,
-       m1CloseSeenJob, m1CloseSeenAlive, m2Closed,
+       m1ClosePendingCancel, m2Closed,
        policyAllowed, prepPc, prepOwned, prepJoined, prepOutcome, waiterPc,
        foreignCancel, badReadyReturn
      >>
@@ -629,7 +602,7 @@ M2Close ==
   /\ UNCHANGED <<
        recJobId, recJobStatus, recCheckReady, leaseHeld,
        nextJob, jobOwner, workerState, workerAborted,
-       m1OwnedJob, m1CloseState, m1CloseTarget, m1CloseSeenJob, m1CloseSeenAlive,
+       m1OwnedJobs, m1CloseState, m1CloseTargets, m1ClosePendingCancel,
        policyAllowed, prepPc, prepOwned, prepJoined, prepOutcome,
        foreignCancel, badReadyReturn
      >>
@@ -667,9 +640,8 @@ Next ==
   \/ PeerWaiterJoin
   \/ PeerWaiterAbort
   \/ M1CloseStart
-  \/ M1CloseReadUnlocked
-  \/ M1CloseCancelStep
-  \/ M1CloseAwaitExit
+  \/ \E j \in JobIds : M1CloseCancelOwned(j)
+  \/ M1CloseFinish
   \/ M2Close
   \/ Done
 
@@ -689,11 +661,10 @@ TypeOK ==
        /\ jobOwner[j] \in Managers \cup {"none"}
        /\ workerState[j] \in WorkerStates
        /\ workerAborted[j] \in BOOLEAN
-  /\ m1OwnedJob \in OptJobIds
+  /\ m1OwnedJobs \subseteq JobIds
   /\ m1CloseState \in CloseStates
-  /\ m1CloseTarget \in OptJobIds
-  /\ m1CloseSeenJob \in OptJobIds
-  /\ m1CloseSeenAlive \in BOOLEAN
+  /\ m1CloseTargets \subseteq JobIds
+  /\ m1ClosePendingCancel \subseteq JobIds
   /\ m2Closed \in BOOLEAN
   /\ policyAllowed \in BOOLEAN
   /\ prepPc \in PrepPcs
@@ -729,7 +700,7 @@ CloseNeverFailsOnSupersededJob ==
 \* empty.
 ClosedManagerDrainsAllOwnedWorkers ==
   m1CloseState = "closed" =>
-    /\ m1OwnedJob = 0
+    /\ m1OwnedJobs = {}
     /\ \A j \in JobIds :
          jobOwner[j] = "m1" => workerState[j] \in {"idle", "exited"}
 
