@@ -63,7 +63,7 @@
 ## Aktuelles
 
 - **2026-11-26** · Wiederholbare **L3 wissenschaftliche Abnahme** auf **11 Funktionen** erweitert (Grundzustands-VQE, Quanteninformations-Audit, QCEC-Äquivalenz, QEC-Speicher, Hamilton-Simulation, QPanda QUBO, LDPC-Dekodierung, PyZX, Symmer, PauLie und Graphix) – mit vollständiger Sandbox-Isolierung aller Referenz-Subprozesse.
-- **2026-11** · Neue fixierte native SDK-Umgebungen für **MWPF**, **PPVM**, **tropidist** und **ST-GRAPE** sowie ein verifiziertes Upgrade auf **PyZX 0.10.8**.
+- **2026-11** · Neue fixierte native SDK-Umgebungen für **MWPF**, **PPVM**, **tropidist** und **ST-GRAPE** sowie ein verifiziertes Upgrade auf **PyZX 0.10.9**.
 - **2026-11-09** · Einheitliches Release **[OpenQuantum v0.8.11](../releases/v0.8.11.md)** ([Desktop DMG](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11) & [Codex-Plugin](https://github.com/xi-zhao/OpenQuantum/releases/tag/codex-v0.8.11)) mit gemeinsamem Ausführungskern sowie **SlowQuant**, **TNQS** und **RcmpsCore**.
 - **2026-10** · Zwei reproduzierbare End-to-End-Optimierungen: **5,69× auf QuTiP Wigner-Funktionen** (max. Abweichung `6,52 · 10⁻¹⁶`) und **5,09× auf PennyLane Pauli-Kommutatoren**.
 
