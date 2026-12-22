@@ -8,32 +8,39 @@ import { buildHomepage } from "../scripts/build-homepage.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const html = await readFile(path.join(root, "site/index.html"), "utf8");
+const htmlEn = await readFile(path.join(root, "site/en/index.html"), "utf8");
 const json = async (file) => JSON.parse(await readFile(path.join(root, file), "utf8"));
-const caseHtml = (id) => html.match(new RegExp(`<article[^>]+id="case-${id}"[\\s\\S]+?</article>`))[0];
+const caseHtml = (source, id) => source.match(new RegExp(`<article[^>]+id="case-${id}"[\\s\\S]+?</article>`))[0];
 
 test("QuTiP displayed timing, speedup and check scope agree with the frozen measured data", async () => {
   const measured = await json("experiments/qutip-rust-wigner/results/summary.json");
-  const section = caseHtml("qutip");
-  assert.ok(section.includes(`${measured.baseline_ms.toFixed(2)}<span>ms</span>`));
-  assert.ok(section.includes(`${measured.rust_ms.toFixed(2)}<span>ms</span>`));
-  assert.ok(section.includes(`${(measured.baseline_ms / measured.rust_ms).toFixed(2)}×`));
-  assert.ok(section.includes(`${measured.task.dimension} 维单模 Fock 空间`));
-  assert.ok(section.includes(`${measured.task.nx} × ${measured.task.ny} 网格`));
-  assert.ok(section.includes(`${measured.checks} 项独立、解析及拒绝路径检查`));
-  assert.ok(section.includes("最大绝对差 <strong>6.52 × 10<sup>−16</sup>"));
+  for (const [label, source] of [["zh", html], ["en", htmlEn]]) {
+    const section = caseHtml(source, "qutip");
+    assert.ok(section.includes(`${measured.baseline_ms.toFixed(2)}<span>ms</span>`), label);
+    assert.ok(section.includes(`${measured.rust_ms.toFixed(2)}<span>ms</span>`), label);
+    assert.ok(section.includes(`${(measured.baseline_ms / measured.rust_ms).toFixed(2)}×`), label);
+    assert.ok(section.includes(`${measured.task.nx} × ${measured.task.ny}`), label);
+    assert.ok(section.includes(`${measured.checks}`), label);
+    assert.ok(section.includes("<strong>6.52 × 10<sup>−16</sup>"), label);
+  }
+  assert.ok(caseHtml(html, "qutip").includes(`${measured.task.dimension} 维单模 Fock 空间`));
+  assert.ok(caseHtml(html, "qutip").includes(`${measured.checks} 项独立、解析及拒绝路径检查`));
   assert.equal(measured.max_default_error.toExponential(2), "6.52e-16");
-  assert.ok(section.includes("提速仅对应此项固定输入计算"));
+  assert.ok(caseHtml(html, "qutip").includes("提速仅对应此项固定输入计算"));
 });
 
 test("PennyLane copy uses full calls and the declared input rather than the faster isolated kernel", async () => {
   const measured = await json("experiments/pennylane-rust-commutator/results/benchmark.json");
   const chosen = measured.cases.find((item) => item.id === "local-32q-pool512");
-  const section = caseHtml("pennylane");
   const baseline = chosen.timings.pennylane.median_seconds * 1000;
   const rust = chosen.timings.rust_end_to_end.median_seconds * 1000;
-  assert.ok(section.includes(`${baseline.toFixed(2)}<span>ms</span>`));
-  assert.ok(section.includes(`${rust.toFixed(2)}<span>ms</span>`));
-  assert.ok(section.includes(`${(baseline / rust).toFixed(2)}×`));
+  for (const [label, source] of [["zh", html], ["en", htmlEn]]) {
+    const section = caseHtml(source, "pennylane");
+    assert.ok(section.includes(`${baseline.toFixed(2)}<span>ms</span>`), label);
+    assert.ok(section.includes(`${rust.toFixed(2)}<span>ms</span>`), label);
+    assert.ok(section.includes(`${(baseline / rust).toFixed(2)}×`), label);
+  }
+  const section = caseHtml(html, "pennylane");
   assert.ok(section.includes(`${chosen.qubits} 量子位`));
   assert.ok(section.includes(`${chosen.actual_left_terms} 项 Hamiltonian × ${chosen.actual_right_terms} 项算符池`));
   assert.ok(measured.cases.every((item) => item.correctness.rust_end_to_end.passed));
@@ -42,17 +49,24 @@ test("PennyLane copy uses full calls and the declared input rather than the fast
   assert.ok(section.includes("包含双向转换与结果构造"));
 });
 
-test("portable output contains every referenced asset, intact original evidence and valid local anchors", async () => {
+test("portable output contains every referenced asset, intact original evidence and valid local anchors for zh and en", async () => {
   const output = await buildHomepage();
-  const built = await readFile(path.join(output, "index.html"), "utf8");
   const css = await readFile(path.join(output, "style.css"), "utf8");
-  assert.equal(built, html);
-  const ids = [...built.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
-  assert.equal(ids.length, new Set(ids).size);
-  for (const [, href] of built.matchAll(/(?:href|src)="([^"]+)"/g)) {
-    if (href.startsWith("./")) await access(path.join(output, href));
-    if (href.startsWith("#") && href.length > 1) assert.ok(ids.includes(href.slice(1)), href);
-    assert.ok(!href.startsWith("file:") && !href.includes("localhost"));
+  for (const [relPath, expected] of [["index.html", html], ["en/index.html", htmlEn]]) {
+    const built = await readFile(path.join(output, relPath), "utf8");
+    assert.equal(built, expected);
+    const pageDir = path.dirname(path.join(output, relPath));
+    const ids = [...built.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
+    assert.equal(ids.length, new Set(ids).size, `${relPath}: duplicate id`);
+    for (const [, href] of built.matchAll(/(?:href|src)="([^"]+)"/g)) {
+      if (href.startsWith("./") || href.startsWith("../")) {
+        const cleanHref = href.endsWith("/") ? `${href}index.html` : href;
+        await access(path.resolve(pageDir, cleanHref));
+      }
+      if (href.startsWith("#") && href.length > 1) assert.ok(ids.includes(href.slice(1)), `${relPath}: ${href}`);
+      assert.ok(!href.startsWith("file:") && !href.includes("localhost"), `${relPath}: ${href}`);
+    }
+    assert.doesNotMatch(built, /量子学习通|OpenMAIC/i, `${relPath}: retired learning entry must not appear`);
   }
   for (const [, url] of css.matchAll(/url\("([^"]+)"\)/g)) await access(path.join(output, url));
   const manifest = JSON.parse(await readFile(path.join(output, "provenance.json"), "utf8"));
@@ -60,7 +74,6 @@ test("portable output contains every referenced asset, intact original evidence 
     assert.deepEqual(await readFile(path.join(root, item.source)), await readFile(path.join(output, item.destination)), item.source);
   }
 });
-
 
 test("presentation charts retain the complete-call medians, quartiles and all measured inputs", async () => {
   const charts = await json("site/assets/benchmark-charts.json");
@@ -96,13 +109,19 @@ test("presentation charts retain the complete-call medians, quartiles and all me
   assert.ok(wigner.max_absolute_difference <= 1e-12);
 });
 
-test("homepage install request and capability counts stay aligned with the README", async () => {
+test("homepage install requests and capability counts stay aligned with zh and en READMEs", async () => {
   const readme = await readFile(path.join(root, "README.md"), "utf8");
-  const request = readme.match(/\*\*让 Codex 帮你安装：\*\*[\s\S]*?```text\n([\s\S]+?)\n```/)[1];
-  const shown = html.match(/<pre id="codex-prompt"[^>]*><code>([\s\S]+?)<\/code><\/pre>/)[1];
-  assert.equal(shown, request);
+  const readmeEn = await readFile(path.join(root, "docs/readme/README.en.md"), "utf8");
+  const requestZh = readme.match(/\*\*让 Codex 帮你安装：\*\*[\s\S]*?```text\n([\s\S]+?)\n```/)[1];
+  const shownZh = html.match(/<pre id="codex-prompt"[^>]*><code>([\s\S]+?)<\/code><\/pre>/)[1];
+  assert.equal(shownZh, requestZh);
+  const requestEn = readmeEn.match(/\*\*Let Codex install it for you:\*\*[\s\S]*?```text\n([\s\S]+?)\n```/)[1];
+  const shownEn = htmlEn.match(/<pre id="codex-prompt"[^>]*><code>([\s\S]+?)<\/code><\/pre>/)[1];
+  assert.equal(shownEn, requestEn);
   // README counts are themselves checked against the source inventory by the catalog test.
   const [, skills, servers] = readme.match(/当前源码分发 \*\*(\d+) 个内置 Skill、(\d+) 个 MCP 服务连接/);
   assert.ok(html.includes(`<strong>${skills}</strong> 个内置 Skill`));
   assert.ok(html.includes(`<strong>${servers}</strong> 个 MCP 服务连接`));
+  assert.ok(htmlEn.includes(`<strong>${skills}</strong> Built-in Skills`));
+  assert.ok(htmlEn.includes(`<strong>${servers}</strong> MCP Connections`));
 });

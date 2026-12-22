@@ -7,7 +7,7 @@
 
 <p align="center">
   <strong>OpenQuantum — Building trustworthy AI for quantum research, together.</strong><br />
-  <sub>The expertise of quantum research, brought together in OpenQuantum · Shared quantum research plugin &amp; workbench for Codex and Desktop</sub>
+  <sub>Unified dual-form delivery: Standalone 6-Switch Skill Suite &amp; Local CLI (Codex / Claude Code / OpenCode) · Full DeepSeek Harness Research Workbench (Desktop / Web)</sub>
 </p>
 
 <p align="center">
@@ -16,7 +16,7 @@
   <a href="https://github.com/xi-zhao/OpenQuantum/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/xi-zhao/OpenQuantum/ci.yml?style=flat-square&label=CI" alt="CI status" /></a>
   <a href="../../THIRD_PARTY_NOTICES.md"><img src="https://img.shields.io/badge/license-MIT%20%2B%20component%20licenses-18232e?style=flat-square" alt="MIT and component licenses" /></a>
   <img src="https://img.shields.io/badge/Node.js-24%2B-3c873a?style=flat-square&logo=node.js&logoColor=white" alt="Node.js 24+" />
-  <a href="https://xi-zhao.github.io/OpenQuantum/"><img src="https://img.shields.io/badge/website-OpenQuantum-0b416d?style=flat-square" alt="OpenQuantum Website" /></a>
+  <a href="https://xi-zhao.github.io/OpenQuantum/en/"><img src="https://img.shields.io/badge/website-OpenQuantum-0b416d?style=flat-square" alt="OpenQuantum Website" /></a>
   <a href="../../CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-11bdd4?style=flat-square" alt="PRs Welcome" /></a>
 </p>
 
@@ -45,7 +45,7 @@
 </p>
 
 <p align="center">
-  <a href="https://xi-zhao.github.io/OpenQuantum/">
+  <a href="https://xi-zhao.github.io/OpenQuantum/en/">
     <img src="../images/readme/banner-en.svg" width="100%" alt="OpenQuantum — Building Trustworthy AI for Quantum Research. Compatible with Qiskit, PennyLane, QuTiP, Stim, PyMatching, Lean 4 and 122 pinned environments." />
   </a>
 </p>
@@ -60,7 +60,7 @@
 </table>
 
 <p align="center">
-  <sub>Static source-tree declarations on <code>main</code>. Environments are prepared on demand; completed tool execution and scientific acceptance are tracked separately.</sub>
+  <sub>The full repository declares <strong>202 capabilities</strong> (194 built-in Skills, 91 MCP service connections, 5 native quantum Tools, and 122 pinned SDK environments, with 11 replayable L3 checks on DSH); the standalone CLI suite bundles the 202-capability bilingual catalog, 110 pinned environment locks, and 4 read-only verifiers. Environments are prepared on demand; completed execution and scientific acceptance are tracked separately.</sub>
 </p>
 
 ---
@@ -90,6 +90,10 @@
     </td>
   </tr>
 </table>
+
+<p align="center">
+  <sub>The three GIFs above are conceptual workflow illustrations, not live run captures or scientific acceptance evidence; measured benchmarks and actual workbench UI appear below.</sub>
+</p>
 
 ```bash
 git clone https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci
@@ -152,8 +156,8 @@ OpenQuantum connects open-source quantum software, published research methods, a
       <em>Scientific acceptance</em>—determining that a result is scientifically reliable based on independent checks and complete provenance—is kept strictly separate from completed tool execution, backed by versioned Profiles, independent Validators, full-sandbox references, and <strong>Lean 4 / mathlib / physlib</strong> proof checking.
     </td>
     <td width="50%" valign="top">
-      <strong>Open &amp; Multi-Host · Shared plugin, BYOM</strong><br />
-      One shared plugin serves both the <strong>Codex plugin</strong> and <strong>OpenQuantum Desktop / Web</strong> without building a second Agent Runtime. Bring any Tool Calling model provider; OpenQuantum's own code is MIT-licensed.
+      <strong>Open &amp; Multi-Host · Shared core, dual delivery</strong><br />
+      One shared quantum research core delivers both the <strong>Standalone 6-Switch Skill Suite &amp; zero-dependency <code>oq.mjs</code> CLI</strong> (Codex / Claude Code / OpenCode / standard Agent Skills hosts) and the <strong>DeepSeek Harness Desktop / Web workbench</strong> (plus the legacy Codex MCP plugin) without building a second Agent Runtime. Bring any Tool Calling model API or local Ollama; OpenQuantum's own code is MIT-licensed.
     </td>
   </tr>
 </table>
@@ -187,7 +191,6 @@ Call bounded scientific Tools directly or write custom Python, Julia, and Lean r
 | <a id="photonics-and-quantum-networks"></a>**Photonics & Quantum Networks** | Perceval, Piquasso, Lightworks, MerLin, MrMustard, SimQN, NetQASM / SquidASM | Mode order, Fock cutoffs, loss models, and third-party licensing (NetSquid requires a separate license) |
 | <a id="experiment-simulation-and-hardware"></a>**Hardware Discovery & Cloud APIs** | FieldQKit, IBM Quantum, IonQ, OriginQ, Quafu, Tianyan, Guodun, Tencent, LogicalQubit, and local QDMI C drivers | Credentials, quotas, and opt-in policies; discovery is read-only by default, real QPU jobs require explicit opt-in |
 | <a id="reference-material-and-selection"></a>**Formal Proofs & Public Benchmarks** | [Lean 4 / mathlib / physlib](../../.agents/skills/lean-physics/SKILL.md) (theorem reuse & axiom checks), [Quantum-Practices (66 guides) & Metriq (410 historical benchmarks)](../CAPABILITIES.md#参考资料与选型) | Formal proofs cover stated definitions and axioms only; historical benchmarks do not certify current hardware |
-| <a id="quantum-learning"></a>**Teaching & Interactive Classrooms** | [Quantum Learning / OpenMAIC](../integrations/OPENMAIC.md): course library, courseware editor, PPTX import, quizzes, and interactive classrooms | Full curriculum is still under development; live online AI teaching workflows await full acceptance |
 
 <details>
 <summary><strong>Expand: Explicit Setup & Limits for Frontier Native SDKs (SlowQuant / TNQS / RcmpsCore / PPVM / MWPF / erasure-recovery / tropidist / ST-GRAPE)</strong></summary>
@@ -285,17 +288,38 @@ Apple M4, PennyLane 0.45.1, 32-qubit 125-term local Hamiltonian × 512-term two-
 
 ## Quick Start
 
-One OpenQuantum, three ways to start. All share the same quantum research capabilities and prepare scientific dependencies on demand.
+One OpenQuantum research core, two primary delivery forms (plus the packaged Codex MCP plugin). All scientific dependencies are prepared on demand.
 
 | Option | Best For | Prerequisites | Get Started |
 | --- | --- | --- | --- |
-| **Codex Plugin** | Using quantum Skills & scientific Tools inside native Codex chats | Plugin-enabled Codex, Node.js 24+, npm | [Install Codex Plugin ↓](#codex) |
-| **Desktop App** | Ready-to-use personal quantum research workbench | macOS Apple Silicon (bundles Node / uv) | [Download Desktop ↓](#desktop-installer) |
-| **Source / Docker** | Developers, Linux / Windows users, latest `main` capabilities | Git, Node.js 24+ (optional uv / Docker) | [Run from Source ↓](#install-from-source) |
+| **Standalone Skill Suite & CLI (`main`)** | Zero idle context overhead & zero daemon inside Codex / Claude Code / OpenCode | Node.js 24+ (optional uv / Lean) | [Skill Suite & CLI ↓](#standalone-skill-suite-and-cli) |
+| **Source / Docker (`main` DSH Web)** | Developers, Linux / Windows users, latest `main` 11 L3 & 3-rail settings UI | Git, Node.js 24+ (optional uv / Docker) | [Run from Source ↓](#install-from-source) |
+| **Codex Plugin (`v0.8.11` package)** | Native Codex chats with visual settings UI & MCP bridge | Plugin-enabled Codex, Node.js 24+, npm | [Install Codex Plugin ↓](#codex) |
+| **Desktop App (`v0.8.11` DMG)** | Ready-to-use personal macOS desktop bundle | macOS Apple Silicon (bundles Node / uv) | [Download Desktop ↓](#desktop-installer) |
+
+> [!NOTE]
+> **`main` vs. `v0.8.11` packaged installers**: `main` is 210+ commits ahead of the `v0.8.11` release bundles. To use the December **6-switch Skill Suite, `oq.mjs` CLI, 10 bounded TLA+ models, 11 replayable L3 checks**, and **MWPF / PPVM / erasure-recovery / tropidist / ST-GRAPE**, use **Option 1** or **Option 4** (`npm run dev`). The `v0.8.11` DMG and Codex ZIP remain the latest signed/packaged installers until the next bundled release.
+
+<a id="standalone-skill-suite-and-cli"></a>
+
+### Option 1: Standalone Skill Suite & CLI (Cross-Host)
+
+Exposes only **6 explicit top-level Skills** (`oq-mode`, `grill`, `madscientists`, `lean-verify`, `literature-check`, `oq-setup`, all marked `disable-model-invocation: true`) plus the zero-dependency `oq.mjs` CLI (202 bilingual capabilities, 110 pinned environment locks, and 4 read-only verifiers). After installing via the [two commands above](#60-second-start), inspect, preview, or remove anytime:
+
+```bash
+npm run skill-suite:install -- --host all --dry-run    # Preview target host paths
+npm run skill-suite:uninstall -- --host all            # Cleanly uninstall anytime
+
+OQ="$HOME/.agents/skills/oq-mode/scripts/oq.mjs"
+node "$OQ" inspect --list
+node "$OQ" inspect --search "quantum error correction"
+```
+
+[Full Skill Suite & CLI Guide](../integrations/SKILL_SUITE_AND_CLI.md) · [ADR-004 Architecture Decision](../architecture/ADR-004-RUNTIME-AGNOSTIC-SKILL-SUITE.md)
 
 <a id="codex"></a>
 
-### Option 1: Codex Plugin
+### Option 2: Codex Plugin (`v0.8.11` Package)
 
 **Let Codex install it for you:** open Codex, start a new chat, and paste:
 
@@ -326,7 +350,7 @@ npm run plugin:install
 
 <a id="desktop-installer"></a>
 
-### Option 2: Desktop App
+### Option 3: Desktop App (`v0.8.11` macOS Bundle)
 
 1. Download **[OpenQuantum 0.8.11 DMG](https://github.com/xi-zhao/OpenQuantum/releases/download/v0.8.11/OpenQuantum-0.8.11-macOS-arm64.dmg)** (macOS Apple Silicon) and verify against [SHA256SUMS](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11).
 2. Open the DMG and drag `OpenQuantum.app` into Applications.
@@ -337,7 +361,7 @@ npm run plugin:install
 
 <a id="install-from-source"></a>
 
-### Option 3: Run from Source
+### Option 4: Run from Source (Latest DSH Web Workbench)
 
 ```bash
 git clone https://github.com/xi-zhao/OpenQuantum.git
@@ -351,13 +375,12 @@ Open the authenticated local URL printed in the startup logs (redirects to <http
 **Configure a model:** Add an OpenAI-compatible Chat Completions endpoint, model name, and API key under **Settings → Models**. Agents require a model with **Tool Calling** to invoke scientific Tools. Model keys and quantum-cloud keys are stored separately. Without any model key, you can immediately run the zero-key demo below.
 
 <details>
-<summary><strong>Additional launch modes: Desktop from source, Docker (Linux), Quantum Learning & Messaging</strong></summary>
+<summary><strong>Additional launch modes: Desktop from source, Docker (Linux) & Messaging</strong></summary>
 
 | Launch Mode | Commands (from repository root) | Guide |
 | --- | --- | --- |
 | **Desktop from source** | `npm run desktop:setup` → `npm run desktop:verify-install` → `npm run desktop -- --source` | Needs Corepack & C++ build tools · [Deployment](../DEPLOYMENT.md) |
 | **Docker Compose (Linux)** | `cp .env.example .env && docker compose up --build` | Linux host-network local trial only · [Deployment](../DEPLOYMENT.md) |
-| **Quantum Learning** | `npm run learning:ui:setup` | Standalone courseware & classroom UI · [OpenMAIC guide](../integrations/OPENMAIC.md) |
 | **WeChat, Feishu & Messaging** | `npm run cc-connect:setup` | Connect messaging channels via CC Connect · [Messaging guide](../integrations/CC_CONNECT.md) |
 
 Web and source Desktop share `.openquantum/dsh`; stop the running process before switching.
@@ -366,7 +389,7 @@ Web and source Desktop share `.openquantum/dsh`; stop the running process before
 
 [Deployment](../DEPLOYMENT.md) · [Local Environments](../integrations/LOCAL_ENVIRONMENTS.md) · [Upgrades](../UPDATES.md) · [Troubleshooting](../TROUBLESHOOTING.md)
 
-### First Verified Run in 30 Seconds
+### First Verified Numerical Check Without Any Model Key
 
 <a id="no-model-key-needed-recompute-a-fixed-case"></a>
 
@@ -423,46 +446,49 @@ Add optional groups (`pennylane`, `gradients`, `tensor`, `chemistry`) on demand.
 
 ## Architecture & Verifiable Science
 
-OpenQuantum centers on a **host-agnostic shared quantum research plugin** (Skills, Tool implementations, MCP Servers, and scientific contracts). Each host—DSH Desktop / Web and Codex—owns its own sessions, models, permissions, approvals, and execution loop; OpenQuantum never introduces a second Agent Runtime.
+OpenQuantum centers on a **host-agnostic shared quantum research core** (capability policies, pinned environments, Tool/verifier implementations, and scientific contracts) powering two primary delivery forms: the **Standalone Skill Suite & `oq.mjs` CLI** and the **DeepSeek Harness Research Workbench (Desktop / Web)** (plus the existing Codex MCP plugin). Each host owns its own sessions, models, permissions, approvals, and execution loop; OpenQuantum never introduces a second Agent Runtime.
 
 ```mermaid
 flowchart TB
-  subgraph Shared["Shared OpenQuantum Research Plugin (Single Source of Truth)"]
-    SK["194 Built-in Skills<br/>Domain methods · Tool choice · Limits"]
-    TI["Tool Implementations & 91 MCP Servers<br/>5 Native Quantum Tools · 122 Pinned SDKs"]
-    SC["Scientific Contracts<br/>Validators · Acceptance Profiles · Central Builder"]
+  subgraph Shared["Shared OpenQuantum Research Core (Single Source of Truth)"]
+    SK["Capability Declarations & Knowledge<br/>202 Capabilities · 194 Built-in Skills · 6 Pitfall Cards"]
+    TI["Execution & Environments<br/>5 Native Quantum Tools · 91 MCP Servers · 122 Pinned SDKs"]
+    SC["Scientific Contracts & Verifiers<br/>Scientific Validators · Acceptance Profiles · Central Builder"]
   end
 
-  subgraph Hosts["Host Adapters (Host Owns Sessions, Models & Approvals)"]
-    DSH["DSH Desktop / Web<br/>Native Tool Registry · Full Sandbox · L3 Replay"]
-    CDX["Codex Plugin<br/>Discover → Prepare → Execute · Runtime Observations"]
+  subgraph Deliveries["Unified Dual-Form Delivery (+ Packaged Codex MCP Plugin)"]
+    SUITE["Standalone Skill Suite & CLI<br/>6 Explicit Skills · oq.mjs · 4 Read-Only Verifiers<br/>Codex / Claude Code / OpenCode"]
+    DSH["DeepSeek Harness Workbench<br/>Desktop / Web Native UI · Full Sandbox · 11 L3 Replay Checks"]
+    CDX["Codex MCP Plugin (Packaged)<br/>Discover → Prepare → Execute · Runtime Observations"]
   end
 
+  Shared --> SUITE
   Shared --> DSH
   Shared --> CDX
 
   subgraph Chains["Two Explicitly Separated Chains"]
-    RUN["Execution Chain: Discover → Prepare → Execute → Session Event Log"]
-    ACC["Scientific Acceptance Chain (L3): Tool Facts → Stored Evidence & Re-read → Validator → Central Builder → Acceptance Report"]
+    RUN["Execution Chain: Discover → Prepare → Execute / Independent Verify"]
+    ACC["Scientific Acceptance Chain (DSH L3): Tool Facts → Stored Evidence & Re-read → Validator → Central Builder → Acceptance Report"]
   end
 
+  SUITE --> RUN
   DSH --> RUN
   CDX --> RUN
-  RUN -.->|"Only for contract-wired features"| ACC
+  DSH -.->|"Only for L3 contract-wired features"| ACC
 ```
 
 <table>
   <tr>
-    <td width="50%" valign="top"><a href="../images/openquantum-desktop-20261013.jpg"><img src="../images/openquantum-desktop-20261013.jpg" alt="OpenQuantum workbench in Desktop showing branding, new session, Quantum Learning and model setup prompt" /></a><br /><sub>Desktop research workbench · 2026-10-13 interface (0.8.11 streamlines sidebar &amp; settings)</sub></td>
-    <td width="50%" valign="top"><a href="../images/openquantum-settings-categories-20261013.jpg"><img src="../images/openquantum-settings-categories-20261013.jpg" alt="OpenQuantum categorized settings with search, status filter and connection toggles" /></a><br /><sub>Categorized capability settings (search, filters &amp; connections) · 2026-10-13 interface</sub></td>
+    <td width="50%" valign="top"><a href="../images/openquantum-workbench-20261222.jpg"><img src="../images/openquantum-workbench-20261222.jpg" alt="OpenQuantum local research workbench showing workspace selector and default OpenQuantum preset" /></a><br /><sub>DSH local research workbench · 2026-12-22 interface (streamlined sidebar)</sub></td>
+    <td width="50%" valign="top"><a href="../images/openquantum-settings-20261222.jpg"><img src="../images/openquantum-settings-20261222.jpg" alt="OpenQuantum categorized quantum component settings with search, category filters, and 91 MCP connections" /></a><br /><sub>Categorized quantum component settings (search, filters &amp; connections) · 2026-12-22 interface</sub></td>
   </tr>
 </table>
 
 <details>
-<summary><strong>View more visuals: Codex Settings (0.7.5) · Platform Overview · Scientific Evidence Flow</strong></summary>
+<summary><strong>View more visuals: Codex Settings (0.7.5) · DSH Single-Host Overview · Scientific Evidence Flow</strong></summary>
 
 - **Codex global settings page (historical 0.7.5 screenshot)**: [View full image](../images/openquantum-codex-settings-20261011.png)
-- **Full architecture overview**: [View diagram](../images/openquantum-platform-overview.png) · [Project architecture guide](../architecture/PROJECT_ARCHITECTURE.md)
+- **DSH single-host workbench diagram (historical reference)**: [View diagram](../images/openquantum-platform-overview.png) · [Project architecture guide](../architecture/PROJECT_ARCHITECTURE.md)
 - **Evidence generation, independent validation & acceptance flow**: [View diagram](../images/openquantum-evidence-flow.png)
 
 </details>
@@ -485,8 +511,8 @@ OpenQuantum aims for every investigation to leave both verifiable answers and st
 
 | Stage | Focus | Current Status |
 | --- | --- | --- |
-| **Delivered Baseline** | Shared plugin & dual-host delivery | 194 Skills, 91 MCP connections, 122 pinned SDKs; unified Desktop & Codex `v0.8.11`; 11 replayable L3 features with full-sandbox reference confinement |
-| **Active Development** | Ecosystem depth, HPC/QPU workflows & teaching | Expanding L2/L3 verification coverage, local CPU/GPU/HPC/QPU orchestration, laboratory instrument interfaces, and [Quantum Learning](../integrations/OPENMAIC.md) courses |
+| **Delivered Baseline** | Shared core & dual-form delivery | 202 capabilities (194 Skills, 91 MCP connections, 122 pinned SDKs); standalone 6-switch Skill Suite & `oq.mjs` CLI; Desktop & Codex `v0.8.11`; 11 replayable L3 features with full-sandbox reference confinement |
+| **Active Development** | Ecosystem depth & HPC/QPU workflows | Expanding L2/L3 verification coverage, local CPU/GPU/HPC/QPU orchestration, laboratory instrument interfaces, and next packaged Desktop / Codex release sync |
 | **Long-Term Vision (RSI)** | Verified recursive self-improvement | Exploring `real task → candidate improvement → independent checks & new-task comparisons → authorized update`; **the full RSI loop is not implemented** · [Vision & boundaries](../roadmap/VISION.md) |
 
 ---
@@ -519,7 +545,7 @@ npm run check
 
 | Topic | Documentation |
 | --- | --- |
-| **Install, Deploy, Upgrade & Troubleshoot** | [Desktop](../DESKTOP_INSTALLERS.md) · [Codex Plugin](../integrations/CODEX_AGENT_INSTALL.md) · [Deployment](../DEPLOYMENT.md) · [Updates](../UPDATES.md) · [Troubleshooting](../TROUBLESHOOTING.md) |
+| **Install, Deploy, Upgrade & Troubleshoot** | [Skill Suite & CLI](../integrations/SKILL_SUITE_AND_CLI.md) · [Desktop](../DESKTOP_INSTALLERS.md) · [Codex Plugin](../integrations/CODEX_AGENT_INSTALL.md) · [Deployment](../DEPLOYMENT.md) · [Updates](../UPDATES.md) · [Troubleshooting](../TROUBLESHOOTING.md) |
 | **Capabilities, SDKs & Environments** | [Capability Reference (ZH)](../CAPABILITIES.md) · [Full SDK Audit](../integrations/FULL_SDK_ACCESS.md) · [Local Environments](../integrations/LOCAL_ENVIRONMENTS.md) · [Method Selection](../integrations/CAPABILITY_SELECTION.md) |
 | **Examples & Benchmarks** | [Task Examples (ZH)](../EXAMPLES.md) · [49 Algorithm Examples](../../examples/quantum-algorithms/README.md) · [QuTiP Case](../../experiments/qutip-rust-wigner/README.md) · [PennyLane Case](../../experiments/pennylane-rust-commutator/README.md) |
 | **Architecture & Governance** | [Documentation Index](../README.md) · [Project Architecture](../architecture/PROJECT_ARCHITECTURE.md) · [Extension Governance](../architecture/EXTENSION_GOVERNANCE.md) · [Contributing](../../CONTRIBUTING.md) |
@@ -545,7 +571,7 @@ If OpenQuantum supports your quantum research, benchmarking, or teaching, please
 
 ## Open-Source Ecosystem & License
 
-OpenQuantum builds on open science, open-source quantum libraries, and host platforms ([DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), [DSH Desktop](https://github.com/anywhere-labs/dsh-desktop), [OpenMAIC](https://github.com/THU-MAIC/OpenMAIC), [CC Connect](../integrations/CC_CONNECT.md)), preserving original authors, sources, and licenses. See [upstream credits](../CAPABILITIES.md#开源生态与致谢) and [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md).
+OpenQuantum builds on open science, open-source quantum libraries, and host platforms ([DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), [DSH Desktop](https://github.com/anywhere-labs/dsh-desktop), [CC Connect](../integrations/CC_CONNECT.md)), preserving original authors, sources, and licenses. See [upstream credits](../CAPABILITIES.md#开源生态与致谢) and [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md).
 
 - OpenQuantum's own code is licensed under the [MIT License](../../LICENSE) (© 2026 Xi Zhao), except for separately licensed directories.
 - The `mitiq-error-mitigation` directory is [GPL-3.0-only](../../.agents/skills/mitiq-error-mitigation/LICENSE), and the Metriq public data snapshot is [CC-BY-4.0](../../src/metriq-data/upstream/LICENSE); their LICENSE and NOTICE terms continue to apply.
@@ -568,7 +594,7 @@ OpenQuantum builds on open science, open-source quantum libraries, and host plat
 <p align="center">
   <sub>
     If OpenQuantum helps your research, consider giving it a <a href="https://github.com/xi-zhao/OpenQuantum">⭐ Star</a> ·
-    <a href="https://xi-zhao.github.io/OpenQuantum/">Website</a> ·
+    <a href="https://xi-zhao.github.io/OpenQuantum/en/">Website</a> ·
     <a href="https://github.com/xi-zhao/OpenQuantum">GitHub</a> ·
     <a href="../../LICENSE">MIT License</a> ·
     <a href="../../THIRD_PARTY_NOTICES.md">Third-Party Notices</a>

@@ -16,7 +16,7 @@
   <a href="https://github.com/xi-zhao/OpenQuantum/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/xi-zhao/OpenQuantum/ci.yml?style=flat-square&label=CI" alt="Статус CI" /></a>
   <a href="../../THIRD_PARTY_NOTICES.md"><img src="https://img.shields.io/badge/license-MIT%20%2B%20component%20licenses-18232e?style=flat-square" alt="MIT и лицензии компонентов" /></a>
   <img src="https://img.shields.io/badge/Node.js-24%2B-3c873a?style=flat-square&logo=node.js&logoColor=white" alt="Node.js 24+" />
-  <a href="https://xi-zhao.github.io/OpenQuantum/"><img src="https://img.shields.io/badge/website-OpenQuantum-0b416d?style=flat-square" alt="Сайт OpenQuantum" /></a>
+  <a href="https://xi-zhao.github.io/OpenQuantum/en/"><img src="https://img.shields.io/badge/website-OpenQuantum-0b416d?style=flat-square" alt="Сайт OpenQuantum" /></a>
   <a href="../../CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-11bdd4?style=flat-square" alt="PRs Welcome" /></a>
 </p>
 
@@ -44,7 +44,7 @@
 </p>
 
 <p align="center">
-  <a href="https://xi-zhao.github.io/OpenQuantum/">
+  <a href="https://xi-zhao.github.io/OpenQuantum/en/">
     <img src="../images/readme/banner-en.svg" width="100%" alt="OpenQuantum — Вместе создаём надёжный ИИ для квантовых исследований. Поддержка Qiskit, PennyLane, QuTiP, Stim, PyMatching, Lean 4 и 122 зафиксированного окружения." />
   </a>
 </p>
@@ -62,6 +62,7 @@
 
 ## Что нового
 
+- **2026-12** · В `main` добавлен автономный **набор из 6 Skill-переключателей и локальный CLI без зависимостей (`oq.mjs`)** (двуязычный каталог на 202 возможности, 110 зафиксированных окружений, 4 независимых верификатора только для чтения, 0 КБ фонового контекста в Codex / Claude Code / OpenCode / DSH и 10 ограниченных моделей TLA+); подробнее в [руководстве по Skill Suite и CLI](../integrations/SKILL_SUITE_AND_CLI.md).
 - **2026-11-26** · Воспроизводимая **научная приёмка L3** расширена до **11 возможностей** (VQE основного состояния, аудит квантовой информации, эквивалентность QCEC, память QEC, моделирование гамильтонианов, QPanda QUBO, декодирование LDPC, PyZX, Symmer, PauLie и Graphix) с полной изоляцией эталонных подпроцессов в песочнице.
 - **2026-11** · Добавлены зафиксированные нативные SDK-окружения для **MWPF**, **PPVM**, **tropidist** и **ST-GRAPE**, а также проверенное обновление **PyZX 0.10.8**.
 - **2026-11-09** · Единый выпуск **[OpenQuantum v0.8.11](../releases/v0.8.11.md)** ([Desktop DMG](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11) и [плагин Codex](https://github.com/xi-zhao/OpenQuantum/releases/tag/codex-v0.8.11)) с общим ограниченным исполнителем и поддержкой **SlowQuant**, **TNQS** и **RcmpsCore**.
@@ -103,7 +104,6 @@ https://github.com/user-attachments/assets/5c00a30d-eef0-493a-975f-3faeb200cc9e
 | <a id="photonics-and-quantum-networks"></a>**Фотоника и квантовые сети** | Perceval, Piquasso, Lightworks, MerLin, MrMustard, SimQN, NetQASM / SquidASM | Порядок мод, усечение Фока и отдельная лицензия NetSquid |
 | <a id="experiment-simulation-and-hardware"></a>**Оборудование и квантовые облака** | FieldQKit, IBM Quantum, IonQ, OriginQ, Quafu, Tianyan, Guodun, Tencent, LogicalQubit и QDMI | Обнаружение только для чтения по умолчанию; реальные задания на QPU включаются явно |
 | <a id="reference-material-and-selection"></a>**Формальные доказательства и бенчмарки** | [Lean 4 / mathlib / physlib](../../.agents/skills/lean-physics/SKILL.md), [Quantum-Practices (66) и Metriq (410)](../CAPABILITIES.md#参考资料与选型) | Доказательства ограничены указанными определениями и аксиомами; архивные бенчмарки не описывают текущие QPU |
-| <a id="quantum-learning"></a>**Обучение и интерактивные классы** | [Quantum Learning / OpenMAIC](../integrations/OPENMAIC.md) | Полная учебная программа в разработке; онлайн-сценарии с ИИ ожидают полной приёмки |
 
 Текущий исходный дистрибутив включает **[194 встроенных Skill](../../.agents/skills/README.md)**, **91 подключение сервисов MCP** (66 включены по умолчанию, 25 опциональны), **5 нативных квантовых Tools** и **[122 SDK/исходных окружения](../integrations/SDK_INVENTORY.md)** (включая **11 возможностей L3** в DSH). [Полный каталог (кит.)](../CAPABILITIES.md#接口总览) · [Аудит SDK](../integrations/FULL_SDK_ACCESS.md)
 
@@ -166,12 +166,13 @@ npm ci
 npm run dev
 ```
 
+- **Автономный Skill Suite и CLI (`main` · Codex / Claude Code / OpenCode)**: `npm run skill-suite:install -- --host all` ([руководство](../integrations/SKILL_SUITE_AND_CLI.md); обновления 2026-12 доступны в `main` поверх пакетов `v0.8.11`)
+
 <details>
-<summary><strong>Другие режимы: Desktop из исходников, Docker (Linux), Quantum Learning и мессенджеры</strong></summary>
+<summary><strong>Другие режимы: Desktop из исходников, Docker (Linux) и мессенджеры</strong></summary>
 
 - **Desktop из исходников**: `npm run desktop:setup`, `npm run desktop:verify-install`, `npm run desktop -- --source` ([развёртывание](../DEPLOYMENT.md))
 - **Docker Compose (Linux)**: `cp .env.example .env && docker compose up --build`
-- **Quantum Learning**: `npm run learning:ui:setup` ([OpenMAIC](../integrations/OPENMAIC.md))
 - **Мессенджеры**: `npm run cc-connect:setup` ([CC Connect](../integrations/CC_CONNECT.md))
 
 </details>
@@ -207,8 +208,8 @@ flowchart TB
 
 <table>
   <tr>
-    <td width="50%" valign="top"><a href="../images/openquantum-desktop-20261013.jpg"><img src="../images/openquantum-desktop-20261013.jpg" alt="Исследовательская среда OpenQuantum Desktop" /></a><br /><sub>Исследовательская среда Desktop (2026-10-13)</sub></td>
-    <td width="50%" valign="top"><a href="../images/openquantum-settings-categories-20261013.jpg"><img src="../images/openquantum-settings-categories-20261013.jpg" alt="Категоризированные настройки OpenQuantum" /></a><br /><sub>Настройки по категориям с поиском и фильтрами (2026-10-13)</sub></td>
+    <td width="50%" valign="top"><a href="../images/openquantum-workbench-20261222.jpg"><img src="../images/openquantum-workbench-20261222.jpg" alt="Исследовательская среда OpenQuantum Desktop" /></a><br /><sub>Исследовательская среда Desktop (2026-12-22)</sub></td>
+    <td width="50%" valign="top"><a href="../images/openquantum-settings-20261222.jpg"><img src="../images/openquantum-settings-20261222.jpg" alt="Категоризированные настройки OpenQuantum" /></a><br /><sub>Настройки по категориям с поиском и фильтрами (2026-12-22)</sub></td>
   </tr>
 </table>
 
@@ -219,7 +220,7 @@ flowchart TB
 
 ## Дорожная карта · <a id="extend-the-platform"></a><a id="documentation-and-support"></a>Участие и цитирование
 
-- **Дорожная карта**: расширение покрытия L2/L3, совместные рабочие процессы CPU/GPU/HPC/QPU, интерфейсы лабораторных приборов и Quantum Learning. Рекурсивное самоулучшение (RSI) остаётся долгосрочным направлением; **полный цикл RSI ещё не реализован** ([видение](../roadmap/VISION.md)).
+- **Дорожная карта**: расширение покрытия L2/L3, совместные рабочие процессы CPU/GPU/HPC/QPU, интерфейсы лабораторных приборов. Рекурсивное самоулучшение (RSI) остаётся долгосрочным направлением; **полный цикл RSI ещё не реализован** ([видение](../roadmap/VISION.md)).
 - **Участие**: [Руководство по вкладу](../../CONTRIBUTING.md) · [Issues](https://github.com/xi-zhao/OpenQuantum/issues) · [Кодекс поведения](../../CODE_OF_CONDUCT.md) · [Безопасность](../../SECURITY.md) (`npm run check`).
 
 ```bibtex

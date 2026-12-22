@@ -47,7 +47,8 @@ test("every README edition links all languages and keeps valid shared startup co
     const local = links.filter((href) => !/^(?:[a-z]+:|#)/i.test(href)).map((href) => new URL(href.split("#")[0], edition));
     for (const target of editions) assert.ok(local.some((link) => link.href === target.href), `${edition}: missing language link to ${target}`);
     for (const link of local) await access(fileURLToPath(link));
-    for (const command of ["npm ci", "npm run dev", "npm run desktop:setup", "npm run desktop", "npm run learning:ui:setup"]) assert.ok(content.includes(command), `${edition}: missing ${command}`);
+    for (const command of ["npm ci", "npm run dev", "npm run skill-suite:install", "npm run desktop:setup", "npm run desktop"]) assert.ok(content.includes(command), `${edition}: missing ${command}`);
+    assert.doesNotMatch(content, /npm run learning:ui:setup|量子学习通|OpenMAIC/i, `${edition}: retired learning entry must not appear`);
     for (const [, script] of content.matchAll(/npm run ([a-z][a-z0-9:-]*)/g)) assert.ok(Object.hasOwn(manifest.scripts, script), `${edition}: unknown npm script ${script}`);
   }
 });

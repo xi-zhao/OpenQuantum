@@ -16,7 +16,7 @@
   <a href="https://github.com/xi-zhao/OpenQuantum/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/xi-zhao/OpenQuantum/ci.yml?style=flat-square&label=CI" alt="CI ステータス" /></a>
   <a href="../../THIRD_PARTY_NOTICES.md"><img src="https://img.shields.io/badge/license-MIT%20%2B%20component%20licenses-18232e?style=flat-square" alt="MIT およびコンポーネントライセンス" /></a>
   <img src="https://img.shields.io/badge/Node.js-24%2B-3c873a?style=flat-square&logo=node.js&logoColor=white" alt="Node.js 24 以降" />
-  <a href="https://xi-zhao.github.io/OpenQuantum/"><img src="https://img.shields.io/badge/website-OpenQuantum-0b416d?style=flat-square" alt="OpenQuantum 公式サイト" /></a>
+  <a href="https://xi-zhao.github.io/OpenQuantum/en/"><img src="https://img.shields.io/badge/website-OpenQuantum-0b416d?style=flat-square" alt="OpenQuantum 公式サイト" /></a>
   <a href="../../CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-11bdd4?style=flat-square" alt="PRs Welcome" /></a>
 </p>
 
@@ -44,7 +44,7 @@
 </p>
 
 <p align="center">
-  <a href="https://xi-zhao.github.io/OpenQuantum/">
+  <a href="https://xi-zhao.github.io/OpenQuantum/en/">
     <img src="../images/readme/banner-en.svg" width="100%" alt="OpenQuantum — 信頼できる量子研究 AI を、ともに育てる。Qiskit・PennyLane・QuTiP・Stim・PyMatching・Lean 4 など 122 の固定環境に対応。" />
   </a>
 </p>
@@ -66,6 +66,7 @@
 
 ## 最新アップデート
 
+- **2026-12** · 独立した **6 スイッチ Skill スイート＆ゼロ依存ローカル CLI（`oq.mjs`）** を `main` で公開（202 機能バイリンガル目録・110 固定環境ロック・4 種の読取専用検証器・常時コンテキスト 0 KB、Codex / Claude Code / OpenCode / DSH に対応、10 件の有界 TLA+ モデルで検証）。詳細は[Skill スイート＆CLI ガイド](../integrations/SKILL_SUITE_AND_CLI.md)。
 - **2026-11-26** · 再実行可能な **L3 科学的受入れ** を **11 機能**（基底状態 VQE・量子情報監査・QCEC 等価性・QEC メモリ・ハミルトニアン発展・QPanda QUBO・LDPC 復号・PyZX・Symmer・PauLie・Graphix）へ拡大し、ホスト側の独立参照サブプロセスをすべて完全サンドボックス下に統合しました。
 - **2026-11** · **MWPF**（ハイパーグラフ復号と主双対限界）、**PPVM**（近 Clifford 消失・リーク）、**tropidist**（故障距離の証人）、**ST-GRAPE**（多誤差源ロバストパルス制御）の固定ネイティブ SDK 環境と **PyZX 0.10.8** 回帰検証を追加しました。
 - **2026-11-09** · **[OpenQuantum v0.8.11](../releases/v0.8.11.md)**（[Desktop DMG](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11) / [Codex プラグイン](https://github.com/xi-zhao/OpenQuantum/releases/tag/codex-v0.8.11)）を統一リリース。両ホストで有界 Tool 実行バックエンドを共有し、**SlowQuant**・**TNQS**・**RcmpsCore** を追加しました。
@@ -135,7 +136,6 @@ OpenQuantum は、オープンソースの専門ソフトウェア・論文手�
 | <a id="photonics-and-quantum-networks"></a>**光量子計算と量子ネットワーク** | Perceval・Piquasso・Lightworks・MerLin・MrMustard・SimQN・NetQASM / SquidASM | モード順・Fock 打ち切り・損失モデル・外部ライセンス（NetSquid は別途許諾が必要） |
 | <a id="experiment-simulation-and-hardware"></a>**ハードウェア探索とクラウド API** | FieldQKit・IBM Quantum・IonQ・OriginQ・Quafu・Tianyan・Guodun・Tencent・LogicalQubit・QDMI C ドライバ | 認証情報・利用枠・任意有効化方針；探索は既定で読み取り専用、実機ジョブは明示的有効化が必要 |
 | <a id="reference-material-and-selection"></a>**形式証明と公開ベンチマーク** | [Lean 4 / mathlib / physlib](../../.agents/skills/lean-physics/SKILL.md)（定理再利用と公理確認）、[Quantum-Practices（66 ガイド）と Metriq（410 履歴記録）](../CAPABILITIES.md#参考资料与选型) | 形式証明は記述した定義と公理のみを保証；履歴ベンチマークは現行実機の性能証明ではない |
-| <a id="quantum-learning"></a>**教材とインタラクティブ授業** | [Quantum Learning / OpenMAIC](../integrations/OPENMAIC.md)：コースライブラリ・教材編集・PPTX 取込・小テスト・対話型教室 | 完全なカリキュラムは整備中。オンライン AI 授業フローの全体受入れは未完了 |
 
 <details>
 <summary><strong>展開：最新ネイティブ SDK 環境の明示的準備コマンドと境界</strong></summary>
@@ -226,14 +226,15 @@ npm ci
 npm run dev
 ```
 
+- **独立 Skill スイート＆CLI（`main` 最新・Codex / Claude Code / OpenCode 対応）**：`npm run skill-suite:install -- --host all`（[詳細ガイド](../integrations/SKILL_SUITE_AND_CLI.md)；`v0.8.11` パッケージ版に含まれない 2026-12 新機能はソース `main` から利用可能）
+
 <details>
-<summary><strong>その他の起動手段：ソース版 Desktop・Docker（Linux）・Quantum Learning・メッセージ連携</strong></summary>
+<summary><strong>その他の起動手段：ソース版 Desktop・Docker（Linux）・メッセージ連携</strong></summary>
 
 | 起動手段 | コマンド | ガイド |
 | --- | --- | --- |
 | **ソース版 Desktop** | `npm run desktop:setup` → `npm run desktop:verify-install` → `npm run desktop -- --source` | [デプロイ案内](../DEPLOYMENT.md) |
 | **Docker Compose（Linux）** | `cp .env.example .env && docker compose up --build` | [デプロイ案内](../DEPLOYMENT.md) |
-| **Quantum Learning** | `npm run learning:ui:setup` | [OpenMAIC 連携](../integrations/OPENMAIC.md) |
 | **WeChat / Feishu 連携** | `npm run cc-connect:setup` | [メッセージ連携](../integrations/CC_CONNECT.md) |
 
 </details>
@@ -275,8 +276,8 @@ flowchart TB
 
 <table>
   <tr>
-    <td width="50%" valign="top"><a href="../images/openquantum-desktop-20261013.jpg"><img src="../images/openquantum-desktop-20261013.jpg" alt="OpenQuantum Desktop ワークベンチ画面" /></a><br /><sub>Desktop ワークベンチ（2026-10-13 画面；0.8.11 でさらに簡素化）</sub></td>
-    <td width="50%" valign="top"><a href="../images/openquantum-settings-categories-20261013.jpg"><img src="../images/openquantum-settings-categories-20261013.jpg" alt="用途別に分類された OpenQuantum 設定画面" /></a><br /><sub>用途別カテゴリ設定と検索・状態フィルター（2026-10-13）</sub></td>
+    <td width="50%" valign="top"><a href="../images/openquantum-workbench-20261222.jpg"><img src="../images/openquantum-workbench-20261222.jpg" alt="OpenQuantum Desktop ワークベンチ画面" /></a><br /><sub>Desktop ワークベンチ（2026-12-22 画面；0.8.11 でさらに簡素化）</sub></td>
+    <td width="50%" valign="top"><a href="../images/openquantum-settings-20261222.jpg"><img src="../images/openquantum-settings-20261222.jpg" alt="用途別に分類された OpenQuantum 設定画面" /></a><br /><sub>用途別カテゴリ設定と検索・状態フィルター（2026-12-22）</sub></td>
   </tr>
 </table>
 
@@ -288,7 +289,7 @@ flowchart TB
 ## ロードマップ
 
 - **提供済みベースライン**：194 Skill・91 MCP 接続・122 固定 SDK、Desktop＆Codex `v0.8.11`、DSH 側 11 機能の再実行可能 L3 科学的受入れ。
-- **継続開発**：L2/L3 検証の拡充、CPU / GPU / HPC / QPU 協調ワークフロー、実験機器インターフェース探索、[Quantum Learning](../integrations/OPENMAIC.md) 教材拡充。
+- **継続開発**：L2/L3 検証の拡充、CPU / GPU / HPC / QPU 協調ワークフロー、実験機器インターフェース探索。
 - **長期ビジョン（RSI）**：独立評価と権限境界に基づく研究能力の再帰的自己改善を探索中。**完全な RSI ループは未実装です**（[長期計画](../roadmap/VISION.md)）。
 
 <a id="extend-the-platform"></a>

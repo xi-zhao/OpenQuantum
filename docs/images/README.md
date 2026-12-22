@@ -1,5 +1,14 @@
 # README 图片说明
 
+## 2026-12-22 DSH 本地工作台与量子组件分类设置
+
+| 图片 | 实际显示 |
+| --- | --- |
+| [DSH 本地科研工作台](openquantum-workbench-20261222.jpg) | 当前源码主线（`main`）中通过 `scripts/run-harness.mjs` 启动的 OpenQuantum Web 工作台实际界面：包含 OpenQuantum 品牌标志、新会话、工作区选择与默认 OpenQuantum Agent 预设，已收拢侧栏并隐藏退役入口。 |
+| [量子组件分类设置](openquantum-settings-20261222.jpg) | 设置弹窗中的「量子组件 → MCP」分页：按 8 个用途分组展示 91 项 MCP 连接，支持搜索、用途筛选与状态筛选。 |
+
+两图取自 2026-12-22 在独立隔离 `DSH_HOME` 中启动的实际本地工作台（macOS Chrome，1280 × 840 @ 2x = 2560 × 1680，简体中文浅色主题），按原始截图保存，未改字或合成，未发起模型调用或科研计算任务。
+
 ## 2026-12 6 颗开关与工作流示意动图
 
 | 图片 | 内容与来源 |
@@ -10,13 +19,13 @@
 
 以上三张 GIF 为程序生成的概念与工作流示意动画，仅用于帮助首次接触 OpenQuantum 的读者快速理解产品结构，不构成真实运行截图、性能基准或科学验收证据。
 
-## 2026-11-02 README 动态横幅与实测卡片
+## 2026-11-02 / 2026-12 README 动态横幅与实测卡片
 
 | 图片 | 内容与来源 |
 | --- | --- |
-| [动态横幅](readme/banner-motion.webp) | 12 秒无缝循环的 animated WebP（1200 × 600，15 fps，约 3 MB），由 `docs/communications/video/render.py hero` 从 `stage.html` 逐帧渲染。粒子、干涉条纹是程序生成的示意画面；文字中的两项提速与误差取自首页实测案例。 |
-| [静态横幅](readme/banner.webp) | 同一画面在 1.5 s 处的静帧，README 通过 `<picture>` 在系统开启「减少动态效果」时显示它。 |
-| [英文矢量横幅](readme/banner-en.svg) | 1200 × 600 矢量 SVG，沿用主横幅夜空量子波场配色与圆角规格，用于英文与国际语言 README；波纹与节点为示意画面，文字中的两项提速与 L3 验收数量与当前源码主线和实测报告一致。 |
+| [动态横幅](readme/banner-motion.webp) | 12 秒无缝循环的 animated WebP（1200 × 600，12 fps，约 2.5 MB），由 `docs/communications/video/stage.html` 逐帧渲染并在 2026-12 更新底栏为「Open-source · Local-First / 6 开关 CLI · Codex · Claude · DSH」。粒子、干涉条纹是程序生成的示意画面；文字中的两项提速与误差取自首页实测案例。 |
+| [静态横幅](readme/banner.webp) | 同一画面在 1.5 s 处的静帧（1800 × 900），README 通过 `<picture>` 在系统开启「减少动态效果」时显示它。 |
+| [英文矢量横幅](readme/banner-en.svg) | 1200 × 600 矢量 SVG，沿用主横幅夜空量子波场配色与圆角规格，用于英文与国际语言 README，2026-12 同步更新底栏为「OPEN-SOURCE · LOCAL-FIRST / SKILL SUITE & CLI · CODEX · CLAUDE · DSH」；波纹与节点为示意画面，文字中的两项提速与 L3 验收数量与当前源码主线和实测报告一致。 |
 | [QuTiP 实测卡片](readme/case-qutip.webp) | 首页 QuTiP Wigner 案例面板，去掉可展开条件和链接（README 以文字给出）。数值与 Wigner 对照图来自首页，`tests/homepage.test.mjs` 核对其与固定实验数据一致。由 `scripts/render-readme-images.py` 渲染。 |
 | [PennyLane 实测卡片](readme/case-pennylane.webp) | 首页 PennyLane Pauli 对易子案例面板，处理方式同上。 |
 
