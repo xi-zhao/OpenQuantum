@@ -34,10 +34,11 @@
 </p>
 
 <p align="center">
+  <a href="#60-秒首体验"><strong>60 秒首体验 ↗</strong></a> ·
   <a href="#为什么选择-openquantum">核心亮点</a> ·
   <a href="#科研能力">科研能力</a> ·
   <a href="#优化实测">优化实测</a> ·
-  <a href="#开始使用"><strong>快速开始 ↗</strong></a> ·
+  <a href="#开始使用">快速开始</a> ·
   <a href="#使用与结果">架构与可信机制</a> ·
   <a href="#长期发展规划">路线图</a> ·
   <a href="#开放共建">参与共建</a>
@@ -67,8 +68,62 @@
 
 ---
 
+<a id="60-秒首体验"></a>
+
+## 60 秒首体验：6 颗按需开关与零负担本地 CLI
+
+**平时零默认上下文占用（0 KB 闲置负担），呼出即调度全套本地科研底座。** 无需放弃你已经顺手的 **Codex、Claude Code、OpenCode**，也可直接启动内置的 **DSH 本地可视化工作台**（支持常用模型 API 与免密本机 Ollama 离线闭环），所有科学环境在独立目录按需准备，绝不触碰你原有的 Conda 主环境。
+
+<table>
+  <tr>
+    <td align="center" width="33.3%" valign="top">
+      <img src="./docs/images/readme/launch-collapse-6modes.gif" width="100%" alt="6 颗显式开关按需展开示意：202 项能力目录与 122 套隔离环境折叠在本地 CLI 后，默认上下文归零" /><br />
+      <strong>0 KB 闲置负担 · 6 颗按需开关</strong><br />
+      <sub>202 项双语目录与跨语言环境按需唤醒</sub>
+    </td>
+    <td align="center" width="33.3%" valign="top">
+      <img src="./docs/images/readme/launch-run-vs-verify.gif" width="100%" alt="算验分离示意：5 秒小体系锁定约定、本地台账留痕与只读复核" /><br />
+      <strong>Run ≠ Verified · 算验物理分离</strong><br />
+      <sub>5 秒小体系锁定约定 + 独立只读复核</sub>
+    </td>
+    <td align="center" width="33.3%" valign="top">
+      <img src="./docs/images/readme/launch-literature-audit.gif" width="100%" alt="文献审计分桶示意：公开全文逐句对照与付费墙诚实分桶" /><br />
+      <strong>公开全文逐句核 · 付费墙诚实分桶</strong><br />
+      <sub>全学科写论文、做综述与审稿回复通用</sub>
+    </td>
+  </tr>
+</table>
+
+### 两行命令接入常用助手，或一行启动本地工作台
+
+```bash
+git clone https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci
+npm run skill-suite:install -- --host all   # 接入 Codex / Claude Code / OpenCode（可加 --dry-run 先预览）
+```
+
+> 偏好图形界面或平时主要使用网页端大模型？在同一仓库目录运行 `npm run dev` 即可打开最新版 **DSH 本地 Web 工作台**（内置 11 项可回放 L3 科学验收，支持主流模型 API 与免密本机 Ollama）。
+
+### 第一次装好先试什么？（零重型依赖，60 秒见效）
+
+装完重启或新开一个对话（Claude Code / OpenCode 用 `/` 斜杠，Codex 常用 `$` 前缀），**推荐先用这两颗零重型科学包依赖的通用开关收获第一次体验**：
+
+- **写论文 / 写开题必试 `/literature-check`**：直接贴进一段引言草稿，让它直连 CrossRef / OpenAlex / arXiv 验真、把合法公开全文拉回本机逐句核对限定前提，并将付费墙文献诚实划入待人工复核桶。
+- **写代码 / 开课题必试 `/grill`**：开工前发一句目标，让 AI 先静默只读查清当前仓库，再一轮递上带推荐默认项的选择题，回复「按默认」直接开跑。
+
+| 显式开关 | 核心职责 | 零重型依赖立即可用 |
+| --- | --- | :---: |
+| `/oq-mode` | 202 项能力目录路由、5 秒小体系锁定约定、SHA-256 本地台账与算验分离复核 | CLI 路由与精确密度矩阵审计即刻可用 |
+| `/grill` | 动笔前 1 分钟静默自查仓库、一轮带默认项决策对齐、拍板落盘跨宿主沿用 | 是 |
+| `/madscientists` | Step 0 锁死物理与算力边界、反转默认前提跨学科借剑、强绑 10 分钟证伪实验 | 是 |
+| `/literature-check` | 权威库验真、合法公开全文拉回本机逐句对照、付费墙诚实分桶 | 是 |
+| `/lean-verify` | 锁平 Lean 4.35 / mathlib / physlib 模板、AI 起草 + 编译器与 `#print axioms` 终审 | 按需准备 Lean 环境 |
+| `/oq-setup` | `oq doctor` 只读体检、`--dry-run` 预览、独立目录不碰原有 Conda、随时一键归零 | 是 |
+
+---
+
 ## 最新动态
 
+- **2026-12** · 源码主线发布新一代 **独立纯 Skill 套件与零依赖本地 CLI（`oq.mjs`）**：将 202 项双语能力目录、110 套内置环境锁与 4 项高频只读复核器收拢在 **6 颗显式开关**之后（默认上下文归零，原生兼容 Codex / Claude Code / OpenCode / DSH），并以 **10 个 TLA+ 有界状态机模型** 检验并发文件锁、安装事务、凭据边界与关停路径；详见[独立 Skill 套件与 CLI 指南](docs/integrations/SKILL_SUITE_AND_CLI.md)。
 - **2026-11-26** · 科学验收扩展至 **11 项可回放 L3 能力**（覆盖基态 VQE、量子信息审计、QCEC 等价性、QEC 存储、哈密顿量演化、QPanda QUBO、LDPC 译码、PyZX、Symmer、PauLie 与 Graphix），所有宿主侧科学参考子进程统一纳入完整沙箱隔离。
 - **2026-11** · 源码主线新增 **MWPF**（超图译码与权重界）、**PPVM**（近 Clifford 丢失/泄漏）、**tropidist**（纠错故障距离见证）、**erasure-recovery**（已知擦除后的稳定子逻辑态恢复）与 **ST-GRAPE**（多误差源鲁棒脉冲控制）固定原生 SDK 环境，并完成 PyZX 0.10.8 升级回归。
 - **2026-11-09** · 统一发布 **[OpenQuantum v0.8.11](docs/releases/v0.8.11.md)**（[Desktop DMG](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11) & [Codex 插件](https://github.com/xi-zhao/OpenQuantum/releases/tag/codex-v0.8.11)）：双端共用有界 Tool 执行后端，新增 **SlowQuant**、**TNQS** 与 **RcmpsCore** 工作流。
@@ -257,12 +312,10 @@ Apple M4，PennyLane 0.45.1；32 量子位、125 项 Hamiltonian 与 512 项局�
 git clone https://github.com/xi-zhao/OpenQuantum.git
 cd OpenQuantum
 npm ci
-npm run skill-suite:build
-npm run skill-suite:check
-mkdir -p ~/.agents/skills && cp -R dist/skills-suite/skills/* ~/.agents/skills/
+npm run skill-suite:install -- --host all
 ```
 
-（若使用 Claude Code，可将目录复制到 `~/.claude/skills/`；正式版本亦通过 Release 提供 `openquantum-skill-suite-<version>.tar.gz` / `.zip` / `.sha256`。）安装后即可脱离仓库运行：
+（想先预览将要写入的路径可追加 `--dry-run`，随时可用 `npm run skill-suite:uninstall -- --host all` 彻底清理；开发者如需本地构建与校验独立分发产物，可运行 `npm run skill-suite:build && npm run skill-suite:check`。）安装后重启或新开对话即可脱离仓库运行：
 
 ```bash
 OQ="$HOME/.agents/skills/oq-mode/scripts/oq.mjs"
