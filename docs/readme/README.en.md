@@ -34,10 +34,11 @@
 </p>
 
 <p align="center">
+  <a href="#60-second-start"><strong>60-Second Start ↗</strong></a> ·
   <a href="#why-openquantum">Why OpenQuantum</a> ·
   <a href="#what-you-can-do">Capabilities</a> ·
   <a href="#optimization-cases">Benchmarks</a> ·
-  <a href="#quick-start"><strong>Quick Start ↗</strong></a> ·
+  <a href="#quick-start">Quick Start</a> ·
   <a href="#use-and-inspect-results">Architecture &amp; Trust</a> ·
   <a href="#roadmap-and-rsi">Roadmap</a> ·
   <a href="#extend-the-platform">Contribute</a>
@@ -64,8 +65,55 @@
 
 ---
 
+<a id="60-second-start"></a>
+
+## 60-Second Start: 6 Explicit Switches & Zero-Overhead Local CLI
+
+**0 KB default context overhead when idle — full local quantum & research workbench on demand.** Keep your existing **Codex, Claude Code, or OpenCode** workflow, or launch our **DSH local visual workbench** (supports any Tool Calling model API or local Ollama for offline work). All scientific environments live in isolated per-SDK directories and never touch your existing Conda / Python setup.
+
+<table>
+  <tr>
+    <td align="center" width="33.3%" valign="top">
+      <img src="../images/readme/launch-collapse-6modes.gif" width="100%" alt="Progressive disclosure animation: 202 capabilities and 122 pinned environments behind 6 explicit switches with 0 KB default context" /><br />
+      <strong>0 KB Idle Context · 6 Switches</strong><br />
+      <sub>202 bilingual capabilities on demand</sub>
+    </td>
+    <td align="center" width="33.3%" valign="top">
+      <img src="../images/readme/launch-run-vs-verify.gif" width="100%" alt="Run versus verify workflow animation: 5-second smoke test, local ledger, and independent read-only verifier" /><br />
+      <strong>Run ≠ Verified</strong><br />
+      <sub>5-second smoke checks + read-only verifiers</sub>
+    </td>
+    <td align="center" width="33.3%" valign="top">
+      <img src="../images/readme/launch-literature-audit.gif" width="100%" alt="Citation audit animation: open full-text verbatim comparison and honest paywall bucketing" /><br />
+      <strong>Verbatim Full-Text Citation Audit</strong><br />
+      <sub>Honest paywall bucketing for any STEM paper</sub>
+    </td>
+  </tr>
+</table>
+
+```bash
+git clone https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci
+npm run skill-suite:install -- --host all   # Installs into Codex / Claude Code / OpenCode (add --dry-run to preview)
+```
+
+> Prefer a visual UI or web-chat workflow? Run `npm run dev` in the same repo to start the **DSH local Web workbench** (with 11 replayable L3 scientific acceptance paths, API models, and local Ollama).
+
+**Best 60-second first task (zero heavy scientific dependencies):** Open a new chat and try `/literature-check` on a real introduction paragraph (verifies metadata, compares open full text verbatim, and honestly flags paywalled papers) or `/grill` before your next coding task (silent read-only repo scan + one round of numbered choices with recommended defaults).
+
+| Switch | What It Does | Ready Without Heavy SDKs |
+| --- | --- | :---: |
+| `/oq-mode` | Route across 202 capabilities, 5s small-system smoke check, SHA-256 local ledger, read-only verification | CLI routing & exact density-matrix audit ready |
+| `/grill` | 1-minute pre-flight alignment: silent repo scan, one round of defaults-backed choices, local decision notes | Yes |
+| `/madscientists` | Step 0 physics & compute hard bounds, premise inversion, cross-disciplinary tools, 10-min falsification test | Yes |
+| `/literature-check` | CrossRef / OpenAlex / arXiv verification, open full-text verbatim diff, honest paywall bucketing | Yes |
+| `/lean-verify` | Pinned Lean 4.35 / mathlib / physlib template, AI drafting, compiler pass + `#print axioms` audit | Installs Lean on demand |
+| `/oq-setup` | Read-only `oq doctor`, `--dry-run` preview, isolated directories (never touches Conda), one-command uninstall | Yes |
+
+---
+
 ## What's New
 
+- **2026-12** · Shipped the **standalone 6-switch Skill Suite & zero-dependency local CLI (`oq.mjs`)** on `main` (202 bilingual capabilities, 110 pinned environment locks, 4 read-only CLI verifiers, 0 KB default context across Codex / Claude Code / OpenCode / DSH), backed by **10 bounded TLA+ models** checking file locks, install transactions, credential boundaries, and shutdown safety; see [Skill Suite & CLI Guide](../integrations/SKILL_SUITE_AND_CLI.md).
 - **2026-11-26** · Expanded replayable **L3 scientific acceptance** to **11 features** (ground-state VQE, quantum-information audit, QCEC equivalence, QEC memory, Hamiltonian simulation, QPanda QUBO, LDPC decoding, PyZX, Symmer, PauLie, and Graphix) with full-sandbox confinement for all host-side independent reference subprocesses.
 - **2026-11** · Added pinned native SDK workflows for **MWPF** (hypergraph decoding & primal/dual bounds), **PPVM** (near-Clifford erasure/leakage), **erasure-recovery** (stabilizer logical state recovery after known erasures), **tropidist** (fault-distance witnesses), and **ST-GRAPE** (robust multi-error pulse control), plus a verified **PyZX 0.10.8** upgrade.
 - **2026-11-09** · Shipped **[OpenQuantum v0.8.11](../releases/v0.8.11.md)** ([Desktop DMG](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11) & [Codex plugin](https://github.com/xi-zhao/OpenQuantum/releases/tag/codex-v0.8.11)): unified bounded Tool execution backend across both hosts, plus **SlowQuant**, **TNQS**, and **RcmpsCore** native SDK workflows.
