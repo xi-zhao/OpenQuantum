@@ -69,7 +69,7 @@
 - **2026-12** · 独立した **6 スイッチ Skill スイート＆ゼロ依存ローカル CLI（`oq.mjs`）** を `main` で公開（202 機能バイリンガル目録・110 固定環境ロック・4 種の読取専用検証器・常時コンテキスト 0 KB、Codex / Claude Code / OpenCode / DSH に対応、10 件の有界 TLA+ モデルで検証）。詳細は[Skill スイート＆CLI ガイド](../integrations/SKILL_SUITE_AND_CLI.md)。
 - **2026-11-26** · 再実行可能な **L3 科学的受入れ** を **11 機能**（基底状態 VQE・量子情報監査・QCEC 等価性・QEC メモリ・ハミルトニアン発展・QPanda QUBO・LDPC 復号・PyZX・Symmer・PauLie・Graphix）へ拡大し、ホスト側の独立参照サブプロセスをすべて完全サンドボックス下に統合しました。
 - **2026-11** · **MWPF**（ハイパーグラフ復号と主双対限界）、**PPVM**（近 Clifford 消失・リーク）、**tropidist**（故障距離の証人）、**ST-GRAPE**（多誤差源ロバストパルス制御）の固定ネイティブ SDK 環境と **PyZX 0.10.8** 回帰検証を追加しました。
-- **2026-11-09** · **[OpenQuantum v0.8.11](../releases/v0.8.11.md)**（[Desktop DMG](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11) / [Codex プラグイン](https://github.com/xi-zhao/OpenQuantum/releases/tag/codex-v0.8.11)）を統一リリース。両ホストで有界 Tool 実行バックエンドを共有し、**SlowQuant**・**TNQS**・**RcmpsCore** を追加しました。
+- **2026-11-09** · **[OpenQuantum v0.8.11](../releases/v0.8.11.md)**（[Desktop DMG](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11)）を統一リリース。両ホストで有界 Tool 実行バックエンドを共有し、**SlowQuant**・**TNQS**・**RcmpsCore** を追加しました。
 - **2026-10** · 呼び出し全体の実測最適化事例を 2 件公開：**QuTiP Wigner 関数 5.69× 高速化**（最大絶対差 `6.52 × 10⁻¹⁶`）、**PennyLane Pauli 交換子 5.09× 高速化**。生の計測値と再現スクリプトを公開しています。
 
 <p align="center"><strong>▶ 78 秒でわかる OpenQuantum</strong></p>
@@ -184,58 +184,32 @@ OpenQuantum は、オープンソースの専門ソフトウェア・論文手�
 
 ## クイックスタート
 
-| 導入方法 | 向いている用途 | 必要な前提 | 手順 |
-| --- | --- | --- | --- |
-| **Codex プラグイン** | Codex の標準会話内で量子 Skill と科学 Tool を使う | プラグイン対応 Codex・Node.js 24+・npm | [Codex プラグイン ↓](#codex) |
-| **Desktop アプリ** | すぐ使える個人向け量子研究ワークベンチ | macOS Apple Silicon（Node / uv 同梱） | [Desktop インストーラー ↓](#desktop-installer) |
-| **ソース / Docker** | 開発者、Linux / Windows 利用、最新 `main` の検証 | Git・Node.js 24+（任意で uv / Docker） | [ソースから実行 ↓](#install-from-source) |
+ひとつの OpenQuantum 核を **2 つのシンプルな導入形態** に集約しました。科学計算の依存関係はすべて必要時にオンデマンドで準備します。
 
-<a id="codex"></a>
+<a id="standalone-skill-suite-and-cli"></a>
 
-### 方法 1：Codex プラグイン
+### 方法 1：OQ プラグイン版（Skill スイート + ローカル CLI）
 
-**Codex にインストールを任せる：** 新しいチャットを開き、以下を貼り付けます。
+6 つの明示的スイッチ（`oq-mode`・`grill`・`madscientists`・`lean-verify`・`literature-check`・`oq-setup`）とゼロ依存 CLI `oq.mjs` のみを公開し、Codex / Claude Code / OpenCode に常時コンテキスト 0 KB で組み込めます（[詳細ガイド](../integrations/SKILL_SUITE_AND_CLI.md)）：
 
-```text
-Please install the OpenQuantum Codex plugin 0.8.11. First read the installation guide:
-https://github.com/xi-zhao/OpenQuantum/blob/codex-v0.8.11/docs/integrations/CODEX_AGENT_INSTALL.md
-Download the complete installer and SHA256SUMS from https://github.com/xi-zhao/OpenQuantum/releases/tag/codex-v0.8.11,
-verify the checksum, check Codex, Node.js 24+ and npm, and install with the bundled installer.
-Keep existing plugins and user settings, and check the Skills, MCP tools and the global "OpenQuantum settings" entry.
-Tell me exactly what to do if the app needs reloading. Finally, report what was actually verified and which scientific dependencies still need preparation.
+```bash
+git clone https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci
+npm run skill-suite:install -- --host all   # Codex / Claude Code / OpenCode へ導入（--dry-run で事前確認可）
 ```
-
-**[完全インストーラー ZIP をダウンロード](https://github.com/xi-zhao/OpenQuantum/releases/download/codex-v0.8.11/openquantum-0.8.11-codex-install.zip)** · [リリースノート＆SHA256SUMS](https://github.com/xi-zhao/OpenQuantum/releases/tag/codex-v0.8.11) · [手動手順](../integrations/CODEX_AGENT_INSTALL.md) · [プラグイン仕様](../integrations/CODEX_PLUGIN.md)
 
 <a id="desktop-installer"></a>
 
-### 方法 2：Desktop インストーラー
+### 方法 2：OpenQuantum Desktop（デスクトップクライアント）
 
-1. **[OpenQuantum 0.8.11 DMG](https://github.com/xi-zhao/OpenQuantum/releases/download/v0.8.11/OpenQuantum-0.8.11-macOS-arm64.dmg)**（macOS Apple Silicon）をダウンロードし、[SHA256SUMS](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11) を照合します。
-2. `OpenQuantum.app` を Applications へドラッグします。
-3. **Settings → Models** で Tool Calling 対応モデルを設定します（ad-hoc 署名のため初回起動手順は[インストール案内](../DESKTOP_INSTALLERS.md)を参照。Intel Mac / Windows は [0.8.4 パッケージ](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.4)または下記ソース起動を利用）。
+**[OpenQuantum 0.8.11 DMG](https://github.com/xi-zhao/OpenQuantum/releases/download/v0.8.11/OpenQuantum-0.8.11-macOS-arm64.dmg)**（macOS Apple Silicon・Node / uv 同梱）をダウンロードし、[SHA256SUMS](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11) で検証後、`OpenQuantum.app` をアプリケーションへドラッグして **Settings → Models** で Tool Calling 対応モデルまたはローカル Ollama を設定します（[Desktop 導入ガイド](../DESKTOP_INSTALLERS.md)）。
 
 <a id="install-from-source"></a>
 
-### 方法 3：ソースから実行
-
-```bash
-git clone https://github.com/xi-zhao/OpenQuantum.git
-cd OpenQuantum
-npm ci
-npm run dev
-```
-
-- **独立 Skill スイート＆CLI（`main` 最新・Codex / Claude Code / OpenCode 対応）**：`npm run skill-suite:install -- --host all`（[詳細ガイド](../integrations/SKILL_SUITE_AND_CLI.md)；`v0.8.11` パッケージ版に含まれない 2026-12 新機能はソース `main` から利用可能）
-
 <details>
-<summary><strong>その他の起動手段：ソース版 Desktop・Docker（Linux）・メッセージ連携</strong></summary>
+<summary><strong>開発者・他 OS 向け：ソースから最新デスクトップ / Web ワークベンチを起動</strong></summary>
 
-| 起動手段 | コマンド | ガイド |
-| --- | --- | --- |
-| **ソース版 Desktop** | `npm run desktop:setup` → `npm run desktop:verify-install` → `npm run desktop -- --source` | [デプロイ案内](../DEPLOYMENT.md) |
-| **Docker Compose（Linux）** | `cp .env.example .env && docker compose up --build` | [デプロイ案内](../DEPLOYMENT.md) |
-| **WeChat / Feishu 連携** | `npm run cc-connect:setup` | [メッセージ連携](../integrations/CC_CONNECT.md) |
+- **ローカル Web ワークベンチ（最新 `main`・11 種の L3 検証対応）**：`npm run dev`
+- **ネイティブ Desktop（ソースビルド）**：`npm run desktop:setup` → `npm run desktop:verify-install` → `npm run desktop -- --source`（[デプロイ手順](../DEPLOYMENT.md)）
 
 </details>
 
@@ -271,7 +245,7 @@ flowchart TB
     SC["科学契約 · Validator · Acceptance Profile · Central Builder"]
   end
   Shared --> DSH["DSH Desktop / Web<br/>ネイティブ Registry · 完全サンドボックス · L3 再実行"]
-  Shared --> CDX["Codex プラグイン<br/>探索 → 準備 → 実行 · 実行時 observations"]
+  Shared --> SUITE["OQ プラグイン版（Skill スイート + CLI）<br/>6 スイッチ · oq.mjs · Codex / Claude Code / OpenCode"]
 ```
 
 <table>
