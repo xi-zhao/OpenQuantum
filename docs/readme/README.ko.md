@@ -16,7 +16,7 @@
   <a href="https://github.com/xi-zhao/OpenQuantum/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/xi-zhao/OpenQuantum/ci.yml?style=flat-square&label=CI" alt="CI 상태" /></a>
   <a href="../../THIRD_PARTY_NOTICES.md"><img src="https://img.shields.io/badge/license-MIT%20%2B%20component%20licenses-18232e?style=flat-square" alt="MIT 및 구성 요소별 라이선스" /></a>
   <img src="https://img.shields.io/badge/Node.js-24%2B-3c873a?style=flat-square&logo=node.js&logoColor=white" alt="Node.js 24 이상" />
-  <a href="https://xi-zhao.github.io/OpenQuantum/"><img src="https://img.shields.io/badge/website-OpenQuantum-0b416d?style=flat-square" alt="OpenQuantum 웹사이트" /></a>
+  <a href="https://xi-zhao.github.io/OpenQuantum/en/"><img src="https://img.shields.io/badge/website-OpenQuantum-0b416d?style=flat-square" alt="OpenQuantum 웹사이트" /></a>
   <a href="../../CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-11bdd4?style=flat-square" alt="PRs Welcome" /></a>
 </p>
 
@@ -44,7 +44,7 @@
 </p>
 
 <p align="center">
-  <a href="https://xi-zhao.github.io/OpenQuantum/">
+  <a href="https://xi-zhao.github.io/OpenQuantum/en/">
     <img src="../images/readme/banner-en.svg" width="100%" alt="OpenQuantum — 함께 만드는 신뢰할 수 있는 양자 연구 AI. Qiskit, PennyLane, QuTiP, Stim, PyMatching, Lean 4 및 122개 고정 환경 지원." />
   </a>
 </p>
@@ -62,6 +62,7 @@
 
 ## 최근 소식
 
+- **2026-12** · 독립형 **6-스위치 Skill 스위트 및 무의존 로컬 CLI(`oq.mjs`)**를 `main`에 공개했습니다(202개 이중언어 카탈로그, 110개 고정 환경 잠금, 4종 읽기 전용 검증기, 유휴 컨텍스트 0 KB, Codex / Claude Code / OpenCode / DSH 지원, 10개 유계 TLA+ 모델 검증). 자세한 내용은 [Skill 스위트 및 CLI 가이드](../integrations/SKILL_SUITE_AND_CLI.md)를 참고하세요.
 - **2026-11-26** · 재현 가능한 **L3 과학적 승인**을 **11개 기능**(바닥상태 VQE, 양자정보 감사, QCEC 동치성, QEC 메모리, 해밀토니안 시뮬레이션, QPanda QUBO, LDPC 디코딩, PyZX, Symmer, PauLie, Graphix)으로 확장하고, 호스트 측 독립 참조 하위 프로세스를 완전 샌드박스로 격리했습니다.
 - **2026-11** · **MWPF**(하이퍼그래프 디코딩), **PPVM**(근-Clifford 손실/누설), **tropidist**(결함 거리 증인), **ST-GRAPE**(강건 펄스 제어) 고정 네이티브 SDK와 **PyZX 0.10.8** 업그레이드를 추가했습니다.
 - **2026-11-09** · **[OpenQuantum v0.8.11](../releases/v0.8.11.md)**([Desktop DMG](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11) & [Codex 플러그인](https://github.com/xi-zhao/OpenQuantum/releases/tag/codex-v0.8.11)) 출시: 양쪽 호스트에서 유계 Tool 실행 백엔드를 공유하고 **SlowQuant**, **TNQS**, **RcmpsCore**를 추가했습니다.
@@ -127,7 +128,6 @@ https://github.com/user-attachments/assets/5c00a30d-eef0-493a-975f-3faeb200cc9e
 | <a id="photonics-and-quantum-networks"></a>**광양자 및 양자 네트워크** | Perceval, Piquasso, Lightworks, MerLin, MrMustard, SimQN, NetQASM / SquidASM | 모드 순서, Fock 절단, 손실 모델 및 별도 라이선스(NetSquid) |
 | <a id="experiment-simulation-and-hardware"></a>**하드웨어 탐색 및 클라우드 API** | FieldQKit, IBM Quantum, IonQ, OriginQ, Quafu, Tianyan, Guodun, Tencent, LogicalQubit, QDMI C 드라이버 | 자격 증명·할당량 분리; 기본은 읽기 전용 탐색, 실제 QPU 작업은 명시적 활성화 필요 |
 | <a id="reference-material-and-selection"></a>**형식 증명 및 공개 벤치마크** | [Lean 4 / mathlib / physlib](../../.agents/skills/lean-physics/SKILL.md), [Quantum-Practices(66) & Metriq(410)](../CAPABILITIES.md#参考资料与选型) | 형식 증명은 기술된 정의와 공리만 보장; 과거 벤치마크는 현재 장비 성능이 아님 |
-| <a id="quantum-learning"></a>**교육 및 인터랙티브 강의실** | [Quantum Learning / OpenMAIC](../integrations/OPENMAIC.md): 강좌 라이브러리, 교재 편집, PPTX 가져오기, 퀴즈 | 전체 커리큘럼 구축 중; 실시간 온라인 AI 수업 전체 승인 대기 |
 
 현재 소스 배포판은 **[내장 Skill 194개](../../.agents/skills/README.md)**, **MCP 서비스 연결 91개**(기본 66 / 선택 25), **네이티브 양자 Tool 5개**와 **[122개 SDK/소스 환경](../integrations/SDK_INVENTORY.md)**(DSH 측 재현 가능 L3 과학적 승인 11개 포함)을 제공합니다.
 
@@ -194,14 +194,15 @@ npm ci
 npm run dev
 ```
 
+- **독립 Skill 스위트 & CLI(`main` 최신 · Codex / Claude Code / OpenCode 지원)**: `npm run skill-suite:install -- --host all` ([가이드](../integrations/SKILL_SUITE_AND_CLI.md); `v0.8.11` 패키지보다 최신인 2026-12 기능은 `main` 소스에서 사용)
+
 <details>
-<summary><strong>추가 실행 방법: 소스 Desktop, Docker(Linux), Quantum Learning, 메신저 연동</strong></summary>
+<summary><strong>추가 실행 방법: 소스 Desktop, Docker(Linux), 메신저 연동</strong></summary>
 
 | 실행 방법 | 명령 | 가이드 |
 | --- | --- | --- |
 | **소스 Desktop** | `npm run desktop:setup` → `npm run desktop:verify-install` → `npm run desktop -- --source` | [배포 가이드](../DEPLOYMENT.md) |
 | **Docker Compose(Linux)** | `cp .env.example .env && docker compose up --build` | [배포 가이드](../DEPLOYMENT.md) |
-| **Quantum Learning** | `npm run learning:ui:setup` | [OpenMAIC 가이드](../integrations/OPENMAIC.md) |
 | **WeChat / Feishu 연동** | `npm run cc-connect:setup` | [메신저 가이드](../integrations/CC_CONNECT.md) |
 
 </details>
@@ -241,8 +242,8 @@ flowchart TB
 
 <table>
   <tr>
-    <td width="50%" valign="top"><a href="../images/openquantum-desktop-20261013.jpg"><img src="../images/openquantum-desktop-20261013.jpg" alt="OpenQuantum Desktop 워크벤치" /></a><br /><sub>Desktop 워크벤치 (2026-10-13 화면; 0.8.11에서 더 간결해짐)</sub></td>
-    <td width="50%" valign="top"><a href="../images/openquantum-settings-categories-20261013.jpg"><img src="../images/openquantum-settings-categories-20261013.jpg" alt="용도별 분류 설정 화면" /></a><br /><sub>용도별 기능 설정 및 검색·상태 필터 (2026-10-13)</sub></td>
+    <td width="50%" valign="top"><a href="../images/openquantum-workbench-20261222.jpg"><img src="../images/openquantum-workbench-20261222.jpg" alt="OpenQuantum Desktop 워크벤치" /></a><br /><sub>Desktop 워크벤치 (2026-12-22 화면; 0.8.11에서 더 간결해짐)</sub></td>
+    <td width="50%" valign="top"><a href="../images/openquantum-settings-20261222.jpg"><img src="../images/openquantum-settings-20261222.jpg" alt="용도별 분류 설정 화면" /></a><br /><sub>용도별 기능 설정 및 검색·상태 필터 (2026-12-22)</sub></td>
   </tr>
 </table>
 

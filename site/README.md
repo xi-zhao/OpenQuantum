@@ -39,13 +39,13 @@ npm run homepage:build
 
 ## 内容与交互
 
-- 首页以融入画面的浅蓝量子波场表现连接与相干的视觉概念，提供微幅视差与缓慢运动；图注明确标注“概念视觉”。
-- 社区项目按研究方向分组，名称直接链接原项目；能力目录链接 OpenQuantum README。内容依次展示科研能力、实际工作台、优化实测、开放共建与安装入口。
+- 首页提供简体中文（`/`）与英文（`/en/`）双语页面，共用同一份样式表、模块脚本与本地资源；首屏以轻量化浅蓝量子波场 WebP 表现连接与相干的视觉概念（并附 JPEG 供 OpenGraph 分享卡片），图注明确标注“概念视觉”。
+- 首页依次呈现 **6 颗按需开关与工作流示意**、社区科研能力目录、DSH 本地工作台与分类设置实际界面、QuTiP / PennyLane 实测优化、开放共建与三种上手入口（源码主线独立 Skill 套件与 CLI / DSH Web、Codex 插件 `v0.8.11`、Desktop `v0.8.11`）。
 - QuTiP / PennyLane 选择器同步显示完整调用计时、输入条件、结果核对及固定版本复跑报告。没有 JavaScript 时，两份案例完整显示。
 - 原生折叠面板提供详细计时条件。完整计算图和界面截图均可点击查看。
 - 手机目录支持原生展开、选择后关闭与 Escape 关闭。动效遵循系统的减少动态效果设置；动画和观察器失败时正文保持可读。
-- 首屏显示当前源码的内置 Skill 与 MCP 服务连接数量；Codex 入口附带与 README 相同的安装请求和复制按钮，剪贴板不可用时改为选中文本。两者由 `tests/homepage.test.mjs` 与 README 对齐。
-- Codex 与 Desktop 分别链接实际 `codex-v0.8.4`、`v0.8.4` 发行页。更新安装版本时一并验证发布入口。
+- 首屏显示当前源码的 6 颗显式开关、194 个内置 Skill、91 个 MCP 服务连接、122 套锁定环境与 11 项 L3 可回放验收；中英文 Codex 入口附带与各自 README 逐字一致的安装请求和复制按钮，由 `tests/homepage.test.mjs` 自动对齐。
+- 打包下载入口分别链接实际 `codex-v0.8.11`、`v0.8.11` 发行页，并清晰标明 2026-12 新增 6 开关套件位于源码 `main`。更新安装版本时一并验证发布入口。
 
 ## 实测范围与原始证据
 
@@ -67,8 +67,9 @@ npm run homepage:build
 | 页面素材 | 源文件 / 说明 |
 | --- | --- |
 | OQ 标志 | [`mark.svg`](../packages/openquantum-web-branding/assets/mark.svg)，现有 OpenQuantum 标志 |
-| 首屏概念视觉 | [`quantum-field-v3.png`](assets/quantum-field-v3.png)，使用内置 `image_gen` 生成的浅蓝量子波场；[完整提示词](assets/quantum-field-v3.prompt.txt) |
-| 科研工作台、分类设置 | [`docs/images/README.md`](../docs/images/README.md)，2026-10-13 实际原生界面 |
+| 首屏概念视觉 | [`quantum-field-v3.webp`](assets/quantum-field-v3.webp)（由原 PNG 压缩为 62 KB WebP）及 [`quantum-field-v3-og.jpg`](assets/quantum-field-v3-og.jpg)（OpenGraph 卡片）；[完整提示词](assets/quantum-field-v3.prompt.txt) |
+| 6 开关工作流示意 | [`docs/images/README.md`](../docs/images/README.md)，3 张程序生成的流程概念示意动图（不构成真实运行截图或验收证据） |
+| 科研工作台、分类设置 | [`docs/images/README.md`](../docs/images/README.md)，2026-12-22 实际本地工作台界面 |
 | Wigner 对照、QuTiP 计时 | [`QuTiP 实验`](../experiments/qutip-rust-wigner/README.md)，包含输入、原库、优化后与独立结果及误差 |
 | PennyLane 计时 | [`PennyLane 实验`](../experiments/pennylane-rust-commutator/README.md)，包含全部九个输入规模 |
 | 拉丁字体 | 既有 `public/openquantum/fonts/inter-latin.woff2`；中文使用系统无衬线字体 |

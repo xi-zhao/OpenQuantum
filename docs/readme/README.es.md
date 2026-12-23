@@ -16,7 +16,7 @@
   <a href="https://github.com/xi-zhao/OpenQuantum/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/xi-zhao/OpenQuantum/ci.yml?style=flat-square&label=CI" alt="Estado de CI" /></a>
   <a href="../../THIRD_PARTY_NOTICES.md"><img src="https://img.shields.io/badge/license-MIT%20%2B%20component%20licenses-18232e?style=flat-square" alt="MIT y licencias de componentes" /></a>
   <img src="https://img.shields.io/badge/Node.js-24%2B-3c873a?style=flat-square&logo=node.js&logoColor=white" alt="Node.js 24+" />
-  <a href="https://xi-zhao.github.io/OpenQuantum/"><img src="https://img.shields.io/badge/website-OpenQuantum-0b416d?style=flat-square" alt="Sitio web de OpenQuantum" /></a>
+  <a href="https://xi-zhao.github.io/OpenQuantum/en/"><img src="https://img.shields.io/badge/website-OpenQuantum-0b416d?style=flat-square" alt="Sitio web de OpenQuantum" /></a>
   <a href="../../CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-11bdd4?style=flat-square" alt="PRs Welcome" /></a>
 </p>
 
@@ -44,7 +44,7 @@
 </p>
 
 <p align="center">
-  <a href="https://xi-zhao.github.io/OpenQuantum/">
+  <a href="https://xi-zhao.github.io/OpenQuantum/en/">
     <img src="../images/readme/banner-en.svg" width="100%" alt="OpenQuantum — Construyendo juntos una IA fiable para la investigación cuántica. Compatible con Qiskit, PennyLane, QuTiP, Stim, PyMatching, Lean 4 y 122 entornos fijados." />
   </a>
 </p>
@@ -62,6 +62,7 @@
 
 ## Novedades
 
+- **2026-12** · Se publicó en `main` el **conjunto independiente de 6 Skills y CLI local sin dependencias (`oq.mjs`)** (catálogo bilingüe de 202 capacidades, 110 entornos fijados, 4 verificadores de solo lectura, 0 KB de contexto inactivo en Codex / Claude Code / OpenCode / DSH y 10 modelos TLA+ acotados); véase [Guía de Skill Suite y CLI](../integrations/SKILL_SUITE_AND_CLI.md).
 - **2026-11-26** · Se amplió la **aceptación científica L3** reproducible a **11 funciones** (VQE de estado fundamental, auditoría de información cuántica, equivalencia QCEC, memoria QEC, simulación hamiltoniana, QPanda QUBO, decodificación LDPC, PyZX, Symmer, PauLie y Graphix) con aislamiento completo en sandbox para todos los subprocesos de referencia del host.
 - **2026-11** · Nuevos entornos SDK nativos fijados para **MWPF**, **PPVM**, **tropidist** y **ST-GRAPE**, junto con la actualización verificada de **PyZX 0.10.8**.
 - **2026-11-09** · Lanzamiento unificado **[OpenQuantum v0.8.11](../releases/v0.8.11.md)** ([Desktop DMG](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11) y [plugin de Codex](https://github.com/xi-zhao/OpenQuantum/releases/tag/codex-v0.8.11)) con backend compartido de ejecución acotada y soporte para **SlowQuant**, **TNQS** y **RcmpsCore**.
@@ -103,7 +104,6 @@ Usar un LLM genérico para investigar en computación cuántica suele chocar con
 | <a id="photonics-and-quantum-networks"></a>**Fotónica y redes cuánticas** | Perceval, Piquasso, Lightworks, MerLin, MrMustard, SimQN, NetQASM / SquidASM | Orden de modos, corte de Fock y licencia externa de NetSquid |
 | <a id="experiment-simulation-and-hardware"></a>**Hardware y nubes cuánticas** | FieldQKit, IBM Quantum, IonQ, OriginQ, Quafu, Tianyan, Guodun, Tencent, LogicalQubit y QDMI | Descubrimiento en solo lectura por defecto; envío real a QPU bajo activación explícita |
 | <a id="reference-material-and-selection"></a>**Pruebas formales y benchmarks** | [Lean 4 / mathlib / physlib](../../.agents/skills/lean-physics/SKILL.md), [Quantum-Practices (66) y Metriq (410)](../CAPABILITIES.md#参考资料与选型) | Pruebas acotadas a definiciones y axiomas declarados; datos históricos no certifican hardware actual |
-| <a id="quantum-learning"></a>**Docencia y aulas interactivas** | [Quantum Learning / OpenMAIC](../integrations/OPENMAIC.md) | Currículo completo en construcción; flujo docente con IA online pendiente de aceptación completa |
 
 La distribución fuente actual incluye **[194 Skills integradas](../../.agents/skills/README.md)**, **91 conexiones de servicios MCP** (66 activadas por defecto y 25 opcionales), **5 Tools cuánticas nativas** y **[122 entornos SDK/fuente](../integrations/SDK_INVENTORY.md)** (con **11 funciones L3** reproducibles en DSH). [Catálogo completo (chino)](../CAPABILITIES.md#接口总览) · [Auditoría SDK](../integrations/FULL_SDK_ACCESS.md)
 
@@ -166,12 +166,13 @@ npm ci
 npm run dev
 ```
 
+- **Skill Suite & CLI independiente (`main` · Codex / Claude Code / OpenCode)**: `npm run skill-suite:install -- --host all` ([guía](../integrations/SKILL_SUITE_AND_CLI.md); las funciones de 2026-12 están en `main`, por delante del paquete `v0.8.11`)
+
 <details>
-<summary><strong>Otras opciones: Desktop desde fuente, Docker (Linux), Quantum Learning y mensajería</strong></summary>
+<summary><strong>Otras opciones: Desktop desde fuente, Docker (Linux) y mensajería</strong></summary>
 
 - **Desktop desde fuente**: `npm run desktop:setup`, `npm run desktop:verify-install`, `npm run desktop -- --source` ([despliegue](../DEPLOYMENT.md))
 - **Docker Compose (Linux)**: `cp .env.example .env && docker compose up --build`
-- **Quantum Learning**: `npm run learning:ui:setup` ([OpenMAIC](../integrations/OPENMAIC.md))
 - **Mensajería**: `npm run cc-connect:setup` ([CC Connect](../integrations/CC_CONNECT.md))
 
 </details>
@@ -207,8 +208,8 @@ flowchart TB
 
 <table>
   <tr>
-    <td width="50%" valign="top"><a href="../images/openquantum-desktop-20261013.jpg"><img src="../images/openquantum-desktop-20261013.jpg" alt="Entorno de investigación OpenQuantum Desktop" /></a><br /><sub>Entorno de investigación Desktop (2026-10-13)</sub></td>
-    <td width="50%" valign="top"><a href="../images/openquantum-settings-categories-20261013.jpg"><img src="../images/openquantum-settings-categories-20261013.jpg" alt="Configuración por categorías de OpenQuantum" /></a><br /><sub>Configuración clasificada por uso con búsqueda y filtros (2026-10-13)</sub></td>
+    <td width="50%" valign="top"><a href="../images/openquantum-workbench-20261222.jpg"><img src="../images/openquantum-workbench-20261222.jpg" alt="Entorno de investigación OpenQuantum Desktop" /></a><br /><sub>Entorno de investigación Desktop (2026-12-22)</sub></td>
+    <td width="50%" valign="top"><a href="../images/openquantum-settings-20261222.jpg"><img src="../images/openquantum-settings-20261222.jpg" alt="Configuración por categorías de OpenQuantum" /></a><br /><sub>Configuración clasificada por uso con búsqueda y filtros (2026-12-22)</sub></td>
   </tr>
 </table>
 
@@ -219,7 +220,7 @@ flowchart TB
 
 ## Hoja de ruta · <a id="extend-the-platform"></a><a id="documentation-and-support"></a>Contribuir y citar
 
-- **Hoja de ruta**: ampliar cobertura L2/L3, orquestación CPU/GPU/HPC/QPU, interfaces de instrumentación y cursos de Quantum Learning. La mejora recursiva (RSI) sigue siendo una dirección a largo plazo; **el ciclo RSI completo aún no está implementado** ([visión](../roadmap/VISION.md)).
+- **Hoja de ruta**: ampliar cobertura L2/L3, orquestación CPU/GPU/HPC/QPU, interfaces de instrumentación. La mejora recursiva (RSI) sigue siendo una dirección a largo plazo; **el ciclo RSI completo aún no está implementado** ([visión](../roadmap/VISION.md)).
 - **Contribuir**: [Guía de contribución](../../CONTRIBUTING.md) · [Issues](https://github.com/xi-zhao/OpenQuantum/issues) · [Código de conducta](../../CODE_OF_CONDUCT.md) · [Seguridad](../../SECURITY.md) (`npm run check`).
 
 ```bibtex
