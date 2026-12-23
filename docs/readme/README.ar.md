@@ -65,7 +65,7 @@
 - **2026-12** · إطلاق **حزمة 6 مهارات مستقلة وأداة CLI محلية بلا اعتمادات (`oq.mjs`)** على فرع `main` (فهرس ثنائي اللغة لـ 202 قدرة، و110 بيئات مثبتة، و4 مدققات للقراءة فقط، و0 KB حمل سياق في الخمول عبر Codex وClaude Code وOpenCode وDSH، مع 10 نماذج TLA+ محدودة)؛ راجع [دليل Skill Suite وCLI](../integrations/SKILL_SUITE_AND_CLI.md).
 - **2026-11-26** · توسيع **القبول العلمي L3** القابل للإعادة إلى **11 وظيفة** (VQE للحالة الأرضية، تدقيق المعلومات الكمية، تكافؤ QCEC، ذاكرة QEC، محاكاة هاملتونيان، QPanda QUBO، فك ترميز LDPC، وPyZX وSymmer وPauLie وGraphix) مع عزل كامل في sandbox لجميع عمليات المرجع المستقل.
 - **2026-11** · إضافة بيئات SDK أصلية مثبتة لـ **MWPF** و**PPVM** و**tropidist** و**ST-GRAPE**، إلى جانب ترقية موثّقة إلى **PyZX 0.10.8**.
-- **2026-11-09** · الإصدار الموحّد **[OpenQuantum v0.8.11](../releases/v0.8.11.md)** ([Desktop DMG](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11) و[إضافة Codex](https://github.com/xi-zhao/OpenQuantum/releases/tag/codex-v0.8.11)) مع نواة تنفيذ مشتركة ودعم **SlowQuant** و**TNQS** و**RcmpsCore**.
+- **2026-11-09** · الإصدار الموحّد **[OpenQuantum v0.8.11](../releases/v0.8.11.md)** ([Desktop DMG](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11)) مع نواة تنفيذ مشتركة ودعم **SlowQuant** و**TNQS** و**RcmpsCore**.
 - **2026-10** · حالتان مقيسان قابلتان لإعادة الإنتاج: **تسريع 5.69× لدالة ويغنر في QuTiP** (أقصى فرق `6.52 × 10⁻¹⁶`) و**تسريع 5.09× لمبدّل باولي في PennyLane**.
 
 <p align="center"><strong>▶ تعرّف على OpenQuantum في 78 ثانية</strong></p>
@@ -132,48 +132,32 @@ https://github.com/user-attachments/assets/5c00a30d-eef0-493a-975f-3faeb200cc9e
 
 ## البدء السريع
 
-<a id="codex"></a>
+نواة OpenQuantum البحثية نفسها عبر **طريقتين واضحتين للتثبيت فقط**. تُجهَّز جميع الاعتمادات العلمية عند الحاجة.
 
-### الخيار 1: إضافة Codex
+<a id="standalone-skill-suite-and-cli"></a>
 
-افتح محادثة جديدة في Codex والصق الطلب التالي:
+### الخيار 1: إصدار إضافة OQ (حزمة Skill + أداة CLI محلية)
 
-```text
-Please install the OpenQuantum Codex plugin 0.8.11. First read the installation guide:
-https://github.com/xi-zhao/OpenQuantum/blob/codex-v0.8.11/docs/integrations/CODEX_AGENT_INSTALL.md
-Download the complete installer and SHA256SUMS from https://github.com/xi-zhao/OpenQuantum/releases/tag/codex-v0.8.11,
-verify the checksum, check Codex, Node.js 24+ and npm, and install with the bundled installer.
-Keep existing plugins and user settings, and check the Skills, MCP tools and the global "OpenQuantum settings" entry.
-Tell me exactly what to do if the app needs reloading. Finally, report what was actually verified and which scientific dependencies still need preparation.
+يكشف فقط **6 مفاتيح صريحة** (`oq-mode` و`grill` و`madscientists` و`lean-verify` و`literature-check` و`oq-setup`) وأداة CLI `oq.mjs` بلا اعتمادات وبحمل سياق 0 KB في الخمول داخل Codex وClaude Code وOpenCode ([الدليل الكامل](../integrations/SKILL_SUITE_AND_CLI.md)):
+
+```bash
+git clone https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci
+npm run skill-suite:install -- --host all   # التثبيت في Codex / Claude Code / OpenCode (أضف --dry-run للمعاينة)
 ```
-
-**[تنزيل المثبّت الكامل ZIP](https://github.com/xi-zhao/OpenQuantum/releases/download/codex-v0.8.11/openquantum-0.8.11-codex-install.zip)** · [ملاحظات الإصدار وSHA256SUMS](https://github.com/xi-zhao/OpenQuantum/releases/tag/codex-v0.8.11) · [التثبيت اليدوي](../integrations/CODEX_AGENT_INSTALL.md)
 
 <a id="desktop-installer"></a>
 
-### الخيار 2: تطبيق Desktop
+### الخيار 2: OpenQuantum Desktop (تطبيق سطح المكتب)
 
-نزّل **[OpenQuantum 0.8.11 DMG](https://github.com/xi-zhao/OpenQuantum/releases/download/v0.8.11/OpenQuantum-0.8.11-macOS-arm64.dmg)** (لأجهزة macOS Apple Silicon)، وتحقق من [SHA256SUMS](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11)، ثم اسحب `OpenQuantum.app` إلى التطبيقات وأضف نموذجًا يدعم Tool Calling في **Settings → Models** ([دليل التثبيت](../DESKTOP_INSTALLERS.md)؛ ولأجهزة Intel Mac وWindows: [حزم 0.8.4](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.4)).
+نزّل **[OpenQuantum 0.8.11 DMG](https://github.com/xi-zhao/OpenQuantum/releases/download/v0.8.11/OpenQuantum-0.8.11-macOS-arm64.dmg)** (لأجهزة macOS Apple Silicon مع Node وuv مدمجين)، وتحقق من [SHA256SUMS](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11)، ثم اسحب `OpenQuantum.app` إلى التطبيقات وأضف نموذجًا يدعم Tool Calling أو Ollama محلي في **Settings → Models** ([دليل Desktop](../DESKTOP_INSTALLERS.md)).
 
 <a id="install-from-source"></a>
 
-### الخيار 3: التشغيل من الشيفرة المصدرية
-
-```bash
-git clone https://github.com/xi-zhao/OpenQuantum.git
-cd OpenQuantum
-npm ci
-npm run dev
-```
-
-- **حزمة Skill Suite وCLI المستقلة (`main` · Codex / Claude Code / OpenCode)**: `npm run skill-suite:install -- --host all` ([الدليل](../integrations/SKILL_SUITE_AND_CLI.md)؛ مزايا 2026-12 متاحة على `main` متقدمةً على حزم `v0.8.11`)
-
 <details>
-<summary><strong>خيارات تشغيل إضافية: Desktop من المصدر وDocker (Linux) والرسائل</strong></summary>
+<summary><strong>خيارات المطورين والأنظمة الأخرى: تشغيل أحدث بيئة Desktop / Web من المصدر</strong></summary>
 
-- **Desktop من المصدر**: `npm run desktop:setup` و`npm run desktop:verify-install` و`npm run desktop -- --source` ([النشر](../DEPLOYMENT.md))
-- **Docker Compose (Linux)**: `cp .env.example .env && docker compose up --build`
-- **قنوات الرسائل**: `npm run cc-connect:setup` ([CC Connect](../integrations/CC_CONNECT.md))
+- **بيئة الويب المحلية (أحدث `main` مع 11 تحققًا L3)**: `npm run dev`
+- **تطبيق Desktop الأصلي من المصدر**: `npm run desktop:setup` و`npm run desktop:verify-install` و`npm run desktop -- --source` ([النشر](../DEPLOYMENT.md))
 
 </details>
 
@@ -203,7 +187,7 @@ npm run demo:quantum-ground-state
 flowchart TB
   Shared["إضافة OpenQuantum المشتركة<br/>194 Skills · 91 MCP · 122 SDK · العقود العلمية"]
   Shared --> DSH["DSH Desktop / Web<br/>سجل أصلي · عزل كامل · إعادة L3"]
-  Shared --> CDX["إضافة Codex<br/>اكتشاف → تجهيز → تنفيذ · ملاحظات تشغيلية"]
+  Shared --> SUITE["إضافة OQ (حزمة Skill + CLI)<br/>6 مفاتيح · oq.mjs · Codex / Claude Code / OpenCode"]
 ```
 
 <table>

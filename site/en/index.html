@@ -307,48 +307,32 @@
       <div class="start-field">
         <h2 id="start-title">Start Your Next<br>Experiment Here</h2>
         <div class="start-options">
-          <p>One OpenQuantum research core, choose the entry that fits your workflow.</p>
+          <p>One OpenQuantum research core, two clean ways to install.</p>
 
-          <div class="start-primary">
-            <div class="start-primary-meta">
-              <span class="start-badge">Recommended · Latest on main (6 Switches + 11 L3)</span>
-              <h3>Standalone Skill Suite &amp; Local CLI / DSH Web Workbench</h3>
-              <p>Requires Node.js 24+. Install into Codex, Claude Code, and OpenCode in two lines, or run <code>npm run dev</code> for the latest DSH local Web workbench (API &amp; local Ollama). Try <code>/literature-check</code> or <code>/grill</code> first—ready in 60 seconds with zero heavy SDKs.</p>
-              <div class="start-sublinks">
-                <a class="text-link" href="https://github.com/xi-zhao/OpenQuantum/blob/main/docs/integrations/SKILL_SUITE_AND_CLI.md">Skill Suite &amp; CLI Guide</a>
-                <a class="text-link" href="https://github.com/xi-zhao/OpenQuantum/blob/main/docs/readme/README.en.md#quick-start">Full Quick Start</a>
-              </div>
-            </div>
+          <div class="install-card">
+            <span class="start-badge">Recommended · Codex / Claude&nbsp;Code / OpenCode</span>
+            <h3>OQ Plugin Edition (Skill Suite + Local CLI)</h3>
+            <p>Requires Node.js 24+. Zero idle context overhead and no background daemon. Install in two lines, then try <code>/literature-check</code> or <code>/grill</code> first—ready in 60 seconds with zero heavy SDKs.</p>
             <div class="prompt-box">
-              <pre id="cli-install-cmd" aria-label="Standalone Skill Suite install commands" tabindex="0"><code>git clone https://github.com/xi-zhao/OpenQuantum.git &amp;&amp; cd OpenQuantum &amp;&amp; npm ci
-npm run skill-suite:install -- --host all   # Installs into Codex / Claude Code / OpenCode
-# Prefer a visual UI? Run in the same repo: npm run dev</code></pre>
+              <pre id="cli-install-cmd" aria-label="OQ Plugin install commands" tabindex="0"><code>git clone https://github.com/xi-zhao/OpenQuantum.git &amp;&amp; cd OpenQuantum &amp;&amp; npm ci
+npm run skill-suite:install -- --host all</code></pre>
               <button type="button" class="copy-button" data-copy="cli-install-cmd" hidden>Copy Install Commands</button>
             </div>
-          </div>
-
-          <div class="install-option">
-            <h3>Codex Plugin (v0.8.11 Package)</h3>
-            <p>Manage MCP connections and credentials with a visual settings UI inside Codex.</p>
-            <a class="button" href="https://github.com/xi-zhao/OpenQuantum/releases/tag/codex-v0.8.11">Install Codex Plugin</a>
-            <p class="prompt-label" id="codex-prompt-label">Or paste this request into a new Codex chat:</p>
-            <div class="prompt-box">
-              <pre id="codex-prompt" aria-labelledby="codex-prompt-label" tabindex="0"><code>Please install the OpenQuantum Codex plugin 0.8.11. First read the installation guide:
-https://github.com/xi-zhao/OpenQuantum/blob/codex-v0.8.11/docs/integrations/CODEX_AGENT_INSTALL.md
-Download the complete installer and SHA256SUMS from https://github.com/xi-zhao/OpenQuantum/releases/tag/codex-v0.8.11,
-verify the checksum, check Codex, Node.js 24+ and npm, and install with the bundled installer.
-Keep existing plugins and user settings, and check the Skills, MCP tools and the global "OpenQuantum settings" entry.
-Tell me exactly what to do if the app needs reloading. Finally, report what was actually verified and which scientific dependencies still need preparation.</code></pre>
-              <button type="button" class="copy-button" data-copy="codex-prompt" hidden>Copy Install Prompt</button>
+            <div class="start-sublinks">
+              <a class="text-link" href="https://github.com/xi-zhao/OpenQuantum/blob/main/docs/integrations/SKILL_SUITE_AND_CLI.md">OQ Plugin &amp; CLI Guide</a>
+              <a class="text-link" href="https://github.com/xi-zhao/OpenQuantum/blob/main/docs/readme/README.en.md#standalone-skill-suite-and-cli">Doctor &amp; Uninstall</a>
             </div>
           </div>
 
-          <div class="install-option">
-            <h3>Desktop App (v0.8.11 macOS DMG)</h3>
-            <p>Standalone macOS workbench bundling Node and uv; configure any Tool Calling model provider.</p>
-            <a class="text-link" href="https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11">Download Desktop 0.8.11</a>
-            <a class="text-link" href="https://github.com/xi-zhao/OpenQuantum/blob/main/docs/readme/README.en.md#quick-start">Installation Guide</a>
-            <p class="install-note">Note: v0.8.11 is the latest packaged installer; use the main-branch entry above for the December 6-switch Skill Suite, 11 L3 checks, and frontier SDKs until the next bundled release.</p>
+          <div class="install-card">
+            <span class="start-badge">Standalone Visual Workbench (11 L3 Checks)</span>
+            <h3>OpenQuantum Desktop</h3>
+            <p>Bundles Node and uv out of the box. Connect any Tool Calling model API or keyless local Ollama, with full execution records and replayable scientific acceptance.</p>
+            <div class="start-actions">
+              <a class="button" href="https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11">Download Desktop 0.8.11 <span aria-hidden="true">↗</span></a>
+              <a class="text-link" href="https://github.com/xi-zhao/OpenQuantum/blob/main/docs/readme/README.en.md#desktop-installer">Installation Guide</a>
+            </div>
+            <p class="install-note">On Linux, Windows, or to run the latest <code>main</code> workbench right away, run <code>npm run dev</code> from a cloned repository.</p>
           </div>
         </div>
       </div>

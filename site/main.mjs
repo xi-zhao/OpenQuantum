@@ -86,7 +86,7 @@ if (!reduceMotion.matches && "IntersectionObserver" in window) {
     ".intro-statement > *, .index-intro, .project-column, .index-note, " +
     ".section-opening > *, .case-switch, .benchmark-numbers, .case-result, .result-figure, " +
     ".workspace-heading > *, .workspace-story > div, .workspace-panel figure, " +
-    ".community > h2, .community-copy > *, .start-field > h2, .start-primary, .start-options > .install-option, .footer-top, .footer-wordmark"
+    ".community > h2, .community-copy > *, .start-field > h2, .install-card, .footer-top, .footer-wordmark"
   );
   const observer = new IntersectionObserver((entries) => {
     let order = 0;

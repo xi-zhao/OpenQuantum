@@ -65,7 +65,7 @@
 - **2026-12** · 독립형 **6-스위치 Skill 스위트 및 무의존 로컬 CLI(`oq.mjs`)**를 `main`에 공개했습니다(202개 이중언어 카탈로그, 110개 고정 환경 잠금, 4종 읽기 전용 검증기, 유휴 컨텍스트 0 KB, Codex / Claude Code / OpenCode / DSH 지원, 10개 유계 TLA+ 모델 검증). 자세한 내용은 [Skill 스위트 및 CLI 가이드](../integrations/SKILL_SUITE_AND_CLI.md)를 참고하세요.
 - **2026-11-26** · 재현 가능한 **L3 과학적 승인**을 **11개 기능**(바닥상태 VQE, 양자정보 감사, QCEC 동치성, QEC 메모리, 해밀토니안 시뮬레이션, QPanda QUBO, LDPC 디코딩, PyZX, Symmer, PauLie, Graphix)으로 확장하고, 호스트 측 독립 참조 하위 프로세스를 완전 샌드박스로 격리했습니다.
 - **2026-11** · **MWPF**(하이퍼그래프 디코딩), **PPVM**(근-Clifford 손실/누설), **tropidist**(결함 거리 증인), **ST-GRAPE**(강건 펄스 제어) 고정 네이티브 SDK와 **PyZX 0.10.8** 업그레이드를 추가했습니다.
-- **2026-11-09** · **[OpenQuantum v0.8.11](../releases/v0.8.11.md)**([Desktop DMG](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11) & [Codex 플러그인](https://github.com/xi-zhao/OpenQuantum/releases/tag/codex-v0.8.11)) 출시: 양쪽 호스트에서 유계 Tool 실행 백엔드를 공유하고 **SlowQuant**, **TNQS**, **RcmpsCore**를 추가했습니다.
+- **2026-11-09** · **[OpenQuantum v0.8.11](../releases/v0.8.11.md)**([Desktop DMG](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11)) 출시: 양쪽 호스트에서 유계 Tool 실행 백엔드를 공유하고 **SlowQuant**, **TNQS**, **RcmpsCore**를 추가했습니다.
 - **2026-10** · 재현 가능한 전체 호출 최적화 벤치마크 2건 공개: **QuTiP Wigner 함수 5.69배**(최대 절대 오차 `6.52 × 10⁻¹⁶`), **PennyLane Pauli 교환자 5.09배**.
 
 <p align="center"><strong>▶ 78초 만에 살펴보는 OpenQuantum</strong></p>
@@ -158,52 +158,32 @@ https://github.com/user-attachments/assets/5c00a30d-eef0-493a-975f-3faeb200cc9e
 
 ## 빠른 시작
 
-<a id="codex"></a>
+하나의 OpenQuantum 연구 코어를 **두 가지 간결한 설치 방식**으로 제공합니다. 모든 과학 계산 의존성은 필요 시 온디맨드로 준비됩니다.
 
-### 방법 1: Codex 플러그인
+<a id="standalone-skill-suite-and-cli"></a>
 
-새 Codex 채팅에서 아래 요청을 붙여 넣으세요:
+### 방법 1: OQ 플러그인 버전 (Skill 스위트 + 로컬 CLI)
 
-```text
-Please install the OpenQuantum Codex plugin 0.8.11. First read the installation guide:
-https://github.com/xi-zhao/OpenQuantum/blob/codex-v0.8.11/docs/integrations/CODEX_AGENT_INSTALL.md
-Download the complete installer and SHA256SUMS from https://github.com/xi-zhao/OpenQuantum/releases/tag/codex-v0.8.11,
-verify the checksum, check Codex, Node.js 24+ and npm, and install with the bundled installer.
-Keep existing plugins and user settings, and check the Skills, MCP tools and the global "OpenQuantum settings" entry.
-Tell me exactly what to do if the app needs reloading. Finally, report what was actually verified and which scientific dependencies still need preparation.
+6개의 명시적 스위치(`oq-mode`, `grill`, `madscientists`, `lean-verify`, `literature-check`, `oq-setup`)와 무의존 CLI `oq.mjs`만 노출하여 Codex / Claude Code / OpenCode에 유휴 컨텍스트 0 KB로 연결합니다([상세 가이드](../integrations/SKILL_SUITE_AND_CLI.md)):
+
+```bash
+git clone https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci
+npm run skill-suite:install -- --host all   # Codex / Claude Code / OpenCode 연동 (--dry-run 미리보기 가능)
 ```
-
-**[전체 설치 프로그램 ZIP 다운로드](https://github.com/xi-zhao/OpenQuantum/releases/download/codex-v0.8.11/openquantum-0.8.11-codex-install.zip)** · [릴리스 노트 및 SHA256SUMS](https://github.com/xi-zhao/OpenQuantum/releases/tag/codex-v0.8.11) · [수동 설치](../integrations/CODEX_AGENT_INSTALL.md) · [플러그인 경계](../integrations/CODEX_PLUGIN.md)
 
 <a id="desktop-installer"></a>
 
-### 방법 2: Desktop 설치 프로그램
+### 방법 2: OpenQuantum Desktop (데스크톱 클라이언트)
 
-1. **[OpenQuantum 0.8.11 DMG](https://github.com/xi-zhao/OpenQuantum/releases/download/v0.8.11/OpenQuantum-0.8.11-macOS-arm64.dmg)**(macOS Apple Silicon)를 다운로드하고 [SHA256SUMS](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11)를 확인합니다.
-2. `OpenQuantum.app`을 Applications 폴더로 드래그합니다.
-3. **Settings → Models**에서 Tool Calling 지원 모델을 추가합니다(ad-hoc 서명 안내: [설치 가이드](../DESKTOP_INSTALLERS.md); Intel Mac / Windows는 [0.8.4 패키지](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.4) 또는 아래 소스 실행 사용).
+**[OpenQuantum 0.8.11 DMG](https://github.com/xi-zhao/OpenQuantum/releases/download/v0.8.11/OpenQuantum-0.8.11-macOS-arm64.dmg)**(macOS Apple Silicon, Node/uv 내장)를 다운로드해 [SHA256SUMS](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11)를 확인한 뒤 `OpenQuantum.app`을 응용 프로그램에 넣고 **Settings → Models**에서 Tool Calling 지원 모델 또는 로컬 Ollama를 설정하세요([설치 가이드](../DESKTOP_INSTALLERS.md)).
 
 <a id="install-from-source"></a>
 
-### 방법 3: 소스에서 실행
-
-```bash
-git clone https://github.com/xi-zhao/OpenQuantum.git
-cd OpenQuantum
-npm ci
-npm run dev
-```
-
-- **독립 Skill 스위트 & CLI(`main` 최신 · Codex / Claude Code / OpenCode 지원)**: `npm run skill-suite:install -- --host all` ([가이드](../integrations/SKILL_SUITE_AND_CLI.md); `v0.8.11` 패키지보다 최신인 2026-12 기능은 `main` 소스에서 사용)
-
 <details>
-<summary><strong>추가 실행 방법: 소스 Desktop, Docker(Linux), 메신저 연동</strong></summary>
+<summary><strong>개발자 및 타 OS 옵션: 소스에서 최신 데스크톱 / Web 워크벤치 실행</strong></summary>
 
-| 실행 방법 | 명령 | 가이드 |
-| --- | --- | --- |
-| **소스 Desktop** | `npm run desktop:setup` → `npm run desktop:verify-install` → `npm run desktop -- --source` | [배포 가이드](../DEPLOYMENT.md) |
-| **Docker Compose(Linux)** | `cp .env.example .env && docker compose up --build` | [배포 가이드](../DEPLOYMENT.md) |
-| **WeChat / Feishu 연동** | `npm run cc-connect:setup` | [메신저 가이드](../integrations/CC_CONNECT.md) |
+- **로컬 Web 워크벤치(최신 `main`, 11개 L3 검증 포함)**: `npm run dev`
+- **네이티브 Desktop 소스 실행**: `npm run desktop:setup`, `npm run desktop:verify-install`, `npm run desktop -- --source` ([배포 가이드](../DEPLOYMENT.md))
 
 </details>
 
@@ -237,7 +217,7 @@ flowchart TB
     SC["과학 계약 · Validator · Acceptance Profile · Central Builder"]
   end
   Shared --> DSH["DSH Desktop / Web<br/>네이티브 Registry · 완전 샌드박스 · L3 재실행"]
-  Shared --> CDX["Codex 플러그인<br/>탐색 → 준비 → 실행 · 런타임 observations"]
+  Shared --> SUITE["OQ 플러그인 (Skill 스위트 + CLI)<br/>6개 스위치 · oq.mjs · Codex / Claude Code / OpenCode"]
 ```
 
 <table>

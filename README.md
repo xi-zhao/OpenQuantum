@@ -7,7 +7,7 @@
 
 <p align="center">
   <strong>OpenQuantum — 共建可信的量子科研智能</strong><br />
-  <sub>统一双形态交付：独立纯 Skill 套件与本地 CLI（原生接入 Codex / Claude Code / OpenCode，兼容标准 Agent Skills 宿主）· DeepSeek Harness 完整科研工作台（Desktop / Web）</sub>
+  <sub>统一双形态交付：OQ 插件版（独立 Skill 套件 + 本地 CLI，适配 Codex / Claude Code / OpenCode）· OpenQuantum Desktop 桌面客户端</sub>
 </p>
 
 <p align="center">
@@ -130,7 +130,7 @@ npm run skill-suite:install -- --host all   # 接入 Codex / Claude Code / OpenC
 - **2026-12** · 源码主线发布新一代 **独立纯 Skill 套件与零依赖本地 CLI（`oq.mjs`）**：将 202 项双语能力目录、110 套内置环境锁与 4 项高频只读复核器收拢在 **6 颗显式开关**之后（默认上下文归零，原生兼容 Codex / Claude Code / OpenCode / DSH），并以 **10 个 TLA+ 有界状态机模型** 检验并发文件锁、安装事务、凭据边界与关停路径；详见[独立 Skill 套件与 CLI 指南](docs/integrations/SKILL_SUITE_AND_CLI.md)。
 - **2026-11-26** · 科学验收扩展至 **11 项可回放 L3 能力**（覆盖基态 VQE、量子信息审计、QCEC 等价性、QEC 存储、哈密顿量演化、QPanda QUBO、LDPC 译码、PyZX、Symmer、PauLie 与 Graphix），所有宿主侧科学参考子进程统一纳入完整沙箱隔离。
 - **2026-11** · 源码主线新增 **MWPF**（超图译码与权重界）、**PPVM**（近 Clifford 丢失/泄漏）、**tropidist**（纠错故障距离见证）、**erasure-recovery**（已知擦除后的稳定子逻辑态恢复）与 **ST-GRAPE**（多误差源鲁棒脉冲控制）固定原生 SDK 环境，并完成 PyZX 0.10.8 升级回归。
-- **2026-11-09** · 统一发布 **[OpenQuantum v0.8.11](docs/releases/v0.8.11.md)**（[Desktop DMG](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11) & [Codex 插件](https://github.com/xi-zhao/OpenQuantum/releases/tag/codex-v0.8.11)）：双端共用有界 Tool 执行后端，新增 **SlowQuant**、**TNQS** 与 **RcmpsCore** 工作流。
+- **2026-11-09** · 发布 **[OpenQuantum Desktop v0.8.11](docs/releases/v0.8.11.md)**（[Desktop DMG](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11)）：升级有界 Tool 执行后端，新增 **SlowQuant**、**TNQS** 与 **RcmpsCore** 工作流。
 - **2026-10** · 发布两项完整调用实测优化案例：**QuTiP Wigner 函数 5.69× 提速**（最大绝对差 `6.52 × 10⁻¹⁶`）与 **PennyLane Pauli 对易子 5.09× 提速**，全部原始计时与核对脚本公开可复跑。
 
 <p align="center"><strong>▶ 78 秒了解 OpenQuantum</strong></p>
@@ -165,7 +165,7 @@ OpenQuantum 以一份**共享量子科研插件**连接社区专业软件、论�
     </td>
     <td width="50%" valign="top">
       <strong>开放 · 共享核心，双形态自由切换</strong><br />
-      同一份量子科研核心同时交付为<strong>独立纯 Skill 套件与 CLI</strong>（6 个显式 Skill + 零依赖 <code>oq.mjs</code>，适配 Codex / Claude Code / OpenCode / Antigravity / Cursor）与 <strong>DeepSeek Harness Desktop / Web 完整科研智能体</strong>（含 L3 物化验收），BYOM 不绑定模型厂商，自有代码 MIT 开源。
+      同一份量子科研核心同时交付为<strong>OQ 插件版（Skill 套件 + 零依赖 <code>oq.mjs</code> CLI）</strong>（原生接入 Codex / Claude Code / OpenCode，兼容标准 Agent Skills 宿主）与 <strong>OpenQuantum Desktop 桌面客户端</strong>（含 11 项 L3 物化验收），BYOM 不绑定模型厂商，自有代码 MIT 开源。
     </td>
   </tr>
 </table>
@@ -296,28 +296,31 @@ Apple M4，PennyLane 0.45.1；32 量子位、125 项 Hamiltonian 与 512 项局�
 
 ## 快速开始
 
-一个 OpenQuantum 科研核心，两种统一交付形态（并保留既有 Codex MCP 插件路径）。所有科学计算依赖均在用到时按需准备：
+一套 OpenQuantum 科研核心，只保留**两种安装方式**，所有科学计算依赖均在用到时按需准备：
 
-| 形态 / 方式 | 适合谁 | 环境前提 | 入口 |
+| 安装方式 | 适合谁 | 环境前提 | 入口 |
 | --- | --- | --- | --- |
-| **独立纯 Skill 套件与 CLI（源码最新）** | 在 Codex / Claude Code / OpenCode（及标准 Agent Skills 宿主）中追求零默认上下文开销、零常驻进程 | Node.js 24+（可选 uv / Lean） | [CLI 管理与体检 ↓](#独立-skill-套件与-cli) |
-| **源码 / Docker（DSH Web 最新）** | 开发者、Linux / Windows 用户，以及希望立即体验主线最新 11 项 L3 与三栏设置界面 | Git、Node.js 24+（可选 uv / Docker） | [从源码运行 ↓](#从源码运行) |
-| **Codex 插件（`v0.8.11` 打包版）** | 已使用 Codex，希望通过独立打包器与图形化设置页管理 MCP 与凭据 | 支持插件的 Codex、Node.js 24+、npm | [安装 Codex 插件 ↓](#codex-插件) |
-| **Desktop 独立应用（`v0.8.11` DMG）** | 想要免命令行开箱即用的个人桌面端（当前最新打包版） | macOS Apple Silicon（内置 Node / uv） | [下载 Desktop ↓](#桌面安装包) |
+| **OQ 插件版（Skill 套件 + 本地 CLI）** | 在 Codex / Claude Code / OpenCode（及标准 Agent Skills 宿主）中追求零默认上下文开销、零常驻进程 | Node.js 24+（可选 uv / Lean） | [安装 OQ 插件版 ↓](#独立-skill-套件与-cli) |
+| **OpenQuantum Desktop（桌面客户端）** | 想要开箱即用的独立可视化科研工作台与 11 项 L3 可回放验收 | macOS Apple Silicon DMG（其他系统或最新 `main` 可源码启动） | [安装桌面客户端 ↓](#桌面安装包) |
 
 > [!NOTE]
-> **源码主线（`main`）与 `v0.8.11` 安装包说明**：源码主线已领先 `v0.8.11` 打包发行版 210+ 个提交。2026-12 新增的 **6 颗开关纯 Skill 套件、`oq.mjs` CLI、10 个 TLA+ 模型、11 项 L3 可回放验收**及 **MWPF / PPVM / erasure-recovery / tropidist / ST-GRAPE** 原生 SDK 请直接通过上方[两行命令](#60-秒首体验)或下方[从源码运行](#从源码运行)获取；`v0.8.11` DMG 与 Codex 插件为当前最新独立打包版，下一版桌面与插件发行将同步合并主线更新。
+> **源码主线（`main`）与 `v0.8.11` 桌面安装包说明**：源码主线已领先 `v0.8.11` DMG 210+ 个提交。2026-12 新增的 **6 颗开关 OQ 插件版、`oq.mjs` CLI、10 个 TLA+ 模型、11 项 L3 可回放验收**及 **MWPF / PPVM / erasure-recovery / tropidist / ST-GRAPE** 原生 SDK 可直接通过方式一安装，或在方式二下方展开源码启动最新桌面工作台；下一版桌面 DMG 将同步合并主线更新。
 
 <a id="独立-skill-套件与-cli"></a>
 
-### 方式一：独立纯 Skill 套件与 CLI（跨宿主）
+### 方式一：OQ 插件版（Skill 套件 + 本地 CLI）
 
-独立纯 Skill 套件只暴露 **6 个显式顶层 Skill**（`oq-mode`、`grill`、`madscientists`、`lean-verify`、`literature-check`、`oq-setup`，均声明 `disable-model-invocation: true`）与零运行依赖单文件 CLI `oq.mjs`（内置 202 项双语能力目录、110 套高频环境锁与 `qgs` / `qcec` / `qec-memory` / 零 Python `density-matrix` 4 项独立复核器）。按上方[两行命令](#60-秒首体验)安装后，即可脱离仓库直接管理、检索与卸载：
+OQ 插件版只暴露 **6 个显式顶层 Skill**（`oq-mode`、`grill`、`madscientists`、`lean-verify`、`literature-check`、`oq-setup`，均声明 `disable-model-invocation: true`）与零运行依赖单文件 CLI `oq.mjs`（内置 202 项双语能力目录、110 套高频环境锁与 `qgs` / `qcec` / `qec-memory` / 零 Python `density-matrix` 4 项独立复核器），完全替代旧版独立设置界面插件。
 
 ```bash
-npm run skill-suite:install -- --host all --dry-run    # 预览将要写入的宿主路径
-npm run skill-suite:uninstall -- --host all            # 随时一键彻底清理
+git clone https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci
+npm run skill-suite:install -- --host all              # 原生接入 Codex / Claude Code / OpenCode
+# 预览将要写入的路径可追加 --dry-run；随时可用 npm run skill-suite:uninstall -- --host all 彻底卸载
+```
 
+安装后重启或新开对话即可脱离仓库直接使用，也可以在终端直接检索能力目录：
+
+```bash
 OQ="$HOME/.agents/skills/oq-mode/scripts/oq.mjs"
 node "$OQ" inspect --list
 node "$OQ" inspect --search "量子纠错"
@@ -327,69 +330,33 @@ node "$OQ" inspect --search "量子纠错"
 
 [完整安装、CLI 命令与四层纠偏体系](docs/integrations/SKILL_SUITE_AND_CLI.md) · [ADR-004 架构决策](docs/architecture/ADR-004-RUNTIME-AGNOSTIC-SKILL-SUITE.md)
 
-<a id="codex-plugin"></a>
-<a id="codex-插件"></a>
-
-### 方式二：Codex 插件（MCP + 设置页）
-
-**让 Codex 帮你安装：** 新建聊天，直接复制以下请求：
-
-```text
-请帮我安装 OpenQuantum Codex 插件 0.8.11。先阅读安装指南：
-https://github.com/xi-zhao/OpenQuantum/blob/codex-v0.8.11/docs/integrations/CODEX_AGENT_INSTALL.md
-从 https://github.com/xi-zhao/OpenQuantum/releases/tag/codex-v0.8.11 下载完整安装包与 SHA256SUMS，
-核对摘要后，检查 Codex、Node.js 24+ 和 npm，使用包内安装器完成安装。
-请保留已有插件和用户配置，核对 Skills、MCP 工具和左侧全局“OpenQuantum 设置”入口。
-需要我重载应用时，告诉我具体操作。最后报告实际验证的结果，以及仍需准备的科学计算依赖。
-```
-
-安装完成后按提示重载 Codex，在新对话中直接提出量子任务；能力开关、环境与凭据可在全局「OpenQuantum 设置」中管理。
-
-[完整安装包与 SHA256SUMS](https://github.com/xi-zhao/OpenQuantum/releases/tag/codex-v0.8.11) · [手动安装与排障](docs/integrations/CODEX_AGENT_INSTALL.md) · [插件功能与宿主边界](docs/integrations/CODEX_PLUGIN.md)
-
 <a id="桌面安装包"></a>
 
-### 方式三：桌面安装包（DeepSeek Harness Desktop）
+### 方式二：OpenQuantum Desktop（桌面客户端）
 
-1. 下载 **[OpenQuantum 0.8.11 DMG](https://github.com/xi-zhao/OpenQuantum/releases/download/v0.8.11/OpenQuantum-0.8.11-macOS-arm64.dmg)**（macOS Apple Silicon），按 [Release 页 SHA256SUMS](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11) 核对校验和。
+1. 下载 **[OpenQuantum 0.8.11 DMG](https://github.com/xi-zhao/OpenQuantum/releases/download/v0.8.11/OpenQuantum-0.8.11-macOS-arm64.dmg)**（macOS Apple Silicon，内置 Node / uv），按 [Release 页 SHA256SUMS](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11) 核对校验和。
 2. 打开镜像，将 `OpenQuantum.app` 拖入「应用程序」。
-3. 启动后在「设置 → 模型」中配置你的模型服务（支持 Tool Calling）。
+3. <a id="配置模型"></a>启动后在「设置 → 模型」中添加 OpenAI 兼容服务地址、模型名称与 API Key（支持主流云 API 与免密本机 Ollama；Agent 调用科学工具需模型支持 **Tool Calling**，模型凭据与量子云凭据分别隔离存储）。
 
 > [!NOTE]
-> 安装包采用 ad-hoc 本地签名，尚无 Apple Developer ID 分发签名或公证；首次打开、升级备份与数据保留见[安装说明](docs/DESKTOP_INSTALLERS.md)。Intel Mac 与 Windows 暂使用 [0.8.4 能力包](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.4)及配套说明，或选择下方源码启动。
+> 安装包采用 ad-hoc 本地签名，尚无 Apple Developer ID 分发签名或公证；首次打开、升级备份与数据保留见[安装说明](docs/DESKTOP_INSTALLERS.md)。Intel Mac、Windows 或希望直接体验源码主线最新工作台，可展开下方开发者启动命令。
 
 <a id="安装源码"></a>
-<a id="从源码运行"></a>
-
-### 方式四：从源码运行（DeepSeek Harness Web / 源码桌面）
-
-```bash
-git clone https://github.com/xi-zhao/OpenQuantum.git
-cd OpenQuantum
-npm ci
-npm run dev
-```
-
-打开启动日志中带登录令牌的本机地址，认证后即可进入工作台（<http://127.0.0.1:3000>）。
-
-<a id="配置模型"></a>
-
-**配置模型：** 在「设置 → 模型」中添加 OpenAI 兼容服务地址、模型名称与 API Key。Agent 执行计算任务需要模型支持 **Tool Calling**；模型凭据与量子云凭据分别隔离存储。暂未配置模型密钥时，也可以直接运行下方[零密钥基态复算案例](#无需模型密钥复算基态案例)。
 
 <details>
-<summary><strong>其他启动方式：源码桌面、Docker（Linux）与消息渠道</strong></summary>
+<summary><strong>开发者与跨平台选项：从源码启动最新桌面客户端或本地 Web 工作台</strong></summary>
 
-| 入口 | 命令（在源码目录执行） | 说明 |
-| --- | --- | --- |
-| **桌面客户端（源码）** | `npm run desktop:setup` → `npm run desktop:verify-install` → `npm run desktop -- --source` | 另需 Corepack 与系统 C++ 构建工具；[详细说明](docs/DEPLOYMENT.md#方式三原生桌面工作台) |
-| **Docker Compose（Linux）** | `cp .env.example .env && docker compose up --build` | 仅限 Linux host network 本机隔离试用；[详细说明](docs/DEPLOYMENT.md#方式四docker-compose) |
-| **微信 / 飞书等消息渠道** | `npm run cc-connect:setup` | 通过 CC Connect 复用工作台能力；[渠道配置](docs/integrations/CC_CONNECT.md) |
+在已克隆并执行 `npm ci` 的仓库目录中运行：
+
+- **本地 Web 工作台（主线最新，含 11 项 L3 与新版三栏设置）**：`npm run dev`（打开启动日志中带登录令牌的本机地址 <http://127.0.0.1:3000>）
+- **原生桌面客户端（源码构建）**：`npm run desktop:setup` → `npm run desktop:verify-install` → `npm run desktop -- --source`（另需 Corepack 与系统 C++ 构建工具；[详细说明](docs/DEPLOYMENT.md#方式三原生桌面工作台)）
+- **Docker Compose（Linux）与消息渠道**：详见[部署启动](docs/DEPLOYMENT.md)与[渠道配置](docs/integrations/CC_CONNECT.md)
 
 Web 与源码 Desktop 共用本机 `.openquantum/dsh` 目录，切换入口前先退出正在运行的进程。
 
 </details>
 
-[模型与部署配置](docs/DEPLOYMENT.md) · [按需准备计算环境](docs/integrations/LOCAL_ENVIRONMENTS.md) · [升级与数据保留](docs/UPDATES.md) · [故障排查](docs/TROUBLESHOOTING.md)
+[桌面安装说明](docs/DESKTOP_INSTALLERS.md) · [模型与部署配置](docs/DEPLOYMENT.md) · [按需准备计算环境](docs/integrations/LOCAL_ENVIRONMENTS.md) · [升级与数据保留](docs/UPDATES.md) · [故障排查](docs/TROUBLESHOOTING.md)
 
 ### 零模型密钥跑通第一次本地数值核对
 
@@ -450,7 +417,7 @@ examples/quantum-algorithms/.venv/bin/python examples/quantum-algorithms/run.py 
 
 ## 架构与可信科研机制
 
-OpenQuantum 以一份**与宿主解耦的共享科研核心**（能力策略、锁定依赖、Tool/校验器实现与科学合同）支撑两条清晰形态：**独立插件层（纯 Skill 套件与 `oq.mjs` CLI）**与 **DeepSeek Harness 完整科研智能体（Desktop / Web Host）**（并保留既有 Codex MCP 插件）。所有外部宿主各自拥有会话、模型、权限与执行循环；OpenQuantum 不引入第二套通用 Agent Runtime。
+OpenQuantum 以一份**与宿主解耦的共享科研核心**（能力策略、锁定依赖、Tool/校验器实现与科学合同）支撑两条清晰形态：**OQ 插件版（独立 Skill 套件 + `oq.mjs` CLI）**与 **OpenQuantum Desktop 桌面客户端（DeepSeek Harness 完整科研工作台）**。所有外部宿主各自拥有会话、模型、权限与执行循环；OpenQuantum 不引入第二套通用 Agent Runtime。
 
 ```mermaid
 flowchart TB
@@ -460,15 +427,13 @@ flowchart TB
     SC["科学合同与复核器<br/>Scientific Validator · Acceptance Profile · central Builder"]
   end
 
-  subgraph Deliveries["统一双形态交付（+ 既有 Codex MCP 插件）"]
-    SUITE["独立纯 Skill 套件 & CLI（插件层）<br/>6 显式 Skill · oq.mjs · 4 项独立复核器<br/>Codex / Claude Code / OpenCode / Antigravity / Cursor"]
-    DSH["DeepSeek Harness 完整科研智能体<br/>Desktop / Web 原生 UI · Session/Turn/Job · 完整沙箱 · 11 项 L3 回放验收"]
-    CDX["Codex MCP 插件（既有形态）<br/>发现 → 准备 → 执行 · 图形化设置页 · 独立 observations"]
+  subgraph Deliveries["统一双形态交付"]
+    SUITE["OQ 插件版（独立 Skill 套件 + CLI）<br/>6 显式 Skill · oq.mjs · 4 项只读复核器<br/>Codex / Claude Code / OpenCode"]
+    DSH["OpenQuantum Desktop（DSH 桌面工作台）<br/>原生界面 · Session/Turn/Job · 完整沙箱 · 11 项 L3 回放验收"]
   end
 
   Shared --> SUITE
   Shared --> DSH
-  Shared --> CDX
 
   subgraph Flow["两条清晰分离的运行链"]
     RUN["用户运行链：发现 → 按需准备 → 执行 / 独立复核"]
@@ -477,7 +442,6 @@ flowchart TB
 
   SUITE --> RUN
   DSH --> RUN
-  CDX --> RUN
   DSH -.->|"仅限已接入 L3 科学合同的能力"| ACC
 ```
 
@@ -489,9 +453,8 @@ flowchart TB
 </table>
 
 <details>
-<summary><strong>查看更多界面与历史架构 / 证据流程图（Codex 设置页 · DSH 单宿主架构图 · 科学证据流）</strong></summary>
+<summary><strong>查看更多架构与证据流程图（DSH 单宿主架构图 · 科学证据流）</strong></summary>
 
-- **Codex 插件全局设置页（历史界面参考 0.7.5）**：[查看原图](docs/images/openquantum-codex-settings-20261011.png)
 - **DSH 科研工作台单宿主架构图（历史参考）**：[查看原图](docs/images/openquantum-platform-overview.png) · [全项目架构图与运行流程](docs/architecture/PROJECT_ARCHITECTURE.md)
 - **科学证据与验收流程**：
 
@@ -502,7 +465,7 @@ flowchart TB
 > [!IMPORTANT]
 > **四条科学可信原则（日常使用遵循「发现 → 准备 → 执行」，计算调用不隐式安装依赖）：**
 > 1. **以实际执行记录为准**：设置中“已启用”和模型文字回复，不能替代 Tool 调用、程序源码与真实结果文件。
-> 2. **严格区分完成与验收**：工程 CI、独立数值参照、形式证明和科学验收分别报告；只有经物化重读、独立 Validator 与 central Acceptance Builder 结合来源链推导后，才给出科学验收结论（当前 DSH 侧已接通 11 项可回放 L3 能力；Codex 侧提供执行期独立 observations，自动物化与会话验收尚未接通）。
+> 2. **严格区分完成与验收**：工程 CI、独立数值参照、形式证明和科学验收分别报告；只有经物化重读、独立 Validator 与 central Acceptance Builder 结合来源链推导后，才给出科学验收结论（当前桌面工作台 DSH 侧已接通 11 项可回放 L3 能力；OQ 插件版通过 `oq.mjs` 提供 4 项独立只读复核器并恒定标记未做会话级 L3 验收）。
 > 3. **沙箱与工作区隔离**：DSH 的研究工作区须与 OpenQuantum 安装目录、运行环境和 DSH Home 分开；内置科学 MCP 与宿主侧独立参考子进程均在完整文件沙箱内运行，见[科学计算执行边界](docs/DEPLOYMENT.md#科学计算执行边界)。
 > 4. **保留完整可复算材料**：记录输入、单位、随机种子、依赖版本、失败与负结果；科学判断仍由研究者本人负责。
 
@@ -519,8 +482,8 @@ OpenQuantum 的目标是让每一次量子研究不仅产出可核对的结果�
 
 | 阶段 | 核心主题 | 当前状态与说明 |
 | --- | --- | --- |
-| **已交付基线** | 共享科研核心与双形态交付 | 202 项能力目录（194 Skill、91 MCP 连接、122 锁定 SDK 环境）；独立 6 开关纯 Skill 套件与 `oq.mjs` CLI；Desktop & Codex 插件 `v0.8.11`；11 项可回放 L3 科学验收与全沙箱参考隔离 |
-| **持续演进** | 专业软件生态与量子-经典协同 | 持续扩大高质量 L2/L3 科学验收覆盖，完善本地 CPU / GPU / HPC / QPU 协同调度、仪器接口探索与新版打包发行同步 |
+| **已交付基线** | 共享科研核心与双形态交付 | 202 项能力目录（194 Skill、91 MCP 连接、122 锁定 SDK 环境）；OQ 插件版（6 开关纯 Skill 套件与 `oq.mjs` CLI）；OpenQuantum Desktop `v0.8.11`；11 项可回放 L3 科学验收与全沙箱参考隔离 |
+| **持续演进** | 专业软件生态与量子-经典协同 | 持续扩大高质量 L2/L3 科学验收覆盖，完善本地 CPU / GPU / HPC / QPU 协同调度、仪器接口探索与新版桌面端同步发布 |
 | **长期愿景（RSI）** | 经验证的研究能力递归自改进 | 探索“真实任务 → 候选改进 → 独立评估与新任务对照 → 授权升级”闭环；**完整 RSI 闭环尚未实现**，权限边界与评估条件见[长期发展规划](docs/roadmap/VISION.md) |
 
 ---
@@ -555,7 +518,7 @@ npm run check
 
 | 主题 | 权威文档 |
 | --- | --- |
-| **安装、部署、升级与排障** | [独立 Skill 套件与 CLI](docs/integrations/SKILL_SUITE_AND_CLI.md) · [Desktop 安装](docs/DESKTOP_INSTALLERS.md) · [Codex 插件安装](docs/integrations/CODEX_AGENT_INSTALL.md) · [部署启动](docs/DEPLOYMENT.md) · [升级指南](docs/UPDATES.md) · [故障排查](docs/TROUBLESHOOTING.md) |
+| **安装、部署、升级与排障** | [OQ 插件版（Skill 套件与 CLI）](docs/integrations/SKILL_SUITE_AND_CLI.md) · [Desktop 安装](docs/DESKTOP_INSTALLERS.md) · [部署启动](docs/DEPLOYMENT.md) · [升级指南](docs/UPDATES.md) · [故障排查](docs/TROUBLESHOOTING.md) |
 | **能力、接口与环境准备** | [能力与接口参考](docs/CAPABILITIES.md) · [完整 SDK 与逐库审计](docs/integrations/FULL_SDK_ACCESS.md) · [本地计算环境](docs/integrations/LOCAL_ENVIRONMENTS.md) · [相近方法选型](docs/integrations/CAPABILITY_SELECTION.md) |
 | **任务示例与算法程序** | [任务示例与验证](docs/EXAMPLES.md) · [49 项算法示例](examples/quantum-algorithms/README.md) · [QuTiP 案例](experiments/qutip-rust-wigner/README.md) · [PennyLane 案例](experiments/pennylane-rust-commutator/README.md) |
 | **架构、治理与贡献规范** | [文档与架构总入口](docs/README.md) · [全项目架构图](docs/architecture/PROJECT_ARCHITECTURE.md) · [扩展治理清单](docs/architecture/EXTENSION_GOVERNANCE.md) · [贡献指南](CONTRIBUTING.md) |

@@ -65,7 +65,7 @@
 - **2026-12** · Se publicó en `main` el **conjunto independiente de 6 Skills y CLI local sin dependencias (`oq.mjs`)** (catálogo bilingüe de 202 capacidades, 110 entornos fijados, 4 verificadores de solo lectura, 0 KB de contexto inactivo en Codex / Claude Code / OpenCode / DSH y 10 modelos TLA+ acotados); véase [Guía de Skill Suite y CLI](../integrations/SKILL_SUITE_AND_CLI.md).
 - **2026-11-26** · Se amplió la **aceptación científica L3** reproducible a **11 funciones** (VQE de estado fundamental, auditoría de información cuántica, equivalencia QCEC, memoria QEC, simulación hamiltoniana, QPanda QUBO, decodificación LDPC, PyZX, Symmer, PauLie y Graphix) con aislamiento completo en sandbox para todos los subprocesos de referencia del host.
 - **2026-11** · Nuevos entornos SDK nativos fijados para **MWPF**, **PPVM**, **tropidist** y **ST-GRAPE**, junto con la actualización verificada de **PyZX 0.10.8**.
-- **2026-11-09** · Lanzamiento unificado **[OpenQuantum v0.8.11](../releases/v0.8.11.md)** ([Desktop DMG](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11) y [plugin de Codex](https://github.com/xi-zhao/OpenQuantum/releases/tag/codex-v0.8.11)) con backend compartido de ejecución acotada y soporte para **SlowQuant**, **TNQS** y **RcmpsCore**.
+- **2026-11-09** · Lanzamiento unificado **[OpenQuantum v0.8.11](../releases/v0.8.11.md)** ([Desktop DMG](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11)) con backend compartido de ejecución acotada y soporte para **SlowQuant**, **TNQS** y **RcmpsCore**.
 - **2026-10** · Dos optimizaciones reproducibles medidas de extremo a extremo: **5.69× en la función de Wigner de QuTiP** (diferencia máxima `6.52 × 10⁻¹⁶`) y **5.09× en conmutadores de Pauli en PennyLane**.
 
 <p align="center"><strong>▶ OpenQuantum en 78 segundos</strong></p>
@@ -132,48 +132,32 @@ La distribución fuente actual incluye **[194 Skills integradas](../../.agents/s
 
 ## Inicio rápido
 
-<a id="codex"></a>
+Un único núcleo científico de OpenQuantum con **dos formas claras de instalación**. Todas las dependencias científicas se preparan bajo demanda.
 
-### Opción 1: Plugin de Codex
+<a id="standalone-skill-suite-and-cli"></a>
 
-Abre un nuevo chat en Codex y pega esta solicitud:
+### Opción 1: Edición Plugin OQ (Skill Suite + CLI local)
 
-```text
-Please install the OpenQuantum Codex plugin 0.8.11. First read the installation guide:
-https://github.com/xi-zhao/OpenQuantum/blob/codex-v0.8.11/docs/integrations/CODEX_AGENT_INSTALL.md
-Download the complete installer and SHA256SUMS from https://github.com/xi-zhao/OpenQuantum/releases/tag/codex-v0.8.11,
-verify the checksum, check Codex, Node.js 24+ and npm, and install with the bundled installer.
-Keep existing plugins and user settings, and check the Skills, MCP tools and the global "OpenQuantum settings" entry.
-Tell me exactly what to do if the app needs reloading. Finally, report what was actually verified and which scientific dependencies still need preparation.
+Expone solo **6 interruptores explícitos** (`oq-mode`, `grill`, `madscientists`, `lean-verify`, `literature-check`, `oq-setup`) y la CLI sin dependencias `oq.mjs` con 0 KB de contexto inactivo en Codex / Claude Code / OpenCode ([guía completa](../integrations/SKILL_SUITE_AND_CLI.md)):
+
+```bash
+git clone https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci
+npm run skill-suite:install -- --host all   # Instala en Codex / Claude Code / OpenCode (--dry-run para previsualizar)
 ```
-
-**[Descargar instalador completo ZIP](https://github.com/xi-zhao/OpenQuantum/releases/download/codex-v0.8.11/openquantum-0.8.11-codex-install.zip)** · [Notas y SHA256SUMS](https://github.com/xi-zhao/OpenQuantum/releases/tag/codex-v0.8.11) · [Guía manual](../integrations/CODEX_AGENT_INSTALL.md)
 
 <a id="desktop-installer"></a>
 
-### Opción 2: Aplicación Desktop
+### Opción 2: OpenQuantum Desktop (Cliente de escritorio)
 
-Descarga **[OpenQuantum 0.8.11 DMG](https://github.com/xi-zhao/OpenQuantum/releases/download/v0.8.11/OpenQuantum-0.8.11-macOS-arm64.dmg)** (macOS Apple Silicon), verifica [SHA256SUMS](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11), arrastra `OpenQuantum.app` a Aplicaciones y añade tu modelo con Tool Calling en **Settings → Models** ([guía de instalación](../DESKTOP_INSTALLERS.md); Intel Mac / Windows: [paquetes 0.8.4](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.4)).
+Descarga **[OpenQuantum 0.8.11 DMG](https://github.com/xi-zhao/OpenQuantum/releases/download/v0.8.11/OpenQuantum-0.8.11-macOS-arm64.dmg)** (macOS Apple Silicon, incluye Node y uv), verifica [SHA256SUMS](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11), arrastra `OpenQuantum.app` a Aplicaciones y configura un modelo con Tool Calling u Ollama local en **Settings → Models** ([guía Desktop](../DESKTOP_INSTALLERS.md)).
 
 <a id="install-from-source"></a>
 
-### Opción 3: Ejecutar desde el código fuente
-
-```bash
-git clone https://github.com/xi-zhao/OpenQuantum.git
-cd OpenQuantum
-npm ci
-npm run dev
-```
-
-- **Skill Suite & CLI independiente (`main` · Codex / Claude Code / OpenCode)**: `npm run skill-suite:install -- --host all` ([guía](../integrations/SKILL_SUITE_AND_CLI.md); las funciones de 2026-12 están en `main`, por delante del paquete `v0.8.11`)
-
 <details>
-<summary><strong>Otras opciones: Desktop desde fuente, Docker (Linux) y mensajería</strong></summary>
+<summary><strong>Opciones de desarrollador y otros sistemas: ejecutar Desktop / Web desde código fuente</strong></summary>
 
-- **Desktop desde fuente**: `npm run desktop:setup`, `npm run desktop:verify-install`, `npm run desktop -- --source` ([despliegue](../DEPLOYMENT.md))
-- **Docker Compose (Linux)**: `cp .env.example .env && docker compose up --build`
-- **Mensajería**: `npm run cc-connect:setup` ([CC Connect](../integrations/CC_CONNECT.md))
+- **Entorno Web local (`main` más reciente con 11 controles L3)**: `npm run dev`
+- **Desktop nativo desde código fuente**: `npm run desktop:setup`, `npm run desktop:verify-install`, `npm run desktop -- --source` ([despliegue](../DEPLOYMENT.md))
 
 </details>
 
@@ -203,7 +187,7 @@ npm run demo:quantum-ground-state
 flowchart TB
   Shared["Plugin compartido OpenQuantum<br/>194 Skills · 91 MCP · 122 SDK · Contratos científicos"]
   Shared --> DSH["DSH Desktop / Web<br/>Registry nativo · Sandbox completo · Reproducción L3"]
-  Shared --> CDX["Plugin de Codex<br/>Descubrir → Preparar → Ejecutar · Observaciones"]
+  Shared --> SUITE["Edición Plugin OQ (Skill Suite + CLI)<br/>6 interruptores · oq.mjs · Codex / Claude Code / OpenCode"]
 ```
 
 <table>
