@@ -34,10 +34,10 @@
 </p>
 
 <p align="center">
+  <a href="#quick-start"><strong>البدء السريع ↗</strong></a> ·
   <a href="#why-openquantum">لماذا OpenQuantum</a> ·
   <a href="#what-you-can-do">الوظائف</a> ·
   <a href="#optimization-cases">التحسينات المقيسة</a> ·
-  <a href="#quick-start"><strong>البدء السريع ↗</strong></a> ·
   <a href="#use-and-inspect-results">المعمارية والثقة</a> ·
   <a href="#roadmap-and-rsi">خارطة الطريق</a> ·
   <a href="#extend-the-platform">المساهمة</a>
@@ -58,73 +58,6 @@
   </tr>
 </table>
 
----
-
-## أحدث المستجدات
-
-- **2026-12** · إطلاق **حزمة 6 مهارات مستقلة وأداة CLI محلية بلا اعتمادات (`oq.mjs`)** على فرع `main` (فهرس ثنائي اللغة لـ 202 قدرة، و110 بيئات مثبتة، و4 مدققات للقراءة فقط، و0 KB حمل سياق في الخمول عبر Codex وClaude Code وOpenCode وDSH، مع 10 نماذج TLA+ محدودة)؛ راجع [دليل Skill Suite وCLI](../integrations/SKILL_SUITE_AND_CLI.md).
-- **2026-11-26** · توسيع **القبول العلمي L3** القابل للإعادة إلى **11 وظيفة** (VQE للحالة الأرضية، تدقيق المعلومات الكمية، تكافؤ QCEC، ذاكرة QEC، محاكاة هاملتونيان، QPanda QUBO، فك ترميز LDPC، وPyZX وSymmer وPauLie وGraphix) مع عزل كامل في sandbox لجميع عمليات المرجع المستقل.
-- **2026-11** · إضافة بيئات SDK أصلية مثبتة لـ **MWPF** و**PPVM** و**tropidist** و**ST-GRAPE**، إلى جانب ترقية موثّقة إلى **PyZX 0.10.8**.
-- **2026-11-09** · الإصدار الموحّد **[OpenQuantum v0.8.11](../releases/v0.8.11.md)** ([Desktop DMG](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11)) مع نواة تنفيذ مشتركة ودعم **SlowQuant** و**TNQS** و**RcmpsCore**.
-- **2026-10** · حالتان مقيسان قابلتان لإعادة الإنتاج: **تسريع 5.69× لدالة ويغنر في QuTiP** (أقصى فرق `6.52 × 10⁻¹⁶`) و**تسريع 5.09× لمبدّل باولي في PennyLane**.
-
-<p align="center"><strong>▶ تعرّف على OpenQuantum في 78 ثانية</strong></p>
-
-https://github.com/user-attachments/assets/5c00a30d-eef0-493a-975f-3faeb200cc9e
-
-<p align="center"><sub>عرض بتاريخ 2026-11-02 (بترجمة صينية وأرقام ذلك التاريخ). <a href="../communications/video/README.md">المصادر وإعادة الإنتاج</a></sub></p>
-
----
-
-<a id="why-openquantum"></a>
-
-## لماذا OpenQuantum
-
-يواجه استخدام النماذج اللغوية العامة في البحث الكمي ثلاث عقبات: **إعادة كتابة شيفرات هشة من الصفر، وتشتّت أكثر من مئة حزمة SDK عبر لغات متعددة، وتوليد إجابات مقنعة شكليًا دون تحقق مستقل.** يجمع OpenQuantum البرمجيات المفتوحة والأساليب المنشورة ومسارات التحقق المستقل داخل **إضافة بحثية مشتركة**.
-
-- **تغطية شاملة**: 122 بيئة مثبتة (110 Python، 9 Julia، 2 أصلية، 1 Lean 4) و49 مثالًا قابلًا للتشغيل للخوارزميات الكمية (Qiskit وPennyLane وQuTiP وStim وPyMatching وTeNPy وMitiq وPyZX وOpenFermion وLean 4 وغيرها).
-- **أداء مقيس وقابل للتحقق**: تسريع الاستدعاء الكامل (**5.69×** في QuTiP و**5.09×** في PennyLane) مع تحقق دقيق لكل نقطة.
-- **علم قابل للتدقيق**: يُعرَّف *القبول العلمي* بأنه التوصل إلى موثوقية علمية للنتيجة استنادًا إلى فحوص مستقلة وسلسلة مصدر كاملة، ويظل منفصلًا تمامًا عن مجرد اكتمال تنفيذ أداة.
-- **مفتوح ومتعدد المضيفين**: تعمل الإضافة نفسها داخل **إضافة Codex** و**OpenQuantum Desktop / Web** مع أي نموذج يدعم Tool Calling (BYOM)، وبترخيص MIT للشيفرة الأصلية.
-
----
-
-<a id="what-you-can-do"></a>
-
-## الوظائف والمنظومة
-
-| المجال البحثي | أبرز الأدوات وحزم SDK | الحدود الواجب التحقق منها |
-| --- | --- | --- |
-| <a id="algorithm-learning-and-method-comparison"></a>**الخوارزميات ومقارنة الأساليب** | [49 مثالًا مفتوح المصدر](../../examples/quantum-algorithms/README.md): QFT، QPE، HHL، VQE، VQD، QAOA، QSP/QSVT، تحضير الحالات، qLDPC، ومعادلة شرودنغر | الإعدادات الافتراضية تعليمية؛ راجع الدقة والتقارب لكل مهمة |
-| <a id="circuits-and-quantum-information"></a>**الدوائر والتصريف والتوافق** | Qiskit، PennyLane، PyZX، Graphix، MQT QCEC / QMAP / DDSIM، pytket، Compact، QCut، qBraid، Clifft، [PPVM](../../.agents/skills/ppvm-simulation/SKILL.md)، وتدقيق مصفوفات الكثافة | مجموعات البوابات، ترتيب البتات، نماذج الضوضاء ونطاق التكافؤ |
-| <a id="ground-states-chemistry-and-optimization"></a>**الحالة الأرضية والكيمياء والتحسين** | VQE (L3 قابل للإعادة)، SQD، TeNPy DMRG، OpenFermion، pyChemiQ، Flow-VQE، OpenQARP، Symmer، PauLie، وQPanda / Ocean / Kaiwu | الفضاء النشط، قطاع الجسيمات/التماثل والمرجع المستقل |
-| **الأطياف الجزيئية وشبكات الموتر ونظرية الحقل** | [SlowQuant](../../.agents/skills/slowquant-response/SKILL.md)، [TNQS](../../.agents/skills/tnqs-dynamics/SKILL.md)، [RcmpsCore](../../.agents/skills/rcmps-field-theory/SKILL.md) | تقريبات الاستجابة، التضمين المستوي، والفصل بين فجوة الانتقال وفجوة هاملتونيان |
-| <a id="error-mitigation-and-error-correction"></a>**تخفيف الأخطاء وتصحيحها (QEC)** | Mitiq، Stim / PyMatching، Deltakit، BP+LSD، Chromobius، [MWPF](../../.agents/skills/mwpf-decoding/SKILL.md)، [tropidist](../../.agents/skills/tropidist-distance/SKILL.md)، [erasure-recovery](../../.agents/skills/erasure-recovery/SKILL.md)، [emlint](../../.agents/skills/emlint-dem-audit/SKILL.md) | ميزانية العينات ونموذج الأعطال؛ الفحص الساكن لـ DEM لا يثبت مسافة الشيفرة |
-| <a id="hamiltonian-simulation-and-open-systems"></a>**الديناميكا والذرات المحايدة والنبضات** | Trotter / qDrift، Dynamiqs، OQuPy، TJM، Bloqade Analog، Pulser، PairInteraction، [ST-GRAPE](../../.agents/skills/stgrape-control/SKILL.md)، وQUA / LabOne Q / Qblox / Qililab / OQC QAT | الوحدات والقطع والشبكة الزمنية الثابتة؛ التصريف دون اتصال لا يشغّل الأجهزة المخبرية |
-| <a id="photonics-and-quantum-networks"></a>**الفوتونيات والشبكات الكمية** | Perceval، Piquasso، Lightworks، MerLin، MrMustard، SimQN، وNetQASM / SquidASM | ترتيب الأنماط وقطع فوك والترخيص المنفصل لـ NetSquid |
-| <a id="experiment-simulation-and-hardware"></a>**استكشاف العتاد والسحب الكمية** | FieldQKit، IBM Quantum، IonQ، OriginQ، Quafu، Tianyan، Guodun، Tencent، LogicalQubit، وQDMI | استكشاف للقراءة فقط افتراضيًا؛ إرسال المهام الفعلية إلى QPU يتطلب تفعيلًا صريحًا |
-| <a id="reference-material-and-selection"></a>**البراهين الشكلية والمعايير العامة** | [Lean 4 / mathlib / physlib](../../.agents/skills/lean-physics/SKILL.md)، و[Quantum-Practices (66) وMetriq (410)](../CAPABILITIES.md#参考资料与选型) | البراهين تغطي التعريفات والمسلّمات المصرح بها فقط؛ المعايير التاريخية لا تثبت أداء العتاد الحالي |
-
-يوفّر التوزيع المصدري الحالي **[194 Skill مدمجة](../../.agents/skills/README.md)**، و**91 اتصال خدمة MCP** (66 مفعّلة افتراضيًا و25 اختيارية)، و**5 Tools كمية أصلية**، و**[122 بيئة SDK ومصدر](../integrations/SDK_INVENTORY.md)** (منها **11 وظيفة L3** قابلة للإعادة على DSH). [الفهرس الكامل (بالصينية)](../CAPABILITIES.md#接口总览) · [تدقيق SDK](../integrations/FULL_SDK_ACCESS.md)
-
----
-
-<a id="optimization-cases"></a>
-
-## التحسينات المقيسة
-
-| المهمة | خط الأساس المثبت (Apple M4) | المكتبة الأصلية | OpenQuantum | التسريع | التحقق المستقل | إعادة الإنتاج |
-| --- | --- | ---: | ---: | ---: | --- | --- |
-| **QuTiP Wigner** | QuTiP 5.3.1 (فوك 64، شبكة 201×201) | 171.77 ms | **30.18 ms** | **5.69×** | أقصى فرق `6.52 × 10⁻¹⁶`؛ اجتياز 272 فحصًا | [التقرير](../../experiments/qutip-rust-wigner/README.md) · [JSON](../../experiments/qutip-rust-wigner/results/summary.json) |
-| **PennyLane Pauli** | PennyLane 0.45.1 (32 كيوبت، 125×512 حدًا) | 30.62 ms | **6.02 ms** | **5.09×** | تطابق تام في 9 اختبارات؛ 4,368 زوجًا من سلاسل باولي و40 مصفوفة عشوائية (`1.42 × 10⁻¹⁴`) | [التقرير](../../experiments/pennylane-rust-commutator/README.md) · [JSON](../../experiments/pennylane-rust-commutator/results/benchmark.json) |
-
-<a id="qutip-rust-case"></a>
-
-<p align="center"><img src="../../site/assets/wigner-comparison.svg" width="100%" alt="مقارنة دالة ويغنر في QuTiP (فضاء فوك ببعد 64 وشبكة 201×201)" /></p>
-
-<a id="pennylane-rust-case"></a>
-
-<p align="center"><img src="../../site/assets/pennylane-timings.svg" width="100%" alt="أزمنة الاستدعاء الكامل لمبدّل باولي في PennyLane عبر تسع حالات" /></p>
 
 ---
 
@@ -178,6 +111,64 @@ npm run demo:quantum-ground-state
 
 ---
 
+<a id="why-openquantum"></a>
+
+## لماذا OpenQuantum
+
+يواجه استخدام النماذج اللغوية العامة في البحث الكمي ثلاث عقبات: **إعادة كتابة شيفرات هشة من الصفر، وتشتّت أكثر من مئة حزمة SDK عبر لغات متعددة، وتوليد إجابات مقنعة شكليًا دون تحقق مستقل.** يجمع OpenQuantum البرمجيات المفتوحة والأساليب المنشورة ومسارات التحقق المستقل داخل **إضافة بحثية مشتركة**.
+
+- **تغطية شاملة**: 122 بيئة مثبتة (110 Python، 9 Julia، 2 أصلية، 1 Lean 4) و49 مثالًا قابلًا للتشغيل للخوارزميات الكمية (Qiskit وPennyLane وQuTiP وStim وPyMatching وTeNPy وMitiq وPyZX وOpenFermion وLean 4 وغيرها).
+- **أداء مقيس وقابل للتحقق**: تسريع الاستدعاء الكامل (**5.69×** في QuTiP و**5.09×** في PennyLane) مع تحقق دقيق لكل نقطة.
+- **علم قابل للتدقيق**: يُعرَّف *القبول العلمي* بأنه التوصل إلى موثوقية علمية للنتيجة استنادًا إلى فحوص مستقلة وسلسلة مصدر كاملة، ويظل منفصلًا تمامًا عن مجرد اكتمال تنفيذ أداة.
+- **مفتوح ومتعدد المضيفين**: تعمل الإضافة نفسها داخل **إضافة Codex** و**OpenQuantum Desktop / Web** مع أي نموذج يدعم Tool Calling (BYOM)، وبترخيص MIT للشيفرة الأصلية.
+
+
+<p align="center"><strong>▶ تعرّف على OpenQuantum في 78 ثانية</strong></p>
+
+https://github.com/user-attachments/assets/5c00a30d-eef0-493a-975f-3faeb200cc9e
+
+<p align="center"><sub>عرض بتاريخ 2026-11-02 (بترجمة صينية وأرقام ذلك التاريخ). <a href="../communications/video/README.md">المصادر وإعادة الإنتاج</a></sub></p>
+---
+
+<a id="what-you-can-do"></a>
+
+## الوظائف والمنظومة
+
+| المجال البحثي | أبرز الأدوات وحزم SDK | الحدود الواجب التحقق منها |
+| --- | --- | --- |
+| <a id="algorithm-learning-and-method-comparison"></a>**الخوارزميات ومقارنة الأساليب** | [49 مثالًا مفتوح المصدر](../../examples/quantum-algorithms/README.md): QFT، QPE، HHL، VQE، VQD، QAOA، QSP/QSVT، تحضير الحالات، qLDPC، ومعادلة شرودنغر | الإعدادات الافتراضية تعليمية؛ راجع الدقة والتقارب لكل مهمة |
+| <a id="circuits-and-quantum-information"></a>**الدوائر والتصريف والتوافق** | Qiskit، PennyLane، PyZX، Graphix، MQT QCEC / QMAP / DDSIM، pytket، Compact، QCut، qBraid، Clifft، [PPVM](../../.agents/skills/ppvm-simulation/SKILL.md)، وتدقيق مصفوفات الكثافة | مجموعات البوابات، ترتيب البتات، نماذج الضوضاء ونطاق التكافؤ |
+| <a id="ground-states-chemistry-and-optimization"></a>**الحالة الأرضية والكيمياء والتحسين** | VQE (L3 قابل للإعادة)، SQD، TeNPy DMRG، OpenFermion، pyChemiQ، Flow-VQE، OpenQARP، Symmer، PauLie، وQPanda / Ocean / Kaiwu | الفضاء النشط، قطاع الجسيمات/التماثل والمرجع المستقل |
+| **الأطياف الجزيئية وشبكات الموتر ونظرية الحقل** | [SlowQuant](../../.agents/skills/slowquant-response/SKILL.md)، [TNQS](../../.agents/skills/tnqs-dynamics/SKILL.md)، [RcmpsCore](../../.agents/skills/rcmps-field-theory/SKILL.md) | تقريبات الاستجابة، التضمين المستوي، والفصل بين فجوة الانتقال وفجوة هاملتونيان |
+| <a id="error-mitigation-and-error-correction"></a>**تخفيف الأخطاء وتصحيحها (QEC)** | Mitiq، Stim / PyMatching، Deltakit، BP+LSD، Chromobius، [MWPF](../../.agents/skills/mwpf-decoding/SKILL.md)، [tropidist](../../.agents/skills/tropidist-distance/SKILL.md)، [erasure-recovery](../../.agents/skills/erasure-recovery/SKILL.md)، [emlint](../../.agents/skills/emlint-dem-audit/SKILL.md) | ميزانية العينات ونموذج الأعطال؛ الفحص الساكن لـ DEM لا يثبت مسافة الشيفرة |
+| <a id="hamiltonian-simulation-and-open-systems"></a>**الديناميكا والذرات المحايدة والنبضات** | Trotter / qDrift، Dynamiqs، OQuPy، TJM، Bloqade Analog، Pulser، PairInteraction، [ST-GRAPE](../../.agents/skills/stgrape-control/SKILL.md)، وQUA / LabOne Q / Qblox / Qililab / OQC QAT | الوحدات والقطع والشبكة الزمنية الثابتة؛ التصريف دون اتصال لا يشغّل الأجهزة المخبرية |
+| <a id="photonics-and-quantum-networks"></a>**الفوتونيات والشبكات الكمية** | Perceval، Piquasso، Lightworks، MerLin، MrMustard، SimQN، وNetQASM / SquidASM | ترتيب الأنماط وقطع فوك والترخيص المنفصل لـ NetSquid |
+| <a id="experiment-simulation-and-hardware"></a>**استكشاف العتاد والسحب الكمية** | FieldQKit، IBM Quantum، IonQ، OriginQ، Quafu، Tianyan، Guodun، Tencent، LogicalQubit، وQDMI | استكشاف للقراءة فقط افتراضيًا؛ إرسال المهام الفعلية إلى QPU يتطلب تفعيلًا صريحًا |
+| <a id="reference-material-and-selection"></a>**البراهين الشكلية والمعايير العامة** | [Lean 4 / mathlib / physlib](../../.agents/skills/lean-physics/SKILL.md)، و[Quantum-Practices (66) وMetriq (410)](../CAPABILITIES.md#参考资料与选型) | البراهين تغطي التعريفات والمسلّمات المصرح بها فقط؛ المعايير التاريخية لا تثبت أداء العتاد الحالي |
+
+يوفّر التوزيع المصدري الحالي **[194 Skill مدمجة](../../.agents/skills/README.md)**، و**91 اتصال خدمة MCP** (66 مفعّلة افتراضيًا و25 اختيارية)، و**5 Tools كمية أصلية**، و**[122 بيئة SDK ومصدر](../integrations/SDK_INVENTORY.md)** (منها **11 وظيفة L3** قابلة للإعادة على DSH). [الفهرس الكامل (بالصينية)](../CAPABILITIES.md#接口总览) · [تدقيق SDK](../integrations/FULL_SDK_ACCESS.md)
+
+---
+
+<a id="optimization-cases"></a>
+
+## التحسينات المقيسة
+
+| المهمة | خط الأساس المثبت (Apple M4) | المكتبة الأصلية | OpenQuantum | التسريع | التحقق المستقل | إعادة الإنتاج |
+| --- | --- | ---: | ---: | ---: | --- | --- |
+| **QuTiP Wigner** | QuTiP 5.3.1 (فوك 64، شبكة 201×201) | 171.77 ms | **30.18 ms** | **5.69×** | أقصى فرق `6.52 × 10⁻¹⁶`؛ اجتياز 272 فحصًا | [التقرير](../../experiments/qutip-rust-wigner/README.md) · [JSON](../../experiments/qutip-rust-wigner/results/summary.json) |
+| **PennyLane Pauli** | PennyLane 0.45.1 (32 كيوبت، 125×512 حدًا) | 30.62 ms | **6.02 ms** | **5.09×** | تطابق تام في 9 اختبارات؛ 4,368 زوجًا من سلاسل باولي و40 مصفوفة عشوائية (`1.42 × 10⁻¹⁴`) | [التقرير](../../experiments/pennylane-rust-commutator/README.md) · [JSON](../../experiments/pennylane-rust-commutator/results/benchmark.json) |
+
+<a id="qutip-rust-case"></a>
+
+<p align="center"><img src="../../site/assets/wigner-comparison.svg" width="100%" alt="مقارنة دالة ويغنر في QuTiP (فضاء فوك ببعد 64 وشبكة 201×201)" /></p>
+
+<a id="pennylane-rust-case"></a>
+
+<p align="center"><img src="../../site/assets/pennylane-timings.svg" width="100%" alt="أزمنة الاستدعاء الكامل لمبدّل باولي في PennyLane عبر تسع حالات" /></p>
+
+---
+
 <a id="use-and-inspect-results"></a>
 <a id="execution-records-and-scientific-acceptance"></a>
 
@@ -197,6 +188,16 @@ flowchart TB
   </tr>
 </table>
 
+
+---
+
+## أحدث المستجدات
+
+- **2026-12** · إطلاق **حزمة 6 مهارات مستقلة وأداة CLI محلية بلا اعتمادات (`oq.mjs`)** على فرع `main` (فهرس ثنائي اللغة لـ 202 قدرة، و110 بيئات مثبتة، و4 مدققات للقراءة فقط، و0 KB حمل سياق في الخمول عبر Codex وClaude Code وOpenCode وDSH، مع 10 نماذج TLA+ محدودة)؛ راجع [دليل Skill Suite وCLI](../integrations/SKILL_SUITE_AND_CLI.md).
+- **2026-11-26** · توسيع **القبول العلمي L3** القابل للإعادة إلى **11 وظيفة** (VQE للحالة الأرضية، تدقيق المعلومات الكمية، تكافؤ QCEC، ذاكرة QEC، محاكاة هاملتونيان، QPanda QUBO، فك ترميز LDPC، وPyZX وSymmer وPauLie وGraphix) مع عزل كامل في sandbox لجميع عمليات المرجع المستقل.
+- **2026-11** · إضافة بيئات SDK أصلية مثبتة لـ **MWPF** و**PPVM** و**tropidist** و**ST-GRAPE**، إلى جانب ترقية موثّقة إلى **PyZX 0.10.8**.
+- **2026-11-09** · الإصدار الموحّد **[OpenQuantum v0.8.11](../releases/v0.8.11.md)** ([Desktop DMG](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11)) مع نواة تنفيذ مشتركة ودعم **SlowQuant** و**TNQS** و**RcmpsCore**.
+- **2026-10** · حالتان مقيسان قابلتان لإعادة الإنتاج: **تسريع 5.69× لدالة ويغنر في QuTiP** (أقصى فرق `6.52 × 10⁻¹⁶`) و**تسريع 5.09× لمبدّل باولي في PennyLane**.
 ---
 
 <a id="roadmap-and-rsi"></a>

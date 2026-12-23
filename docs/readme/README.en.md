@@ -34,12 +34,13 @@
 </p>
 
 <p align="center">
-  <a href="#60-second-start"><strong>60-Second Start ↗</strong></a> ·
+  <a href="#quick-start"><strong>Quick Start ↗</strong></a> ·
+  <a href="#60-second-start">6 Switches</a> ·
   <a href="#why-openquantum">Why OpenQuantum</a> ·
   <a href="#what-you-can-do">Capabilities</a> ·
   <a href="#optimization-cases">Benchmarks</a> ·
-  <a href="#quick-start">Quick Start</a> ·
   <a href="#use-and-inspect-results">Architecture &amp; Trust</a> ·
+  <a href="#whats-new">What's New</a> ·
   <a href="#roadmap-and-rsi">Roadmap</a> ·
   <a href="#extend-the-platform">Contribute</a>
 </p>
@@ -65,11 +66,73 @@
 
 ---
 
+<a id="quick-start"></a>
+
+## Quick Start
+
+One OpenQuantum research core, **two clean ways to install**. All scientific dependencies live in isolated per-SDK directories prepared on demand and never touch your existing Conda / Python setup.
+
+| Edition | Best For | Prerequisites | Get Started |
+| --- | --- | --- | --- |
+| **OQ Plugin Edition (Skill Suite + Local CLI)** | Zero idle context overhead & zero daemon inside Codex / Claude Code / OpenCode | Node.js 24+ (optional uv / Lean) | [Install OQ Plugin ↓](#standalone-skill-suite-and-cli) |
+| **OpenQuantum Desktop** | Ready-to-use personal visual workbench with 11 replayable L3 checks | macOS Apple Silicon DMG (or build/run from source on Linux / Windows) | [Install Desktop ↓](#desktop-installer) |
+
+> [!NOTE]
+> **`main` vs. `v0.8.11` Desktop DMG**: `main` is 210+ commits ahead of the `v0.8.11` macOS bundle. Install the December **6-switch OQ Plugin Edition, `oq.mjs` CLI, 10 bounded TLA+ models, 11 replayable L3 checks**, and **MWPF / PPVM / erasure-recovery / tropidist / ST-GRAPE** via Option 1 below, or expand the developer source launch under Option 2 to run the latest Desktop / Web workbench until the next bundled DMG release.
+
+<a id="standalone-skill-suite-and-cli"></a>
+
+### Option 1: OQ Plugin Edition (Skill Suite + Local CLI)
+
+**0 KB default context overhead when idle**—exposes only **6 explicit top-level Skills** (`oq-mode`, `grill`, `madscientists`, `lean-verify`, `literature-check`, `oq-setup`, all marked `disable-model-invocation: true`) plus the zero-dependency `oq.mjs` CLI (202 bilingual capabilities, 110 pinned environment locks, and 4 read-only verifiers), fully replacing the legacy Codex settings-UI plugin:
+
+```bash
+git clone https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci
+npm run skill-suite:install -- --host all              # Installs into Codex / Claude Code / OpenCode
+# Add --dry-run to preview paths; remove cleanly anytime with npm run skill-suite:uninstall -- --host all
+```
+
+Restart or start a new chat to invoke the switches directly, or query the catalog from any terminal:
+
+```bash
+OQ="$HOME/.agents/skills/oq-mode/scripts/oq.mjs"
+node "$OQ" inspect --list
+node "$OQ" inspect --search "quantum error correction"
+```
+
+[Full OQ Plugin & CLI Guide](../integrations/SKILL_SUITE_AND_CLI.md) · [ADR-004 Architecture Decision](../architecture/ADR-004-RUNTIME-AGNOSTIC-SKILL-SUITE.md)
+
+<a id="desktop-installer"></a>
+
+### Option 2: OpenQuantum Desktop
+
+1. Download **[OpenQuantum 0.8.11 DMG](https://github.com/xi-zhao/OpenQuantum/releases/download/v0.8.11/OpenQuantum-0.8.11-macOS-arm64.dmg)** (macOS Apple Silicon, bundles Node & uv) and verify against [SHA256SUMS](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11).
+2. Open the DMG and drag `OpenQuantum.app` into Applications.
+3. Configure an OpenAI-compatible API provider or keyless local Ollama under **Settings → Models** (models must support **Tool Calling** to invoke scientific Tools; model and quantum-cloud keys are stored separately).
+
+> [!NOTE]
+> The macOS bundle uses ad-hoc local signing and has **no Apple Developer ID distribution signature or notarization**. See the [Desktop installation guide](../DESKTOP_INSTALLERS.md) for first launch and backup steps. For Linux, Windows, or the latest `main` workbench, expand the developer source options below.
+
+<a id="install-from-source"></a>
+
+<details>
+<summary><strong>Developer &amp; cross-platform options: Run latest Desktop or local Web workbench from source</strong></summary>
+
+From a cloned repository after `npm ci`:
+
+- **Local Web workbench (latest `main` with 11 L3 & 3-rail settings)**: `npm run dev` (open the authenticated URL printed on startup at <http://127.0.0.1:3000>)
+- **Native Desktop from source**: `npm run desktop:setup` → `npm run desktop:verify-install` → `npm run desktop -- --source` (needs Corepack & C++ build tools · [Deployment](../DEPLOYMENT.md))
+- **Docker (Linux) & messaging channels**: see [Deployment](../DEPLOYMENT.md) and [Messaging guide](../integrations/CC_CONNECT.md)
+
+Web and source Desktop share `.openquantum/dsh`; stop the running process before switching.
+
+</details>
+
+[Desktop Guide](../DESKTOP_INSTALLERS.md) · [Deployment](../DEPLOYMENT.md) · [Local Environments](../integrations/LOCAL_ENVIRONMENTS.md) · [Upgrades](../UPDATES.md) · [Troubleshooting](../TROUBLESHOOTING.md)
+
 <a id="60-second-start"></a>
 
-## 60-Second Start: 6 Explicit Switches & Zero-Overhead Local CLI
-
-**0 KB default context overhead when idle — full local quantum & research workbench on demand.** Keep your existing **Codex, Claude Code, or OpenCode** workflow, or launch our **DSH local visual workbench** (supports any Tool Calling model API or local Ollama for offline work). All scientific environments live in isolated per-SDK directories and never touch your existing Conda / Python setup.
+### First 60 Seconds After Install (6 Explicit Switches & Zero-Key Check)
 
 <table>
   <tr>
@@ -95,13 +158,6 @@
   <sub>The three GIFs above are conceptual workflow illustrations, not live run captures or scientific acceptance evidence; measured benchmarks and actual workbench UI appear below.</sub>
 </p>
 
-```bash
-git clone https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci
-npm run skill-suite:install -- --host all   # Installs into Codex / Claude Code / OpenCode (add --dry-run to preview)
-```
-
-> Prefer a visual UI or web-chat workflow? Run `npm run dev` in the same repo to start the **DSH local Web workbench** (with 11 replayable L3 scientific acceptance paths, API models, and local Ollama).
-
 **Best 60-second first task (zero heavy scientific dependencies):** Open a new chat and try `/literature-check` on a real introduction paragraph (verifies metadata, compares open full text verbatim, and honestly flags paywalled papers) or `/grill` before your next coding task (silent read-only repo scan + one round of numbered choices with recommended defaults).
 
 | Switch | What It Does | Ready Without Heavy SDKs |
@@ -113,21 +169,55 @@ npm run skill-suite:install -- --host all   # Installs into Codex / Claude Code 
 | `/lean-verify` | Pinned Lean 4.35 / mathlib / physlib template, AI drafting, compiler pass + `#print axioms` audit | Installs Lean on demand |
 | `/oq-setup` | Read-only `oq doctor`, `--dry-run` preview, isolated directories (never touches Conda), one-command uninstall | Yes |
 
----
+<a id="no-model-key-needed-recompute-a-fixed-case"></a>
 
-## What's New
+<details>
+<summary><strong>Expand: First Verified Numerical Check Without Any Model Key (Fixed H₂ Ground State · Bell State · 49 Algorithms)</strong></summary>
 
-- **2026-12** · Shipped the **standalone 6-switch Skill Suite & zero-dependency local CLI (`oq.mjs`)** on `main` (202 bilingual capabilities, 110 pinned environment locks, 4 read-only CLI verifiers, 0 KB default context across Codex / Claude Code / OpenCode / DSH), backed by **10 bounded TLA+ models** checking file locks, install transactions, credential boundaries, and shutdown safety; see [Skill Suite & CLI Guide](../integrations/SKILL_SUITE_AND_CLI.md).
-- **2026-11-26** · Expanded replayable **L3 scientific acceptance** to **11 features** (ground-state VQE, quantum-information audit, QCEC equivalence, QEC memory, Hamiltonian simulation, QPanda QUBO, LDPC decoding, PyZX, Symmer, PauLie, and Graphix) with full-sandbox confinement for all host-side independent reference subprocesses.
-- **2026-11** · Added pinned native SDK workflows for **MWPF** (hypergraph decoding & primal/dual bounds), **PPVM** (near-Clifford erasure/leakage), **erasure-recovery** (stabilizer logical state recovery after known erasures), **tropidist** (fault-distance witnesses), and **ST-GRAPE** (robust multi-error pulse control), plus a verified **PyZX 0.10.8** upgrade.
-- **2026-11-09** · Shipped **[OpenQuantum Desktop v0.8.11](../releases/v0.8.11.md)** ([Desktop DMG](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11)): upgraded the bounded Tool execution backend and added **SlowQuant**, **TNQS**, and **RcmpsCore** native SDK workflows.
-- **2026-10** · Published two reproducible end-to-end optimization benchmarks: **5.69× speedup on QuTiP Wigner functions** (`6.52 × 10⁻¹⁶` max difference) and **5.09× speedup on PennyLane Pauli commutators**, with full raw timings and validation records.
+#### 1. Zero Model Key: Recompute a Fixed H₂ Ground-State Case
 
-<p align="center"><strong>▶ 78-Second Overview of OpenQuantum</strong></p>
+Right after `npm ci`, invoke the native `solve_and_validate_ground_state` Tool to run noiseless VQE in the fixed `hamming-weight = 1` sector and check against an independent closed-form exact reference:
 
-https://github.com/user-attachments/assets/5c00a30d-eef0-493a-975f-3faeb200cc9e
+```bash
+npm run demo:quantum-ground-state
+```
 
-<p align="center"><sub>2026-11-02 product walkthrough (Chinese captions, snapshot counts from that date). See current inventory and validation limits below · <a href="../communications/video/README.md">Sources &amp; reproduction notes</a></sub></p>
+<table>
+  <tr>
+    <td align="center" width="25%"><strong>-1.85727503 Ha</strong><br /><sub>VQE energy</sub></td>
+    <td align="center" width="25%"><strong>-1.85727503 Ha</strong><br /><sub>Independent exact reference</sub></td>
+    <td align="center" width="25%"><strong>4.44 × 10⁻¹⁶ Ha</strong><br /><sub>Absolute difference</sub></td>
+    <td align="center" width="25%"><strong>15 passed</strong><br /><sub>Local computation checks</sub></td>
+  </tr>
+</table>
+
+<sub>Reference values from the [2026-09-12 local rerun record](../examples/quantum-ground-state-local-demo-2026-09-12.json). This standalone run checks local computation only (no Harness session provenance), so it does not constitute full scientific acceptance.</sub>
+
+#### 2. Ask the Agent: Prepare and Sample a Bell State
+
+Prepare the pinned FatQat environment (requires [uv](https://docs.astral.sh/uv/getting-started/installation/)), then send this prompt in your configured workbench or coding assistant:
+
+```bash
+node scripts/setup-paper-tools.mjs fatqat-workbench
+```
+
+> Use FatQat to start from the two-qubit all-zero state, apply H to q0, then CX with q0 as control and q1 as target. Return the exact noiseless probabilities and compare them with 1024 samples using seed=7.
+
+Ideal probabilities are 50% each for `00` and `11` with finite-sample fluctuations; inspect the actual Tool call, inputs, and outputs, then ask to compare against 8192 shots.
+
+#### 3. Run 49 Open-Source Algorithm Examples from the CLI (e.g., HHL)
+
+No model key or cloud account required—prepare the minimal environment (NumPy / SciPy / Qiskit):
+
+```bash
+npm run capability:algorithms:setup -- --minimal
+examples/quantum-algorithms/.venv/bin/python examples/quantum-algorithms/run.py --list
+examples/quantum-algorithms/.venv/bin/python examples/quantum-algorithms/run.py --algorithm hhl
+```
+
+Add optional groups (`pennylane`, `gradients`, `tensor`, `chemistry`) on demand. See the [algorithm examples guide](../../examples/quantum-algorithms/README.md).
+
+</details>
 
 ---
 
@@ -161,6 +251,12 @@ OpenQuantum connects open-source quantum software, published research methods, a
     </td>
   </tr>
 </table>
+
+<p align="center"><strong>▶ 78-Second Overview of OpenQuantum</strong></p>
+
+https://github.com/user-attachments/assets/5c00a30d-eef0-493a-975f-3faeb200cc9e
+
+<p align="center"><sub>2026-11-02 product walkthrough (Chinese captions, snapshot counts from that date). See current inventory and validation limits below · <a href="../communications/video/README.md">Sources &amp; reproduction notes</a></sub></p>
 
 ---
 
@@ -284,122 +380,6 @@ Apple M4, PennyLane 0.45.1, 32-qubit 125-term local Hamiltonian × 512-term two-
 
 ---
 
-<a id="quick-start"></a>
-
-## Quick Start
-
-One OpenQuantum research core, **two clean ways to install**. All scientific dependencies are prepared on demand.
-
-| Edition | Best For | Prerequisites | Get Started |
-| --- | --- | --- | --- |
-| **OQ Plugin Edition (Skill Suite + Local CLI)** | Zero idle context overhead & zero daemon inside Codex / Claude Code / OpenCode | Node.js 24+ (optional uv / Lean) | [Install OQ Plugin ↓](#standalone-skill-suite-and-cli) |
-| **OpenQuantum Desktop** | Ready-to-use personal visual workbench with 11 replayable L3 checks | macOS Apple Silicon DMG (or build/run from source on Linux / Windows) | [Install Desktop ↓](#desktop-installer) |
-
-> [!NOTE]
-> **`main` vs. `v0.8.11` Desktop DMG**: `main` is 210+ commits ahead of the `v0.8.11` macOS bundle. Install the December **6-switch OQ Plugin Edition, `oq.mjs` CLI, 10 bounded TLA+ models, 11 replayable L3 checks**, and **MWPF / PPVM / erasure-recovery / tropidist / ST-GRAPE** via Option 1 below, or expand the developer source launch under Option 2 to run the latest Desktop / Web workbench until the next bundled DMG release.
-
-<a id="standalone-skill-suite-and-cli"></a>
-
-### Option 1: OQ Plugin Edition (Skill Suite + Local CLI)
-
-Exposes only **6 explicit top-level Skills** (`oq-mode`, `grill`, `madscientists`, `lean-verify`, `literature-check`, `oq-setup`, all marked `disable-model-invocation: true`) plus the zero-dependency `oq.mjs` CLI (202 bilingual capabilities, 110 pinned environment locks, and 4 read-only verifiers), fully replacing the legacy Codex settings-UI plugin:
-
-```bash
-git clone https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci
-npm run skill-suite:install -- --host all              # Installs into Codex / Claude Code / OpenCode
-# Add --dry-run to preview paths; remove cleanly anytime with npm run skill-suite:uninstall -- --host all
-```
-
-Restart or start a new chat to invoke the switches directly, or query the catalog from any terminal:
-
-```bash
-OQ="$HOME/.agents/skills/oq-mode/scripts/oq.mjs"
-node "$OQ" inspect --list
-node "$OQ" inspect --search "quantum error correction"
-```
-
-[Full OQ Plugin & CLI Guide](../integrations/SKILL_SUITE_AND_CLI.md) · [ADR-004 Architecture Decision](../architecture/ADR-004-RUNTIME-AGNOSTIC-SKILL-SUITE.md)
-
-<a id="desktop-installer"></a>
-
-### Option 2: OpenQuantum Desktop
-
-1. Download **[OpenQuantum 0.8.11 DMG](https://github.com/xi-zhao/OpenQuantum/releases/download/v0.8.11/OpenQuantum-0.8.11-macOS-arm64.dmg)** (macOS Apple Silicon, bundles Node & uv) and verify against [SHA256SUMS](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11).
-2. Open the DMG and drag `OpenQuantum.app` into Applications.
-3. Configure an OpenAI-compatible API provider or keyless local Ollama under **Settings → Models** (models must support **Tool Calling** to invoke scientific Tools; model and quantum-cloud keys are stored separately).
-
-> [!NOTE]
-> The macOS bundle uses ad-hoc local signing and has **no Apple Developer ID distribution signature or notarization**. See the [Desktop installation guide](../DESKTOP_INSTALLERS.md) for first launch and backup steps. For Linux, Windows, or the latest `main` workbench, expand the developer source options below.
-
-<a id="install-from-source"></a>
-
-<details>
-<summary><strong>Developer &amp; cross-platform options: Run latest Desktop or local Web workbench from source</strong></summary>
-
-From a cloned repository after `npm ci`:
-
-- **Local Web workbench (latest `main` with 11 L3 & 3-rail settings)**: `npm run dev` (open the authenticated URL printed on startup at <http://127.0.0.1:3000>)
-- **Native Desktop from source**: `npm run desktop:setup` → `npm run desktop:verify-install` → `npm run desktop -- --source` (needs Corepack & C++ build tools · [Deployment](../DEPLOYMENT.md))
-- **Docker (Linux) & messaging channels**: see [Deployment](../DEPLOYMENT.md) and [Messaging guide](../integrations/CC_CONNECT.md)
-
-Web and source Desktop share `.openquantum/dsh`; stop the running process before switching.
-
-</details>
-
-[Desktop Guide](../DESKTOP_INSTALLERS.md) · [Deployment](../DEPLOYMENT.md) · [Local Environments](../integrations/LOCAL_ENVIRONMENTS.md) · [Upgrades](../UPDATES.md) · [Troubleshooting](../TROUBLESHOOTING.md)
-
-### First Verified Numerical Check Without Any Model Key
-
-<a id="no-model-key-needed-recompute-a-fixed-case"></a>
-
-#### 1. Zero Model Key: Recompute a Fixed H₂ Ground-State Case
-
-Right after `npm ci`, invoke the native `solve_and_validate_ground_state` Tool to run noiseless VQE in the fixed `hamming-weight = 1` sector and check against an independent closed-form exact reference:
-
-```bash
-npm run demo:quantum-ground-state
-```
-
-<table>
-  <tr>
-    <td align="center" width="25%"><strong>-1.85727503 Ha</strong><br /><sub>VQE energy</sub></td>
-    <td align="center" width="25%"><strong>-1.85727503 Ha</strong><br /><sub>Independent exact reference</sub></td>
-    <td align="center" width="25%"><strong>4.44 × 10⁻¹⁶ Ha</strong><br /><sub>Absolute difference</sub></td>
-    <td align="center" width="25%"><strong>15 passed</strong><br /><sub>Local computation checks</sub></td>
-  </tr>
-</table>
-
-<sub>Reference values from the [2026-09-12 local rerun record](../examples/quantum-ground-state-local-demo-2026-09-12.json). This standalone run checks local computation only (no Harness session provenance), so it does not constitute full scientific acceptance.</sub>
-
-#### 2. Ask the Agent: Prepare and Sample a Bell State
-
-Prepare the pinned FatQat environment (requires [uv](https://docs.astral.sh/uv/getting-started/installation/)), then send this prompt in your configured workbench or Codex chat:
-
-```bash
-node scripts/setup-paper-tools.mjs fatqat-workbench
-```
-
-> Use FatQat to start from the two-qubit all-zero state, apply H to q0, then CX with q0 as control and q1 as target. Return the exact noiseless probabilities and compare them with 1024 samples using seed=7.
-
-Ideal probabilities are 50% each for `00` and `11` with finite-sample fluctuations; inspect the actual Tool call, inputs, and outputs, then ask to compare against 8192 shots.
-
-<details>
-<summary><strong>3. Run 49 Open-Source Algorithm Examples from the CLI (e.g., HHL)</strong></summary>
-
-No model key or cloud account required—prepare the minimal environment (NumPy / SciPy / Qiskit):
-
-```bash
-npm run capability:algorithms:setup -- --minimal
-examples/quantum-algorithms/.venv/bin/python examples/quantum-algorithms/run.py --list
-examples/quantum-algorithms/.venv/bin/python examples/quantum-algorithms/run.py --algorithm hhl
-```
-
-Add optional groups (`pennylane`, `gradients`, `tensor`, `chemistry`) on demand. See the [algorithm examples guide](../../examples/quantum-algorithms/README.md).
-
-</details>
-
----
-
 <a id="use-and-inspect-results"></a>
 <a id="execution-records-and-scientific-acceptance"></a>
 
@@ -454,6 +434,18 @@ flowchart TB
 > 2. **Separate completion from scientific acceptance**: CI, independent numerical references, formal proofs, and scientific acceptance are reported distinctly. Only features wired through evidence storage and re-read, independent Scientific Validators, and the central Acceptance Builder with provenance derive scientific acceptance (currently 11 replayable L3 features on Desktop/DSH; the OQ Plugin Edition provides 4 independent read-only CLI verifiers and explicitly marks session-level L3 acceptance as `not_evaluated`).
 > 3. **Sandbox and workspace isolation**: Keep research workspaces separate from OpenQuantum installation paths and DSH Home; built-in scientific MCP servers and host-side independent reference subprocesses run inside full filesystem sandboxes.
 > 4. **Keep reproducible artifacts and negative results**: Retain inputs, units, random seeds, pinned versions, and failed or negative runs; scientific judgment stays with the researcher.
+
+---
+
+<a id="whats-new"></a>
+
+## What's New
+
+- **2026-12** · Shipped the **OQ Plugin Edition (standalone 6-switch Skill Suite & zero-dependency local CLI `oq.mjs`)** on `main` (202 bilingual capabilities, 110 pinned environment locks, 4 read-only CLI verifiers, 0 KB default context across Codex / Claude Code / OpenCode / DSH), backed by **10 bounded TLA+ models** checking file locks, install transactions, credential boundaries, and shutdown safety; see [Skill Suite & CLI Guide](../integrations/SKILL_SUITE_AND_CLI.md).
+- **2026-11-26** · Expanded replayable **L3 scientific acceptance** to **11 features** (ground-state VQE, quantum-information audit, QCEC equivalence, QEC memory, Hamiltonian simulation, QPanda QUBO, LDPC decoding, PyZX, Symmer, PauLie, and Graphix) with full-sandbox confinement for all host-side independent reference subprocesses.
+- **2026-11** · Added pinned native SDK workflows for **MWPF** (hypergraph decoding & primal/dual bounds), **PPVM** (near-Clifford erasure/leakage), **erasure-recovery** (stabilizer logical state recovery after known erasures), **tropidist** (fault-distance witnesses), and **ST-GRAPE** (robust multi-error pulse control), plus a verified **PyZX 0.10.8** upgrade.
+- **2026-11-09** · Shipped **[OpenQuantum Desktop v0.8.11](../releases/v0.8.11.md)** ([Desktop DMG](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11)): upgraded the bounded Tool execution backend and added **SlowQuant**, **TNQS**, and **RcmpsCore** native SDK workflows.
+- **2026-10** · Published two reproducible end-to-end optimization benchmarks: **5.69× speedup on QuTiP Wigner functions** (`6.52 × 10⁻¹⁶` max difference) and **5.09× speedup on PennyLane Pauli commutators**, with full raw timings and validation records.
 
 ---
 
