@@ -34,10 +34,10 @@
 </p>
 
 <p align="center">
+  <a href="#quick-start"><strong>빠른 시작 ↗</strong></a> ·
   <a href="#why-openquantum">선택 이유</a> ·
   <a href="#what-you-can-do">연구 기능</a> ·
   <a href="#optimization-cases">실측 최적화</a> ·
-  <a href="#quick-start"><strong>빠른 시작 ↗</strong></a> ·
   <a href="#use-and-inspect-results">아키텍처와 신뢰성</a> ·
   <a href="#roadmap-and-rsi">로드맵</a> ·
   <a href="#extend-the-platform">참여하기</a>
@@ -58,99 +58,6 @@
   </tr>
 </table>
 
----
-
-## 최근 소식
-
-- **2026-12** · 독립형 **6-스위치 Skill 스위트 및 무의존 로컬 CLI(`oq.mjs`)**를 `main`에 공개했습니다(202개 이중언어 카탈로그, 110개 고정 환경 잠금, 4종 읽기 전용 검증기, 유휴 컨텍스트 0 KB, Codex / Claude Code / OpenCode / DSH 지원, 10개 유계 TLA+ 모델 검증). 자세한 내용은 [Skill 스위트 및 CLI 가이드](../integrations/SKILL_SUITE_AND_CLI.md)를 참고하세요.
-- **2026-11-26** · 재현 가능한 **L3 과학적 승인**을 **11개 기능**(바닥상태 VQE, 양자정보 감사, QCEC 동치성, QEC 메모리, 해밀토니안 시뮬레이션, QPanda QUBO, LDPC 디코딩, PyZX, Symmer, PauLie, Graphix)으로 확장하고, 호스트 측 독립 참조 하위 프로세스를 완전 샌드박스로 격리했습니다.
-- **2026-11** · **MWPF**(하이퍼그래프 디코딩), **PPVM**(근-Clifford 손실/누설), **tropidist**(결함 거리 증인), **ST-GRAPE**(강건 펄스 제어) 고정 네이티브 SDK와 **PyZX 0.10.8** 업그레이드를 추가했습니다.
-- **2026-11-09** · **[OpenQuantum v0.8.11](../releases/v0.8.11.md)**([Desktop DMG](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11)) 출시: 양쪽 호스트에서 유계 Tool 실행 백엔드를 공유하고 **SlowQuant**, **TNQS**, **RcmpsCore**를 추가했습니다.
-- **2026-10** · 재현 가능한 전체 호출 최적화 벤치마크 2건 공개: **QuTiP Wigner 함수 5.69배**(최대 절대 오차 `6.52 × 10⁻¹⁶`), **PennyLane Pauli 교환자 5.09배**.
-
-<p align="center"><strong>▶ 78초 만에 살펴보는 OpenQuantum</strong></p>
-
-https://github.com/user-attachments/assets/5c00a30d-eef0-493a-975f-3faeb200cc9e
-
-<p align="center"><sub>2026-11-02 데모(중국어 자막, 당시 스냅샷 수량). 최신 기능과 검증 범위는 아래 참고 · <a href="../communications/video/README.md">출처 및 재현 안내</a></sub></p>
-
----
-
-<a id="why-openquantum"></a>
-
-## 왜 OpenQuantum인가
-
-범용 LLM으로 양자 연구를 수행할 때는 **매번 취약한 코드를 처음부터 다시 작성하는 문제, 100개가 넘는 이기종 양자 SDK 환경, 그리고 독립 검증 없는 그럴듯한 답변**에 막히기 쉽습니다. OpenQuantum은 하나의 **공유 양자 연구 플러그인**으로 오픈 소스 소프트웨어, 논문 방법론, 독립 검증 경로를 연결합니다.
-
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <strong>폭넓은 생태계 · 122개 고정 환경</strong><br />
-      Qiskit, PennyLane, QuTiP, Stim, PyMatching, TeNPy, Mitiq, PyZX, OpenFermion, Lean 4 등 <strong>122개 환경</strong>(Python 110 / Julia 9 / Native 2 / Lean 1)과 <strong>49개 실행 가능 알고리즘 예제</strong>를 제공합니다.
-    </td>
-    <td width="50%" valign="top">
-      <strong>실측 성능 · 핵심 병목 최적화</strong><br />
-      고정 입력 기준 전체 호출에서 <strong>QuTiP 5.69배</strong>, <strong>PennyLane 5.09배</strong> 가속을 달성했으며 모든 원시 측정값과 정확도 대조 기록을 공개합니다.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <strong>신뢰성 · 실행 완료 ≠ 과학적 승인</strong><br />
-      독립 검증과 완전한 출처(provenance)에 근거해 결과의 과학적 신뢰도를 판단하는 <em>과학적 승인</em>을 도구 실행 완료와 엄격히 구분하며, <strong>Lean 4 / mathlib / physlib</strong> 형식 증명 확인을 지원합니다.
-    </td>
-    <td width="50%" valign="top">
-      <strong>개방형 멀티 호스트 · BYOM</strong><br />
-      동일한 공유 플러그인으로 <strong>Codex 플러그인</strong>과 <strong>OpenQuantum Desktop / Web</strong>을 모두 지원합니다. Tool Calling 지원 모델을 자유롭게 연결할 수 있으며 자체 코드는 MIT 라이선스입니다.
-    </td>
-  </tr>
-</table>
-
----
-
-<a id="what-you-can-do"></a>
-
-## 연구 기능 및 생태계
-
-| 양자 알고리즘과 회로 | 양자계와 다체 물리 | 오류 정정과 완화 |
-| --- | --- | --- |
-| [Qiskit](https://github.com/Qiskit/qiskit) · [PennyLane](https://github.com/PennyLaneAI/pennylane) | [QuTiP](https://github.com/qutip/qutip) · [TeNPy](https://github.com/tenpy/tenpy) | [Stim](https://github.com/quantumlib/Stim) · [PyMatching](https://github.com/oscarhiggott/PyMatching) |
-| [PyZX](https://github.com/zxcalc/pyzx) · [Graphix](https://github.com/TeamGraphix/graphix) | [OpenFermion](https://github.com/quantumlib/OpenFermion) · [Dynamiqs](https://github.com/dynamiqs/dynamiqs) | [Mitiq](https://github.com/unitaryfoundation/mitiq) · [MQT QECC](https://github.com/munich-quantum-toolkit/qecc) |
-| [pytket](https://github.com/CQCL/tket) · [MQT QCEC](https://github.com/munich-quantum-toolkit/qcec) | [Bloqade](https://github.com/QuEraComputing/bloqade-python) · [Pulser](https://github.com/pasqal-io/Pulser) | [Chromobius](https://github.com/quantumlib/chromobius) · [Deltakit](https://github.com/Deltakit/deltakit) |
-
-| 연구 분야 | 대표 도구 및 SDK | 확인할 경계 |
-| --- | --- | --- |
-| <a id="algorithm-learning-and-method-comparison"></a>**알고리즘 학습 및 비교** | [49개 실행 가능 오픈 소스 예제](../../examples/quantum-algorithms/README.md): QFT, QPE, HHL, VQE, VQD, QAOA, QSP/QSVT, 상태 준비, qLDPC, 슈뢰딩거화 | 기본 매개변수는 교육용; 실제 오차와 수렴 조건을 작업별로 확인 |
-| <a id="circuits-and-quantum-information"></a>**회로 컴파일·시뮬레이션·상호운용** | Qiskit, PennyLane, PyZX, Graphix, MQT QCEC / QMAP / DDSIM, pytket, Compact, QCut, qBraid, Clifft, [PPVM](../../.agents/skills/ppvm-simulation/SKILL.md), 밀도 행렬 감사 | 게이트 집합, 비트 순서, 노이즈 모델, 동치성 범위 |
-| <a id="ground-states-chemistry-and-optimization"></a>**바닥상태·양자화학·최적화** | VQE(재현 가능 L3), SQD, TeNPy DMRG, OpenFermion, pyChemiQ, Flow-VQE, OpenQARP, Symmer, PauLie, QPanda / Ocean / Kaiwu | 활성 공간, 입자/대칭 섹터, 수렴 및 독립 참조 |
-| **분자 분광·그래프 TN·장론** | [SlowQuant](../../.agents/skills/slowquant-response/SKILL.md), [TNQS](../../.agents/skills/tnqs-dynamics/SKILL.md), [RcmpsCore](../../.agents/skills/rcmps-field-theory/SKILL.md) | 활성 공간·응답 근사, 평면 임베딩 및 절단, 전이 갭과 해밀토니안 갭 구분 |
-| <a id="error-mitigation-and-error-correction"></a>**오류 완화 및 양자 오류 정정** | Mitiq, Stim / PyMatching, Deltakit, BP+LSD, Chromobius, [MWPF](../../.agents/skills/mwpf-decoding/SKILL.md), [tropidist](../../.agents/skills/tropidist-distance/SKILL.md), [erasure-recovery](../../.agents/skills/erasure-recovery/SKILL.md), [emlint](../../.agents/skills/emlint-dem-audit/SKILL.md) | 샘플링 예산, 통계 오차, 결함 모델 가정; 정적 DEM 진단이 부호 거리를 증명하지 않음 |
-| <a id="hamiltonian-simulation-and-open-systems"></a>**동역학·중성 원자·펄스 제어** | Trotter / qDrift, Dynamiqs, OQuPy, TJM, Bloqade Analog, Pulser, PairInteraction, [ST-GRAPE](../../.agents/skills/stgrape-control/SKILL.md), QUA / LabOne Q / Qblox / Qililab / OQC QAT | 단위, 절단, 고정 시간 격자; 오프라인 펄스 컴파일과 실제 장비 제어 구분 |
-| <a id="photonics-and-quantum-networks"></a>**광양자 및 양자 네트워크** | Perceval, Piquasso, Lightworks, MerLin, MrMustard, SimQN, NetQASM / SquidASM | 모드 순서, Fock 절단, 손실 모델 및 별도 라이선스(NetSquid) |
-| <a id="experiment-simulation-and-hardware"></a>**하드웨어 탐색 및 클라우드 API** | FieldQKit, IBM Quantum, IonQ, OriginQ, Quafu, Tianyan, Guodun, Tencent, LogicalQubit, QDMI C 드라이버 | 자격 증명·할당량 분리; 기본은 읽기 전용 탐색, 실제 QPU 작업은 명시적 활성화 필요 |
-| <a id="reference-material-and-selection"></a>**형식 증명 및 공개 벤치마크** | [Lean 4 / mathlib / physlib](../../.agents/skills/lean-physics/SKILL.md), [Quantum-Practices(66) & Metriq(410)](../CAPABILITIES.md#参考资料与选型) | 형식 증명은 기술된 정의와 공리만 보장; 과거 벤치마크는 현재 장비 성능이 아님 |
-
-현재 소스 배포판은 **[내장 Skill 194개](../../.agents/skills/README.md)**, **MCP 서비스 연결 91개**(기본 66 / 선택 25), **네이티브 양자 Tool 5개**와 **[122개 SDK/소스 환경](../integrations/SDK_INVENTORY.md)**(DSH 측 재현 가능 L3 과학적 승인 11개 포함)을 제공합니다.
-
-[전체 카탈로그(중국어)](../CAPABILITIES.md#接口总览) · [SDK API 감사](../integrations/FULL_SDK_ACCESS.md) · [유사 방법 선택 가이드](../integrations/CAPABILITY_SELECTION.md)
-
----
-
-<a id="optimization-cases"></a>
-
-## 실측 최적화: 더 빠르고 독립 검증 가능
-
-| 벤치마크 작업 | 환경 및 기준 버전 | 기존 라이브러리 | OpenQuantum 최적화 후 | 전체 호출 가속 | 독립 검증 | 재현 자료 |
-| --- | --- | ---: | ---: | ---: | --- | --- |
-| **QuTiP Wigner 함수** | Apple M4 · QuTiP 5.3.1 (64차원 Fock, 201×201 격자) | 171.77 ms | **30.18 ms** | **5.69배** | 최대 절대차 `6.52 × 10⁻¹⁶`, 272건 독립/해석/거부 검증 통과 | [보고서](../../experiments/qutip-rust-wigner/README.md) · [JSON](../../experiments/qutip-rust-wigner/results/summary.json) |
-| **PennyLane Pauli 교환자** | Apple M4 · PennyLane 0.45.1 (32큐비트, 125×512항) | 30.62 ms | **6.02 ms** | **5.09배** | 9개 벤치마크 항별 완전 일치; 4,368쌍 Pauli 문자열 및 40개 무작위 행렬 최대 오차 `1.42 × 10⁻¹⁴` | [보고서](../../experiments/pennylane-rust-commutator/README.md) · [JSON](../../experiments/pennylane-rust-commutator/results/benchmark.json) |
-
-<a id="qutip-rust-case"></a>
-
-<p align="center"><img src="../../site/assets/wigner-comparison.svg" width="100%" alt="QuTiP Wigner 함수 비교 (64차원 Fock 공간 201×201 격자, 최대 절대차 6.52×10⁻¹⁶)" /></p>
-
-<a id="pennylane-rust-case"></a>
-
-<p align="center"><img src="../../site/assets/pennylane-timings.svg" width="100%" alt="PennyLane Pauli 교환자 9개 입력의 전체 호출 실행 시간" /></p>
 
 ---
 
@@ -204,6 +111,90 @@ npm run demo:quantum-ground-state
 
 ---
 
+<a id="why-openquantum"></a>
+
+## 왜 OpenQuantum인가
+
+범용 LLM으로 양자 연구를 수행할 때는 **매번 취약한 코드를 처음부터 다시 작성하는 문제, 100개가 넘는 이기종 양자 SDK 환경, 그리고 독립 검증 없는 그럴듯한 답변**에 막히기 쉽습니다. OpenQuantum은 하나의 **공유 양자 연구 플러그인**으로 오픈 소스 소프트웨어, 논문 방법론, 독립 검증 경로를 연결합니다.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>폭넓은 생태계 · 122개 고정 환경</strong><br />
+      Qiskit, PennyLane, QuTiP, Stim, PyMatching, TeNPy, Mitiq, PyZX, OpenFermion, Lean 4 등 <strong>122개 환경</strong>(Python 110 / Julia 9 / Native 2 / Lean 1)과 <strong>49개 실행 가능 알고리즘 예제</strong>를 제공합니다.
+    </td>
+    <td width="50%" valign="top">
+      <strong>실측 성능 · 핵심 병목 최적화</strong><br />
+      고정 입력 기준 전체 호출에서 <strong>QuTiP 5.69배</strong>, <strong>PennyLane 5.09배</strong> 가속을 달성했으며 모든 원시 측정값과 정확도 대조 기록을 공개합니다.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>신뢰성 · 실행 완료 ≠ 과학적 승인</strong><br />
+      독립 검증과 완전한 출처(provenance)에 근거해 결과의 과학적 신뢰도를 판단하는 <em>과학적 승인</em>을 도구 실행 완료와 엄격히 구분하며, <strong>Lean 4 / mathlib / physlib</strong> 형식 증명 확인을 지원합니다.
+    </td>
+    <td width="50%" valign="top">
+      <strong>개방형 멀티 호스트 · BYOM</strong><br />
+      동일한 공유 플러그인으로 <strong>Codex 플러그인</strong>과 <strong>OpenQuantum Desktop / Web</strong>을 모두 지원합니다. Tool Calling 지원 모델을 자유롭게 연결할 수 있으며 자체 코드는 MIT 라이선스입니다.
+    </td>
+  </tr>
+</table>
+
+
+<p align="center"><strong>▶ 78초 만에 살펴보는 OpenQuantum</strong></p>
+
+https://github.com/user-attachments/assets/5c00a30d-eef0-493a-975f-3faeb200cc9e
+
+<p align="center"><sub>2026-11-02 데모(중국어 자막, 당시 스냅샷 수량). 최신 기능과 검증 범위는 아래 참고 · <a href="../communications/video/README.md">출처 및 재현 안내</a></sub></p>
+---
+
+<a id="what-you-can-do"></a>
+
+## 연구 기능 및 생태계
+
+| 양자 알고리즘과 회로 | 양자계와 다체 물리 | 오류 정정과 완화 |
+| --- | --- | --- |
+| [Qiskit](https://github.com/Qiskit/qiskit) · [PennyLane](https://github.com/PennyLaneAI/pennylane) | [QuTiP](https://github.com/qutip/qutip) · [TeNPy](https://github.com/tenpy/tenpy) | [Stim](https://github.com/quantumlib/Stim) · [PyMatching](https://github.com/oscarhiggott/PyMatching) |
+| [PyZX](https://github.com/zxcalc/pyzx) · [Graphix](https://github.com/TeamGraphix/graphix) | [OpenFermion](https://github.com/quantumlib/OpenFermion) · [Dynamiqs](https://github.com/dynamiqs/dynamiqs) | [Mitiq](https://github.com/unitaryfoundation/mitiq) · [MQT QECC](https://github.com/munich-quantum-toolkit/qecc) |
+| [pytket](https://github.com/CQCL/tket) · [MQT QCEC](https://github.com/munich-quantum-toolkit/qcec) | [Bloqade](https://github.com/QuEraComputing/bloqade-python) · [Pulser](https://github.com/pasqal-io/Pulser) | [Chromobius](https://github.com/quantumlib/chromobius) · [Deltakit](https://github.com/Deltakit/deltakit) |
+
+| 연구 분야 | 대표 도구 및 SDK | 확인할 경계 |
+| --- | --- | --- |
+| <a id="algorithm-learning-and-method-comparison"></a>**알고리즘 학습 및 비교** | [49개 실행 가능 오픈 소스 예제](../../examples/quantum-algorithms/README.md): QFT, QPE, HHL, VQE, VQD, QAOA, QSP/QSVT, 상태 준비, qLDPC, 슈뢰딩거화 | 기본 매개변수는 교육용; 실제 오차와 수렴 조건을 작업별로 확인 |
+| <a id="circuits-and-quantum-information"></a>**회로 컴파일·시뮬레이션·상호운용** | Qiskit, PennyLane, PyZX, Graphix, MQT QCEC / QMAP / DDSIM, pytket, Compact, QCut, qBraid, Clifft, [PPVM](../../.agents/skills/ppvm-simulation/SKILL.md), 밀도 행렬 감사 | 게이트 집합, 비트 순서, 노이즈 모델, 동치성 범위 |
+| <a id="ground-states-chemistry-and-optimization"></a>**바닥상태·양자화학·최적화** | VQE(재현 가능 L3), SQD, TeNPy DMRG, OpenFermion, pyChemiQ, Flow-VQE, OpenQARP, Symmer, PauLie, QPanda / Ocean / Kaiwu | 활성 공간, 입자/대칭 섹터, 수렴 및 독립 참조 |
+| **분자 분광·그래프 TN·장론** | [SlowQuant](../../.agents/skills/slowquant-response/SKILL.md), [TNQS](../../.agents/skills/tnqs-dynamics/SKILL.md), [RcmpsCore](../../.agents/skills/rcmps-field-theory/SKILL.md) | 활성 공간·응답 근사, 평면 임베딩 및 절단, 전이 갭과 해밀토니안 갭 구분 |
+| <a id="error-mitigation-and-error-correction"></a>**오류 완화 및 양자 오류 정정** | Mitiq, Stim / PyMatching, Deltakit, BP+LSD, Chromobius, [MWPF](../../.agents/skills/mwpf-decoding/SKILL.md), [tropidist](../../.agents/skills/tropidist-distance/SKILL.md), [erasure-recovery](../../.agents/skills/erasure-recovery/SKILL.md), [emlint](../../.agents/skills/emlint-dem-audit/SKILL.md) | 샘플링 예산, 통계 오차, 결함 모델 가정; 정적 DEM 진단이 부호 거리를 증명하지 않음 |
+| <a id="hamiltonian-simulation-and-open-systems"></a>**동역학·중성 원자·펄스 제어** | Trotter / qDrift, Dynamiqs, OQuPy, TJM, Bloqade Analog, Pulser, PairInteraction, [ST-GRAPE](../../.agents/skills/stgrape-control/SKILL.md), QUA / LabOne Q / Qblox / Qililab / OQC QAT | 단위, 절단, 고정 시간 격자; 오프라인 펄스 컴파일과 실제 장비 제어 구분 |
+| <a id="photonics-and-quantum-networks"></a>**광양자 및 양자 네트워크** | Perceval, Piquasso, Lightworks, MerLin, MrMustard, SimQN, NetQASM / SquidASM | 모드 순서, Fock 절단, 손실 모델 및 별도 라이선스(NetSquid) |
+| <a id="experiment-simulation-and-hardware"></a>**하드웨어 탐색 및 클라우드 API** | FieldQKit, IBM Quantum, IonQ, OriginQ, Quafu, Tianyan, Guodun, Tencent, LogicalQubit, QDMI C 드라이버 | 자격 증명·할당량 분리; 기본은 읽기 전용 탐색, 실제 QPU 작업은 명시적 활성화 필요 |
+| <a id="reference-material-and-selection"></a>**형식 증명 및 공개 벤치마크** | [Lean 4 / mathlib / physlib](../../.agents/skills/lean-physics/SKILL.md), [Quantum-Practices(66) & Metriq(410)](../CAPABILITIES.md#参考资料与选型) | 형식 증명은 기술된 정의와 공리만 보장; 과거 벤치마크는 현재 장비 성능이 아님 |
+
+현재 소스 배포판은 **[내장 Skill 194개](../../.agents/skills/README.md)**, **MCP 서비스 연결 91개**(기본 66 / 선택 25), **네이티브 양자 Tool 5개**와 **[122개 SDK/소스 환경](../integrations/SDK_INVENTORY.md)**(DSH 측 재현 가능 L3 과학적 승인 11개 포함)을 제공합니다.
+
+[전체 카탈로그(중국어)](../CAPABILITIES.md#接口总览) · [SDK API 감사](../integrations/FULL_SDK_ACCESS.md) · [유사 방법 선택 가이드](../integrations/CAPABILITY_SELECTION.md)
+
+---
+
+<a id="optimization-cases"></a>
+
+## 실측 최적화: 더 빠르고 독립 검증 가능
+
+| 벤치마크 작업 | 환경 및 기준 버전 | 기존 라이브러리 | OpenQuantum 최적화 후 | 전체 호출 가속 | 독립 검증 | 재현 자료 |
+| --- | --- | ---: | ---: | ---: | --- | --- |
+| **QuTiP Wigner 함수** | Apple M4 · QuTiP 5.3.1 (64차원 Fock, 201×201 격자) | 171.77 ms | **30.18 ms** | **5.69배** | 최대 절대차 `6.52 × 10⁻¹⁶`, 272건 독립/해석/거부 검증 통과 | [보고서](../../experiments/qutip-rust-wigner/README.md) · [JSON](../../experiments/qutip-rust-wigner/results/summary.json) |
+| **PennyLane Pauli 교환자** | Apple M4 · PennyLane 0.45.1 (32큐비트, 125×512항) | 30.62 ms | **6.02 ms** | **5.09배** | 9개 벤치마크 항별 완전 일치; 4,368쌍 Pauli 문자열 및 40개 무작위 행렬 최대 오차 `1.42 × 10⁻¹⁴` | [보고서](../../experiments/pennylane-rust-commutator/README.md) · [JSON](../../experiments/pennylane-rust-commutator/results/benchmark.json) |
+
+<a id="qutip-rust-case"></a>
+
+<p align="center"><img src="../../site/assets/wigner-comparison.svg" width="100%" alt="QuTiP Wigner 함수 비교 (64차원 Fock 공간 201×201 격자, 최대 절대차 6.52×10⁻¹⁶)" /></p>
+
+<a id="pennylane-rust-case"></a>
+
+<p align="center"><img src="../../site/assets/pennylane-timings.svg" width="100%" alt="PennyLane Pauli 교환자 9개 입력의 전체 호출 실행 시간" /></p>
+
+---
+
 <a id="use-and-inspect-results"></a>
 <a id="execution-records-and-scientific-acceptance"></a>
 
@@ -227,6 +218,16 @@ flowchart TB
   </tr>
 </table>
 
+
+---
+
+## 최근 소식
+
+- **2026-12** · 독립형 **6-스위치 Skill 스위트 및 무의존 로컬 CLI(`oq.mjs`)**를 `main`에 공개했습니다(202개 이중언어 카탈로그, 110개 고정 환경 잠금, 4종 읽기 전용 검증기, 유휴 컨텍스트 0 KB, Codex / Claude Code / OpenCode / DSH 지원, 10개 유계 TLA+ 모델 검증). 자세한 내용은 [Skill 스위트 및 CLI 가이드](../integrations/SKILL_SUITE_AND_CLI.md)를 참고하세요.
+- **2026-11-26** · 재현 가능한 **L3 과학적 승인**을 **11개 기능**(바닥상태 VQE, 양자정보 감사, QCEC 동치성, QEC 메모리, 해밀토니안 시뮬레이션, QPanda QUBO, LDPC 디코딩, PyZX, Symmer, PauLie, Graphix)으로 확장하고, 호스트 측 독립 참조 하위 프로세스를 완전 샌드박스로 격리했습니다.
+- **2026-11** · **MWPF**(하이퍼그래프 디코딩), **PPVM**(근-Clifford 손실/누설), **tropidist**(결함 거리 증인), **ST-GRAPE**(강건 펄스 제어) 고정 네이티브 SDK와 **PyZX 0.10.8** 업그레이드를 추가했습니다.
+- **2026-11-09** · **[OpenQuantum v0.8.11](../releases/v0.8.11.md)**([Desktop DMG](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11)) 출시: 양쪽 호스트에서 유계 Tool 실행 백엔드를 공유하고 **SlowQuant**, **TNQS**, **RcmpsCore**를 추가했습니다.
+- **2026-10** · 재현 가능한 전체 호출 최적화 벤치마크 2건 공개: **QuTiP Wigner 함수 5.69배**(최대 절대 오차 `6.52 × 10⁻¹⁶`), **PennyLane Pauli 교환자 5.09배**.
 ---
 
 <a id="roadmap-and-rsi"></a>

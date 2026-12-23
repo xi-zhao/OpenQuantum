@@ -34,10 +34,10 @@
 </p>
 
 <p align="center">
+  <a href="#quick-start"><strong>Início rápido ↗</strong></a> ·
   <a href="#why-openquantum">Por que OpenQuantum</a> ·
   <a href="#what-you-can-do">Recursos</a> ·
   <a href="#optimization-cases">Otimizações</a> ·
-  <a href="#quick-start"><strong>Início rápido ↗</strong></a> ·
   <a href="#use-and-inspect-results">Arquitetura</a> ·
   <a href="#roadmap-and-rsi">Roadmap</a> ·
   <a href="#extend-the-platform">Contribuir</a>
@@ -58,73 +58,6 @@
   </tr>
 </table>
 
----
-
-## Novidades
-
-- **2026-12** · Lançada na `main` a **suíte independente de 6 Skills e CLI local sem dependências (`oq.mjs`)** (catálogo bilíngue de 202 capacidades, 110 ambientes fixados, 4 verificadores somente leitura, 0 KB de contexto ocioso no Codex / Claude Code / OpenCode / DSH e 10 modelos TLA+ limitados); veja [Guia Skill Suite e CLI](../integrations/SKILL_SUITE_AND_CLI.md).
-- **2026-11-26** · **Aceitação científica L3** reproduzível expandida para **11 recursos** (VQE de estado fundamental, auditoria de informação quântica, equivalência QCEC, memória QEC, simulação hamiltoniana, QPanda QUBO, decodificação LDPC, PyZX, Symmer, PauLie e Graphix) com isolamento total em sandbox para todos os subprocessos de referência.
-- **2026-11** · Novos ambientes SDK nativos fixados para **MWPF**, **PPVM**, **tropidist** e **ST-GRAPE**, além da atualização verificada para **PyZX 0.10.8**.
-- **2026-11-09** · Lançamento unificado **[OpenQuantum v0.8.11](../releases/v0.8.11.md)** ([Desktop DMG](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11)) com backend compartilhado e suporte a **SlowQuant**, **TNQS** e **RcmpsCore**.
-- **2026-10** · Duas otimizações medidas de ponta a ponta: **5,69× na função de Wigner do QuTiP** (diferença máx. `6,52 · 10⁻¹⁶`) e **5,09× em comutadores de Pauli no PennyLane**.
-
-<p align="center"><strong>▶ Conheça o OpenQuantum em 78 segundos</strong></p>
-
-https://github.com/user-attachments/assets/5c00a30d-eef0-493a-975f-3faeb200cc9e
-
-<p align="center"><sub>Demonstração de 2026-11-02 (legendas em chinês e números daquela data). <a href="../communications/video/README.md">Fontes e reprodução</a></sub></p>
-
----
-
-<a id="why-openquantum"></a>
-
-## Por que escolher o OpenQuantum
-
-Usar um LLM genérico na pesquisa quântica costuma esbarrar em três barreiras: **reescrever código frágil do zero, lidar com mais de cem SDKs fragmentados e receber respostas plausíveis sem verificação independente.** O OpenQuantum conecta software científico aberto, métodos publicados e verificações independentes em um **plugin compartilhado**.
-
-- **Cobertura ampla**: 122 ambientes fixados (110 Python, 9 Julia, 2 nativos, 1 Lean 4) e 49 exemplos executáveis de algoritmos (Qiskit, PennyLane, QuTiP, Stim, PyMatching, TeNPy, Mitiq, PyZX, OpenFermion, Lean 4 e mais).
-- **Mais rápido e verificável**: ganhos medidos em chamada completa (**5,69×** no QuTiP, **5,09×** no PennyLane) com verificação ponto a ponto.
-- **Ciência verificável**: a *aceitação científica* — concluir que um resultado é cientificamente confiável com base em verificações independentes e procedência completa — permanece separada da conclusão simples de uma ferramenta.
-- **Aberto e multi-host**: você usa o mesmo plugin no **plugin Codex** ou no **OpenQuantum Desktop / Web** com seu próprio modelo Tool Calling (BYOM); o código próprio é licença MIT.
-
----
-
-<a id="what-you-can-do"></a>
-
-## Recursos e ecossistema
-
-| Área de pesquisa | Ferramentas e SDKs em destaque | Limites a verificar |
-| --- | --- | --- |
-| <a id="algorithm-learning-and-method-comparison"></a>**Algoritmos e comparação** | [49 exemplos executáveis](../../examples/quantum-algorithms/README.md): QFT, QPE, HHL, VQE, VQD, QAOA, QSP/QSVT, preparação de estados, qLDPC e schrödingerização | Parâmetros padrão são didáticos; verifique erro e convergência em cada tarefa |
-| <a id="circuits-and-quantum-information"></a>**Circuitos, compilação e interoperabilidade** | Qiskit, PennyLane, PyZX, Graphix, MQT QCEC / QMAP / DDSIM, pytket, Compact, QCut, qBraid, Clifft, [PPVM](../../.agents/skills/ppvm-simulation/SKILL.md), auditoria de matrizes densidade | Conjunto de portas, ordem de bits, modelos de ruído e escopo de equivalência |
-| <a id="ground-states-chemistry-and-optimization"></a>**Estados fundamentais, química e otimização** | VQE (L3 reproduzível), SQD, TeNPy DMRG, OpenFermion, pyChemiQ, Flow-VQE, OpenQARP, Symmer, PauLie, QPanda / Ocean / Kaiwu | Espaço ativo, setor de partículas/simetria e referência independente |
-| **Espectroscopia, redes tensoriais e teoria de campos** | [SlowQuant](../../.agents/skills/slowquant-response/SKILL.md), [TNQS](../../.agents/skills/tnqs-dynamics/SKILL.md), [RcmpsCore](../../.agents/skills/rcmps-field-theory/SKILL.md) | Aproximações de resposta, incorporação planar e distinção entre gap de transferência e gap hamiltoniano |
-| <a id="error-mitigation-and-error-correction"></a>**Mitigação e correção de erros** | Mitiq, Stim / PyMatching, Deltakit, BP+LSD, Chromobius, [MWPF](../../.agents/skills/mwpf-decoding/SKILL.md), [tropidist](../../.agents/skills/tropidist-distance/SKILL.md), [erasure-recovery](../../.agents/skills/erasure-recovery/SKILL.md), [emlint](../../.agents/skills/emlint-dem-audit/SKILL.md) | Orçamento de amostragem e modelo de falhas; diagnóstico DEM estático não prova distância |
-| <a id="hamiltonian-simulation-and-open-systems"></a>**Dinâmica, átomos neutros e pulsos** | Trotter / qDrift, Dynamiqs, OQuPy, TJM, Bloqade Analog, Pulser, PairInteraction, [ST-GRAPE](../../.agents/skills/stgrape-control/SKILL.md), QUA / LabOne Q / Qblox / Qililab / OQC QAT | Unidades, cortes e grade temporal fixa; compilação offline não opera hardware de laboratório |
-| <a id="photonics-and-quantum-networks"></a>**Fotônica e redes quânticas** | Perceval, Piquasso, Lightworks, MerLin, MrMustard, SimQN, NetQASM / SquidASM | Ordem dos modos, corte de Fock e licença separada do NetSquid |
-| <a id="experiment-simulation-and-hardware"></a>**Hardware e nuvens quânticas** | FieldQKit, IBM Quantum, IonQ, OriginQ, Quafu, Tianyan, Guodun, Tencent, LogicalQubit e QDMI | Descoberta somente leitura por padrão; envios reais à QPU apenas sob ativação explícita |
-| <a id="reference-material-and-selection"></a>**Provas formais e benchmarks** | [Lean 4 / mathlib / physlib](../../.agents/skills/lean-physics/SKILL.md), [Quantum-Practices (66) e Metriq (410)](../CAPABILITIES.md#参考资料与选型) | Provas cobrem apenas definições e axiomas declarados; registros históricos não certificam hardware atual |
-
-A distribuição fonte atual inclui **[194 Skills integradas](../../.agents/skills/README.md)**, **91 conexões de serviços MCP** (66 ativas por padrão, 25 opcionais), **5 Tools quânticas nativas** e **[122 ambientes SDK/fonte](../integrations/SDK_INVENTORY.md)** (com **11 recursos L3** reproduzíveis no DSH). [Catálogo completo (chinês)](../CAPABILITIES.md#接口总览) · [Auditoria SDK](../integrations/FULL_SDK_ACCESS.md)
-
----
-
-<a id="optimization-cases"></a>
-
-## Otimizações medidas
-
-| Tarefa | Baseline fixado (Apple M4) | Biblioteca original | OpenQuantum | Aceleração | Verificação independente | Reprodução |
-| --- | --- | ---: | ---: | ---: | --- | --- |
-| **QuTiP Wigner** | QuTiP 5.3.1 (Fock 64, grade 201×201) | 171,77 ms | **30,18 ms** | **5,69×** | Dif. máx. `6,52 · 10⁻¹⁶`; 272 verificações aprovadas | [Relatório](../../experiments/qutip-rust-wigner/README.md) · [JSON](../../experiments/qutip-rust-wigner/results/summary.json) |
-| **PennyLane Pauli** | PennyLane 0.45.1 (32 qubits, 125×512 termos) | 30,62 ms | **6,02 ms** | **5,09×** | 9 benchmarks idênticos; 4.368 pares de cadeias de Pauli e 40 matrizes aleatórias (`1,42 · 10⁻¹⁴`) | [Relatório](../../experiments/pennylane-rust-commutator/README.md) · [JSON](../../experiments/pennylane-rust-commutator/results/benchmark.json) |
-
-<a id="qutip-rust-case"></a>
-
-<p align="center"><img src="../../site/assets/wigner-comparison.svg" width="100%" alt="Comparação da função de Wigner no QuTiP (espaço de Fock 64, grade 201×201)" /></p>
-
-<a id="pennylane-rust-case"></a>
-
-<p align="center"><img src="../../site/assets/pennylane-timings.svg" width="100%" alt="Tempos completos do comutador de Pauli no PennyLane em nove benchmarks" /></p>
 
 ---
 
@@ -178,6 +111,64 @@ npm run demo:quantum-ground-state
 
 ---
 
+<a id="why-openquantum"></a>
+
+## Por que escolher o OpenQuantum
+
+Usar um LLM genérico na pesquisa quântica costuma esbarrar em três barreiras: **reescrever código frágil do zero, lidar com mais de cem SDKs fragmentados e receber respostas plausíveis sem verificação independente.** O OpenQuantum conecta software científico aberto, métodos publicados e verificações independentes em um **plugin compartilhado**.
+
+- **Cobertura ampla**: 122 ambientes fixados (110 Python, 9 Julia, 2 nativos, 1 Lean 4) e 49 exemplos executáveis de algoritmos (Qiskit, PennyLane, QuTiP, Stim, PyMatching, TeNPy, Mitiq, PyZX, OpenFermion, Lean 4 e mais).
+- **Mais rápido e verificável**: ganhos medidos em chamada completa (**5,69×** no QuTiP, **5,09×** no PennyLane) com verificação ponto a ponto.
+- **Ciência verificável**: a *aceitação científica* — concluir que um resultado é cientificamente confiável com base em verificações independentes e procedência completa — permanece separada da conclusão simples de uma ferramenta.
+- **Aberto e multi-host**: você usa o mesmo plugin no **plugin Codex** ou no **OpenQuantum Desktop / Web** com seu próprio modelo Tool Calling (BYOM); o código próprio é licença MIT.
+
+
+<p align="center"><strong>▶ Conheça o OpenQuantum em 78 segundos</strong></p>
+
+https://github.com/user-attachments/assets/5c00a30d-eef0-493a-975f-3faeb200cc9e
+
+<p align="center"><sub>Demonstração de 2026-11-02 (legendas em chinês e números daquela data). <a href="../communications/video/README.md">Fontes e reprodução</a></sub></p>
+---
+
+<a id="what-you-can-do"></a>
+
+## Recursos e ecossistema
+
+| Área de pesquisa | Ferramentas e SDKs em destaque | Limites a verificar |
+| --- | --- | --- |
+| <a id="algorithm-learning-and-method-comparison"></a>**Algoritmos e comparação** | [49 exemplos executáveis](../../examples/quantum-algorithms/README.md): QFT, QPE, HHL, VQE, VQD, QAOA, QSP/QSVT, preparação de estados, qLDPC e schrödingerização | Parâmetros padrão são didáticos; verifique erro e convergência em cada tarefa |
+| <a id="circuits-and-quantum-information"></a>**Circuitos, compilação e interoperabilidade** | Qiskit, PennyLane, PyZX, Graphix, MQT QCEC / QMAP / DDSIM, pytket, Compact, QCut, qBraid, Clifft, [PPVM](../../.agents/skills/ppvm-simulation/SKILL.md), auditoria de matrizes densidade | Conjunto de portas, ordem de bits, modelos de ruído e escopo de equivalência |
+| <a id="ground-states-chemistry-and-optimization"></a>**Estados fundamentais, química e otimização** | VQE (L3 reproduzível), SQD, TeNPy DMRG, OpenFermion, pyChemiQ, Flow-VQE, OpenQARP, Symmer, PauLie, QPanda / Ocean / Kaiwu | Espaço ativo, setor de partículas/simetria e referência independente |
+| **Espectroscopia, redes tensoriais e teoria de campos** | [SlowQuant](../../.agents/skills/slowquant-response/SKILL.md), [TNQS](../../.agents/skills/tnqs-dynamics/SKILL.md), [RcmpsCore](../../.agents/skills/rcmps-field-theory/SKILL.md) | Aproximações de resposta, incorporação planar e distinção entre gap de transferência e gap hamiltoniano |
+| <a id="error-mitigation-and-error-correction"></a>**Mitigação e correção de erros** | Mitiq, Stim / PyMatching, Deltakit, BP+LSD, Chromobius, [MWPF](../../.agents/skills/mwpf-decoding/SKILL.md), [tropidist](../../.agents/skills/tropidist-distance/SKILL.md), [erasure-recovery](../../.agents/skills/erasure-recovery/SKILL.md), [emlint](../../.agents/skills/emlint-dem-audit/SKILL.md) | Orçamento de amostragem e modelo de falhas; diagnóstico DEM estático não prova distância |
+| <a id="hamiltonian-simulation-and-open-systems"></a>**Dinâmica, átomos neutros e pulsos** | Trotter / qDrift, Dynamiqs, OQuPy, TJM, Bloqade Analog, Pulser, PairInteraction, [ST-GRAPE](../../.agents/skills/stgrape-control/SKILL.md), QUA / LabOne Q / Qblox / Qililab / OQC QAT | Unidades, cortes e grade temporal fixa; compilação offline não opera hardware de laboratório |
+| <a id="photonics-and-quantum-networks"></a>**Fotônica e redes quânticas** | Perceval, Piquasso, Lightworks, MerLin, MrMustard, SimQN, NetQASM / SquidASM | Ordem dos modos, corte de Fock e licença separada do NetSquid |
+| <a id="experiment-simulation-and-hardware"></a>**Hardware e nuvens quânticas** | FieldQKit, IBM Quantum, IonQ, OriginQ, Quafu, Tianyan, Guodun, Tencent, LogicalQubit e QDMI | Descoberta somente leitura por padrão; envios reais à QPU apenas sob ativação explícita |
+| <a id="reference-material-and-selection"></a>**Provas formais e benchmarks** | [Lean 4 / mathlib / physlib](../../.agents/skills/lean-physics/SKILL.md), [Quantum-Practices (66) e Metriq (410)](../CAPABILITIES.md#参考资料与选型) | Provas cobrem apenas definições e axiomas declarados; registros históricos não certificam hardware atual |
+
+A distribuição fonte atual inclui **[194 Skills integradas](../../.agents/skills/README.md)**, **91 conexões de serviços MCP** (66 ativas por padrão, 25 opcionais), **5 Tools quânticas nativas** e **[122 ambientes SDK/fonte](../integrations/SDK_INVENTORY.md)** (com **11 recursos L3** reproduzíveis no DSH). [Catálogo completo (chinês)](../CAPABILITIES.md#接口总览) · [Auditoria SDK](../integrations/FULL_SDK_ACCESS.md)
+
+---
+
+<a id="optimization-cases"></a>
+
+## Otimizações medidas
+
+| Tarefa | Baseline fixado (Apple M4) | Biblioteca original | OpenQuantum | Aceleração | Verificação independente | Reprodução |
+| --- | --- | ---: | ---: | ---: | --- | --- |
+| **QuTiP Wigner** | QuTiP 5.3.1 (Fock 64, grade 201×201) | 171,77 ms | **30,18 ms** | **5,69×** | Dif. máx. `6,52 · 10⁻¹⁶`; 272 verificações aprovadas | [Relatório](../../experiments/qutip-rust-wigner/README.md) · [JSON](../../experiments/qutip-rust-wigner/results/summary.json) |
+| **PennyLane Pauli** | PennyLane 0.45.1 (32 qubits, 125×512 termos) | 30,62 ms | **6,02 ms** | **5,09×** | 9 benchmarks idênticos; 4.368 pares de cadeias de Pauli e 40 matrizes aleatórias (`1,42 · 10⁻¹⁴`) | [Relatório](../../experiments/pennylane-rust-commutator/README.md) · [JSON](../../experiments/pennylane-rust-commutator/results/benchmark.json) |
+
+<a id="qutip-rust-case"></a>
+
+<p align="center"><img src="../../site/assets/wigner-comparison.svg" width="100%" alt="Comparação da função de Wigner no QuTiP (espaço de Fock 64, grade 201×201)" /></p>
+
+<a id="pennylane-rust-case"></a>
+
+<p align="center"><img src="../../site/assets/pennylane-timings.svg" width="100%" alt="Tempos completos do comutador de Pauli no PennyLane em nove benchmarks" /></p>
+
+---
+
 <a id="use-and-inspect-results"></a>
 <a id="execution-records-and-scientific-acceptance"></a>
 
@@ -197,6 +188,16 @@ flowchart TB
   </tr>
 </table>
 
+
+---
+
+## Novidades
+
+- **2026-12** · Lançada na `main` a **suíte independente de 6 Skills e CLI local sem dependências (`oq.mjs`)** (catálogo bilíngue de 202 capacidades, 110 ambientes fixados, 4 verificadores somente leitura, 0 KB de contexto ocioso no Codex / Claude Code / OpenCode / DSH e 10 modelos TLA+ limitados); veja [Guia Skill Suite e CLI](../integrations/SKILL_SUITE_AND_CLI.md).
+- **2026-11-26** · **Aceitação científica L3** reproduzível expandida para **11 recursos** (VQE de estado fundamental, auditoria de informação quântica, equivalência QCEC, memória QEC, simulação hamiltoniana, QPanda QUBO, decodificação LDPC, PyZX, Symmer, PauLie e Graphix) com isolamento total em sandbox para todos os subprocessos de referência.
+- **2026-11** · Novos ambientes SDK nativos fixados para **MWPF**, **PPVM**, **tropidist** e **ST-GRAPE**, além da atualização verificada para **PyZX 0.10.8**.
+- **2026-11-09** · Lançamento unificado **[OpenQuantum v0.8.11](../releases/v0.8.11.md)** ([Desktop DMG](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11)) com backend compartilhado e suporte a **SlowQuant**, **TNQS** e **RcmpsCore**.
+- **2026-10** · Duas otimizações medidas de ponta a ponta: **5,69× na função de Wigner do QuTiP** (diferença máx. `6,52 · 10⁻¹⁶`) e **5,09× em comutadores de Pauli no PennyLane**.
 ---
 
 <a id="roadmap-and-rsi"></a>
