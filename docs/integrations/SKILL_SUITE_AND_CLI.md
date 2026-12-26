@@ -63,25 +63,19 @@ npm run skill-suite:check
 
 `npm run skill-suite:build` 会生成自包含产物 `dist/skills-suite/skills/` 并自动通过全部 7 项发布门禁；`npm run skill-suite:check` 可随时对已构建目录执行只读复验。
 
-将 9 个 Skill 目录复制到目标宿主的 Skills 目录：
-
-| 目标宿主 | 推荐用户级安装路径 | 备选项目级路径 |
-| --- | --- | --- |
-| **Codex** | `~/.agents/skills/` | `<repo>/.agents/skills/` |
-| **OpenCode** | `~/.agents/skills/` | `<repo>/.agents/skills/` |
-| **Antigravity** | `~/.agents/skills/` | `<repo>/.agents/skills/` |
-| **Cursor** | `~/.agents/skills/` | `<repo>/.agents/skills/` |
-| **Claude Code** | `~/.claude/skills/` | `<repo>/.claude/skills/` |
+用安装器安装或升级 9 个 Skill。遇到同名的第三方 Skill（例如已有的 `reviewer2`），安装器会拒绝覆盖。可把 `--host all` 换成 `--target <目录>` 安装到独立的项目目录。
 
 ```bash
-# 安装到通用共享 Agent Skills 目录（Codex / OpenCode / Antigravity / Cursor）
-mkdir -p ~/.agents/skills
-cp -R dist/skills-suite/skills/* ~/.agents/skills/
-
-# 若使用 Claude Code 且未加载 ~/.agents/skills，可安装到 ~/.claude/skills
-mkdir -p ~/.claude/skills
-cp -R dist/skills-suite/skills/* ~/.claude/skills/
+npm run skill-suite:install -- --no-build --host all
 ```
+
+`--no-build` 复用上一步已校验的构建结果。可追加 `--dry-run` 预览，或将 `all` 换成目标宿主名。
+
+| 目标宿主 | `--host` 参数 | 安装目录 |
+| --- | --- | --- |
+| Codex、OpenCode、Antigravity | `codex`、`opencode`、`antigravity` | `~/.agents/skills/` |
+| Claude Code | `claude` | `~/.claude/skills/` |
+| Cursor | `cursor` | `~/.cursor/skills/` |
 
 ### 方式二：从 GitHub Releases 压缩包安装
 
@@ -91,21 +85,29 @@ cp -R dist/skills-suite/skills/* ~/.claude/skills/
 - `openquantum-skill-suite-<version>.zip`
 - `openquantum-skill-suite-<version>.sha256`
 
-下载所需压缩包（`.tar.gz` 或 `.zip`）与 `.sha256` 后，先用 `--ignore-missing` 核对已下载文件的 SHA-256 摘要，再直接解压到目标 Skills 目录（入口数量以对应版本的压缩包为准）：
+下载同一版本的压缩包和 `.sha256` 文件。将下面的 `X.Y.Z` 换成下载的版本号，在下载目录校验摘要，解压到临时目录，再用包内安装器检查冲突。可用入口以该版本为准。
 
 ```bash
-# macOS（仅下载 .tar.gz 或仅下载 .zip 时均只校验存在的文件，摘要不匹配或两包均缺失时仍返回非零退出码）
-shasum -a 256 -c --ignore-missing openquantum-skill-suite-<version>.sha256
-# Linux
-# sha256sum --check --ignore-missing openquantum-skill-suite-<version>.sha256
-
-mkdir -p ~/.agents/skills
-tar -xzf openquantum-skill-suite-<version>.tar.gz -C ~/.agents/skills
+(
+  set -e
+  package="openquantum-skill-suite-X.Y.Z"
+  shasum -a 256 -c --ignore-missing "$package.sha256"
+  stage="$(mktemp -d)"
+  trap 'rm -rf "$stage"' EXIT
+  if [ -f "$package.tar.gz" ]; then
+    tar -xzf "$package.tar.gz" -C "$stage"
+  else
+    unzip -q "$package.zip" -d "$stage"
+  fi
+  node "$stage/oq-mode/scripts/oq.mjs" install --host all
+)
 ```
+
+Linux 上也可用 `sha256sum --check --ignore-missing "$package.sha256"` 校验摘要。
 
 ### 安装后 10 秒冒烟核对
 
-以下三条命令完全脱离 OpenQuantum 仓库与 `node_modules` 运行：
+以下三条命令完全脱离 OpenQuantum 仓库与 `node_modules` 运行。若只安装到 Claude Code 或 Cursor，请按上表替换 Skills 目录。
 
 ```bash
 OQ="$HOME/.agents/skills/oq-mode/scripts/oq.mjs"
@@ -121,7 +123,7 @@ node "$OQ" inspect --search "量子纠错"
 
 ## `oq.mjs` CLI 命令参考
 
-`oq.mjs` 是单文件 ESM 程序（构建期由 `esbuild` 打包，运行期仅依赖 `node:*` 内置模块），支持 4 个一级子命令：`inspect`、`prepare`、`run`、`verify`。所有 JSON 输出均限制在 **16 KiB** 以内（超限时裁剪 stdout 并保留磁盘文件路径）。
+`oq.mjs` 是单文件 ESM 程序（构建期由 `esbuild` 打包，运行期仅依赖 `node:*` 内置模块），支持 `inspect`、`prepare`、`exec`、`run`、`verify`、`doctor`、`install` 和 `uninstall`。所有 JSON 输出均限制在 **16 KiB** 以内（超限时裁剪 stdout 并保留磁盘文件路径）。
 
 ### 1. `inspect`：发现能力、配置与环境状态（只读）
 
