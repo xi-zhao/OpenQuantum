@@ -109,19 +109,26 @@ test("presentation charts retain the complete-call medians, quartiles and all me
   assert.ok(wigner.max_absolute_difference <= 1e-12);
 });
 
-test("homepage install commands, Desktop release link and capability counts stay aligned with zh and en READMEs", async () => {
+test("homepage install commands, Desktop release link, research showcase and capability counts stay aligned with zh and en READMEs", async () => {
   const readme = await readFile(path.join(root, "README.md"), "utf8");
   const readmeEn = await readFile(path.join(root, "docs/readme/README.en.md"), "utf8");
   const { version } = await json("package.json");
-  const expectedCli = "git clone https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci\nnpm run skill-suite:install -- --host all";
+  const expectedCli = "git clone --depth 1 https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci\nnpm run skill-suite:install -- --host auto";
   for (const [label, source] of [["zh", html], ["en", htmlEn]]) {
     const shownCli = source.match(/<pre id="cli-install-cmd"[^>]*><code>([\s\S]+?)<\/code><\/pre>/)[1]
       .replaceAll("&amp;", "&");
     assert.equal(shownCli, expectedCli, `${label}: CLI install command mismatch`);
+    const shownPrompt = source.match(/<pre id="ai-install-prompt"[^>]*><code>([\s\S]+?)<\/code><\/pre>/)[1]
+      .replaceAll("&amp;", "&");
+    assert.ok(shownPrompt.includes("npm run skill-suite:install -- --host auto"), `${label}: missing --host auto in AI self-install prompt`);
     assert.ok(source.includes(`https://github.com/xi-zhao/OpenQuantum/releases/tag/v${version}`), `${label}: missing Desktop release link`);
+    assert.ok(source.includes("https://github.com/xi-zhao/OpenQuantum-papers"), `${label}: missing OpenQuantum-papers showcase link`);
+    assert.ok(source.includes("https://github.com/xi-zhao/QwenQPU"), `${label}: missing QwenQPU showcase link`);
   }
-  assert.ok(readme.includes("npm run skill-suite:install -- --host all"));
-  assert.ok(readmeEn.includes("npm run skill-suite:install -- --host all"));
+  assert.ok(readme.includes("npm run skill-suite:install -- --host auto"));
+  assert.ok(readmeEn.includes("npm run skill-suite:install -- --host auto"));
+  assert.ok(readme.includes("https://github.com/xi-zhao/OpenQuantum-papers"));
+  assert.ok(readmeEn.includes("https://github.com/xi-zhao/OpenQuantum-papers"));
   // README counts are themselves checked against the source inventory by the catalog test.
   const [, skills, servers] = readme.match(/当前源码分发 \*\*(\d+) 个内置 Skill、(\d+) 个 MCP 服务连接/);
   assert.ok(html.includes(`<strong>${skills}</strong> 个内置 Skill`));

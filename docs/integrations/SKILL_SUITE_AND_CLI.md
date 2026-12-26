@@ -47,9 +47,15 @@ OpenQuantum 的统一产品架构以**一份共享科研核心**支撑两种并�
 ### 方式一：从源码构建并安装
 
 ```bash
-git clone https://github.com/xi-zhao/OpenQuantum.git
+git clone --depth 1 https://github.com/xi-zhao/OpenQuantum.git
 cd OpenQuantum
 npm ci
+npm run skill-suite:install -- --host auto   # 自动探测本机 Codex / Claude Code / OpenCode / Cursor（全装用 --host all，预览加 --dry-run）
+```
+
+如需手动分步构建与校验独立分发产物，可运行：
+
+```bash
 npm run skill-suite:build
 npm run skill-suite:check
 ```

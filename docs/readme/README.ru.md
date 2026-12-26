@@ -6,8 +6,8 @@
 </h1>
 
 <p align="center">
-  <strong>OpenQuantum — Вместе создаём надёжный ИИ для квантовых исследований.</strong><br />
-  <sub>Профессиональный опыт квантовых исследований — в одном OpenQuantum · Открытый плагин и исследовательская среда для Codex и Desktop</sub>
+  <strong>OpenQuantum — Превращает ваш ИИ-агент в дисциплинированную локальную виртуальную квантовую лабораторию.</strong><br />
+  <sub>Единая двойная поставка: Плагин OQ (6 переключателей + локальный CLI для Codex / Claude Code / OpenCode) · OpenQuantum Desktop</sub>
 </p>
 
 <p align="center">
@@ -35,6 +35,7 @@
 
 <p align="center">
   <a href="#quick-start"><strong>Быстрый старт ↗</strong></a> ·
+  <a href="#research-showcase">Исследования</a> ·
   <a href="#why-openquantum">Почему OpenQuantum</a> ·
   <a href="#what-you-can-do">Возможности</a> ·
   <a href="#optimization-cases">Оптимизации</a> ·
@@ -73,10 +74,22 @@
 
 Открывает только **6 явных переключателей** (`oq-mode`, `grill`, `madscientists`, `lean-verify`, `literature-check`, `oq-setup`) и CLI без зависимостей `oq.mjs` с 0 КБ фонового контекста в Codex / Claude Code / OpenCode ([подробное руководство](../integrations/SKILL_SUITE_AND_CLI.md)):
 
-```bash
-git clone https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci
-npm run skill-suite:install -- --host all   # Установка в Codex / Claude Code / OpenCode (--dry-run для предпросмотра)
+**Самый быстрый способ (вставьте прямо в Claude Code, Codex или OpenCode)**:
+
+```text
+Установи OpenQuantum OQ Plugin Edition (6 исследовательских переключателей + локальный CLI, без демона):
+выполни git clone --depth 1 https://github.com/xi-zhao/OpenQuantum.git ~/.openquantum/repo && cd ~/.openquantum/repo && npm ci && npm run skill-suite:install -- --host auto
+Затем запусти `oq doctor` только для чтения и сообщи, какие каталоги хостов были подключены.
 ```
+
+**Или две команды в терминале** (поверхностное клонирование + `--host auto` определяет установленные хосты):
+
+```bash
+git clone --depth 1 https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci
+npm run skill-suite:install -- --host auto   # Автопоиск Codex / Claude Code / OpenCode / Cursor (--host all для всех, --dry-run для предпросмотра)
+```
+
+> Конвейер из 6 ролей лаборатории: `/grill` (постановка границ) → `/madscientists` (фальсификация) → `/oq-mode` (202 возможности и независимая проверка) → `/literature-check` (построчная сверка открытых текстов) → `/lean-verify` (формальные доказательства Lean 4.35) · `/oq-setup` (диагностика и удаление)
 
 <a id="desktop-installer"></a>
 
@@ -111,6 +124,21 @@ npm run demo:quantum-ground-state
 
 ---
 
+<a id="research-showcase"></a>
+
+## Исследования с OpenQuantum: 6 открытых рукописей и QwenQPU
+
+Этот же локальный процесс использовался для подготовки и проверки **6 полных рукописей с приложениями** в **[xi-zhao/OpenQuantum-papers](https://github.com/xi-zhao/OpenQuantum-papers)** (а также кода и бенчмарков **[QwenQPU](https://github.com/xi-zhao/QwenQPU)**).
+
+<a href="https://github.com/xi-zhao/QwenQPU"><img src="../images/readme/papers/qwenqpu-banner.gif" width="100%" alt="QwenQPU: 4 фиксированных слоя Qwen моделируют 6-кубитные схемы, 48 тестов с 4/48 до 48/48, макс. погрешность 1.42e-5 против Qiskit" /></a>
+
+- **[QwenQPU](https://github.com/xi-zhao/QwenQPU)**: 4 стандартных слоя Qwen с фиксированными весами выполняют 6-кубитную симуляцию вектора состояния; 48 фиксированных тестов выросли с **4/48 до 48/48**, макс. ошибка против Qiskit **1.42 × 10⁻⁵** ([PDF](https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/qwenqpu/paper/main.pdf)).
+- **Ещё 5 рукописей по квантовой физике** ([все 6 работ](https://github.com/xi-zhao/OpenQuantum-papers)): общая критическая кривая случайных квантовых кодов (ширина полосы 31.8% → 3.4%), спектр E₇ в цепочках Ридберга (отношения масс < 3%), диссипативные корреляторы Майораны (≤ 0.0983%), фермионные исключительные точки Лиувиллиана и обмен мод распада в открытых ансамблях Ридберга.
+
+<sub>Допущения и числовые границы указаны в каждой рукописи и не заменяют научное рецензирование.</sub>
+
+---
+
 <a id="why-openquantum"></a>
 
 ## Почему OpenQuantum
@@ -120,7 +148,7 @@ npm run demo:quantum-ground-state
 - **Широкий охват**: 122 зафиксированное окружение (110 Python, 9 Julia, 2 нативных, 1 Lean 4) и 49 исполняемых примеров алгоритмов (Qiskit, PennyLane, QuTiP, Stim, PyMatching, TeNPy, Mitiq, PyZX, OpenFermion, Lean 4 и др.).
 - **Измеренная скорость**: ускорение полных вызовов (**в 5,69 раза** в QuTiP, **в 5,09 раза** в PennyLane) с поэлементной проверкой точности.
 - **Проверяемая наука**: *научная приёмка* — вывод о научной достоверности результата на основе независимых проверок и полной прослеживаемости — строго отделена от факта завершения вызова инструмента.
-- **Открытость и мультихост**: единый плагин работает в **плагине Codex** и в **OpenQuantum Desktop / Web** с вашей моделью, поддерживающей Tool Calling (BYOM); собственный код распространяется под лицензией MIT.
+- **Открытость и мультихост**: единое ядро работает как **Плагин OQ (Skill Suite + CLI `oq.mjs`)** и как **OpenQuantum Desktop / Web** с вашей моделью, поддерживающей Tool Calling (BYOM); собственный код распространяется под лицензией MIT.
 
 
 <p align="center"><strong>▶ OpenQuantum за 78 секунд</strong></p>

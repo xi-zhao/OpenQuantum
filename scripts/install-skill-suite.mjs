@@ -43,7 +43,7 @@ if (isMainModule(import.meta.url)) {
   const options = parseInstallerArgs(process.argv.slice(2));
   if (options.help) {
     process.stdout.write(
-      "Usage: node scripts/install-skill-suite.mjs [--host codex|claude|opencode|antigravity|cursor|all] [--target <dir>] [--uninstall] [--no-build] [--dry-run]\n",
+      "Usage: node scripts/install-skill-suite.mjs [--host codex|claude|opencode|antigravity|cursor|auto|all] [--target <dir>] [--uninstall] [--no-build] [--dry-run]\n",
     );
     process.exit(0);
   }

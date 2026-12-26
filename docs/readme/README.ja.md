@@ -6,8 +6,8 @@
 </h1>
 
 <p align="center">
-  <strong>OpenQuantum — 信頼できる量子研究 AI を、ともに育てる。</strong><br />
-  <sub>量子研究の専門知を、一つの OpenQuantum に · Codex と Desktop に対応するオープンソース量子研究プラグイン＆ワークベンチ</sub>
+  <strong>OpenQuantum — コーディング AI を規律あるローカル仮想量子研究室に変える。</strong><br />
+  <sub>統一 2 形態：OQ プラグイン版（6 つの明示的スイッチ + ローカル CLI、Codex / Claude Code / OpenCode 対応）· OpenQuantum Desktop</sub>
 </p>
 
 <p align="center">
@@ -35,6 +35,7 @@
 
 <p align="center">
   <a href="#quick-start"><strong>クイックスタート ↗</strong></a> ·
+  <a href="#research-showcase">研究成果</a> ·
   <a href="#why-openquantum">選ばれる理由</a> ·
   <a href="#what-you-can-do">研究機能</a> ·
   <a href="#optimization-cases">実測最適化</a> ·
@@ -77,10 +78,22 @@
 
 6 つの明示的スイッチ（`oq-mode`・`grill`・`madscientists`・`lean-verify`・`literature-check`・`oq-setup`）とゼロ依存 CLI `oq.mjs` のみを公開し、Codex / Claude Code / OpenCode に常時コンテキスト 0 KB で組み込めます（[詳細ガイド](../integrations/SKILL_SUITE_AND_CLI.md)）：
 
-```bash
-git clone https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci
-npm run skill-suite:install -- --host all   # Codex / Claude Code / OpenCode へ導入（--dry-run で事前確認可）
+**最短導入（そのまま Claude Code / Codex / OpenCode に貼り付けて自動セットアップ）**：
+
+```text
+OpenQuantum OQ プラグイン版（6 つの研究スイッチ + ローカル CLI、常駐プロセスなし）を導入してください：
+git clone --depth 1 https://github.com/xi-zhao/OpenQuantum.git ~/.openquantum/repo && cd ~/.openquantum/repo && npm ci && npm run skill-suite:install -- --host auto
+完了後、読み取り専用の oq doctor を実行し、接続されたホストディレクトリを報告してください。
 ```
+
+**またはターミナルから 2 行で導入**（浅いクローン + `--host auto` で導入済みホストを自動検出）：
+
+```bash
+git clone --depth 1 https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci
+npm run skill-suite:install -- --host auto   # Codex / Claude Code / OpenCode / Cursor を自動検出（全対象は --host all、事前確認は --dry-run）
+```
+
+> 仮想量子研究室の 6 役割パイプライン：`/grill`（境界設計）→ `/madscientists`（反証アイデア）→ `/oq-mode`（202 機能ルーティング＆独立検証）→ `/literature-check`（公開全文逐語監査）→ `/lean-verify`（Lean 4.35 形式証明）· `/oq-setup`（環境点検＆完全アンインストール）
 
 <a id="desktop-installer"></a>
 
@@ -117,6 +130,21 @@ npm run demo:quantum-ground-state
 
 ---
 
+<a id="research-showcase"></a>
+
+## 研究実績：OpenQuantum で生まれた 6 編の公開論文と QwenQPU
+
+同じローカル研究ワークフローを用いて執筆・数値検証した **6 編の研究稿と補足資料** を **[xi-zhao/OpenQuantum-papers](https://github.com/xi-zhao/OpenQuantum-papers)** で公開しています（**[QwenQPU](https://github.com/xi-zhao/QwenQPU)** はコードと評価データも公開）。
+
+<a href="https://github.com/xi-zhao/QwenQPU"><img src="../images/readme/papers/qwenqpu-banner.gif" width="100%" alt="QwenQPU: 4 つの固定重み Qwen 層で 6 量子ビット回路をシミュレート、48 問中 4/48 から 48/48 へ向上、Qiskit 比最大誤差 1.42 × 10⁻⁵" /></a>
+
+- **[QwenQPU](https://github.com/xi-zhao/QwenQPU)**：4 つの固定重み標準 Qwen 層で 6 量子ビット状態ベクトル計算を実行。固定 48 テストで **4/48 → 48/48**、Qiskit 参照との最大確率誤差 **1.42 × 10⁻⁵**（[論文](https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/qwenqpu/paper/main.pdf)）。
+- **その他 5 編の量子物理研究稿**（[全 6 編を見る](https://github.com/xi-zhao/OpenQuantum-papers)）：ランダム量子符号の共通臨界曲線（境界幅 31.8% → 3.4%）、Rydberg 鎖の E₇ スペクトル（4 候補質量比誤差 < 3%）、散逸 Majorana 4 時相関（非エネルギー混入 ≤ 0.0983%）、フェルミオン Liouvillian 例外点、開放 Rydberg 系の減衰モード交換。
+
+<sub>各結論の前提条件と数値適用範囲はそれぞれの論文および補足資料に準拠し、査読の代替ではありません。</sub>
+
+---
+
 <a id="why-openquantum"></a>
 
 ## OpenQuantum が選ばれる理由
@@ -143,7 +171,7 @@ OpenQuantum は、オープンソースの専門ソフトウェア・論文手�
     </td>
     <td width="50%" valign="top">
       <strong>開放性 · 共有プラグイン＆マルチホスト</strong><br />
-      同一の専門機能を <strong>Codex プラグイン</strong>と <strong>OpenQuantum Desktop / Web</strong> の両方で利用可能。独自の Agent Runtime は作らず、Tool Calling 対応の任意のモデル（BYOM）が使えます。独自コードは MIT ライセンスです。
+      同一の専門機能を <strong>OQ プラグイン版（Skill スイート + <code>oq.mjs</code> CLI）</strong>と <strong>OpenQuantum Desktop / Web</strong> の両方で利用可能。独自の Agent Runtime は作らず、Tool Calling 対応の任意のモデル（BYOM）が使えます。独自コードは MIT ライセンスです。
     </td>
   </tr>
 </table>

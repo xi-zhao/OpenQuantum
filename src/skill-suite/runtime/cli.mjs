@@ -139,8 +139,8 @@ function usageText() {
     "  oq run <experiment> --input <request.json> --out <dir>",
     "  oq verify <experiment> --request <request.json> --result <dir|facts.json> [--offline] [--verification-out <file>]",
     "  oq doctor",
-    "  oq install [--host codex|claude|opencode|antigravity|cursor|all] [--target <dir>] [--source <skills-dir>] [--dry-run]",
-    "  oq uninstall [--host codex|claude|opencode|antigravity|cursor|all] [--target <dir>] [--dry-run]",
+    "  oq install [--host codex|claude|opencode|antigravity|cursor|auto|all] [--target <dir>] [--source <skills-dir>] [--dry-run]",
+    "  oq uninstall [--host codex|claude|opencode|antigravity|cursor|auto|all] [--target <dir>] [--dry-run]",
   ].join("\n") + "\n";
 }
 

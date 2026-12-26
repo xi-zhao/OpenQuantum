@@ -6,8 +6,8 @@
 </h1>
 
 <p align="center">
-  <strong>OpenQuantum — Building trustworthy AI for quantum research, together.</strong><br />
-  <sub>Unified dual-form delivery: OQ Plugin Edition (Standalone Skill Suite + Local CLI for Codex / Claude Code / OpenCode) · OpenQuantum Desktop</sub>
+  <strong>OpenQuantum — Turn your coding agent into a disciplined local virtual quantum research group.</strong><br />
+  <sub>Unified dual-form delivery: OQ Plugin Edition (6 Explicit Switches + Local CLI for Codex / Claude Code / OpenCode) · OpenQuantum Desktop</sub>
 </p>
 
 <p align="center">
@@ -35,7 +35,8 @@
 
 <p align="center">
   <a href="#quick-start"><strong>Quick Start ↗</strong></a> ·
-  <a href="#60-second-start">6 Switches</a> ·
+  <a href="#60-second-start">6 Lab Roles</a> ·
+  <a href="#research-showcase">Research Output</a> ·
   <a href="#why-openquantum">Why OpenQuantum</a> ·
   <a href="#what-you-can-do">Capabilities</a> ·
   <a href="#optimization-cases">Benchmarks</a> ·
@@ -84,19 +85,29 @@ One OpenQuantum research core, **two clean ways to install**. All scientific dep
 
 ### Option 1: OQ Plugin Edition (Skill Suite + Local CLI)
 
-**0 KB default context overhead when idle**—exposes only **6 explicit top-level Skills** (`oq-mode`, `grill`, `madscientists`, `lean-verify`, `literature-check`, `oq-setup`, all marked `disable-model-invocation: true`) plus the zero-dependency `oq.mjs` CLI (202 bilingual capabilities, 110 pinned environment locks, and 4 read-only verifiers), fully replacing the legacy Codex settings-UI plugin:
+**0 KB default context overhead when idle**—exposes only **6 explicit top-level Skills** (`oq-mode`, `grill`, `madscientists`, `lean-verify`, `literature-check`, `oq-setup`, all marked `disable-model-invocation: true`) plus the zero-dependency `oq.mjs` CLI (202 bilingual capabilities, 110 pinned environment locks, and 4 read-only verifiers), fully replacing the legacy Codex settings-UI plugin.
+
+**Fastest setup — paste this directly into Claude Code, Codex, or OpenCode and let your agent install and verify itself** (requires Node.js 24+):
+
+```text
+Install the OpenQuantum OQ Plugin Edition (6 explicit research switches + local CLI, zero daemon):
+run git clone --depth 1 https://github.com/xi-zhao/OpenQuantum.git ~/.openquantum/repo && cd ~/.openquantum/repo && npm ci && npm run skill-suite:install -- --host auto
+Then run a read-only `oq doctor` check and report which host directories were configured.
+```
+
+**Or run two terminal commands directly** (shallow clone + `--host auto` detects the coding agents already on your machine):
 
 ```bash
-git clone https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci
-npm run skill-suite:install -- --host all              # Installs into Codex / Claude Code / OpenCode
-# Add --dry-run to preview paths; remove cleanly anytime with npm run skill-suite:uninstall -- --host all
+git clone --depth 1 https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci
+npm run skill-suite:install -- --host auto             # Auto-detects Codex / Claude Code / OpenCode / Cursor (use --host all for every host, --dry-run to preview)
+# Clean uninstall anytime: npm run skill-suite:uninstall -- --host auto
 ```
 
 Restart or start a new chat to invoke the switches directly, or query the catalog from any terminal:
 
 ```bash
-OQ="$HOME/.agents/skills/oq-mode/scripts/oq.mjs"
-node "$OQ" inspect --list
+OQ="$HOME/.agents/skills/oq-mode/scripts/oq.mjs"       # Claude-only installs live at ~/.claude/skills/oq-mode/scripts/oq.mjs
+node "$OQ" doctor
 node "$OQ" inspect --search "quantum error correction"
 ```
 
@@ -132,13 +143,21 @@ Web and source Desktop share `.openquantum/dsh`; stop the running process before
 
 <a id="60-second-start"></a>
 
-### First 60 Seconds After Install (6 Explicit Switches & Zero-Key Check)
+### Your Virtual Quantum Research Group: 6 Explicit Roles & 60-Second Start
+
+Never let one unconstrained AI design the model, write the simulation, and declare its own answer right. OpenQuantum splits research into **6 explicit specialist roles that hand artifacts forward**, backed on demand by 202 capabilities and 122 pinned environments:
+
+```text
+Scope /grill ──▶ Stress-Test /madscientists ──▶ Run & Verify /oq-mode ──▶ Audit Citations /literature-check ──▶ Machine Proof /lean-verify
+                                                         ▲
+                                       Read-Only Doctor & Isolated Envs /oq-setup
+```
 
 <table>
   <tr>
     <td align="center" width="33.3%" valign="top">
       <img src="../images/readme/launch-collapse-6modes.gif" width="100%" alt="Progressive disclosure animation: 202 capabilities and 122 pinned environments behind 6 explicit switches with 0 KB default context" /><br />
-      <strong>0 KB Idle Context · 6 Switches</strong><br />
+      <strong>0 KB Idle Context · 6 Lab Roles</strong><br />
       <sub>202 bilingual capabilities on demand</sub>
     </td>
     <td align="center" width="33.3%" valign="top">
@@ -155,19 +174,19 @@ Web and source Desktop share `.openquantum/dsh`; stop the running process before
 </table>
 
 <p align="center">
-  <sub>The three GIFs above are conceptual workflow illustrations, not live run captures or scientific acceptance evidence; measured benchmarks and actual workbench UI appear below.</sub>
+  <sub>The three GIFs above are conceptual workflow illustrations, not live run captures or scientific acceptance evidence; published research outputs and measured benchmarks appear below.</sub>
 </p>
 
 **Best 60-second first task (zero heavy scientific dependencies):** Open a new chat and try `/literature-check` on a real introduction paragraph (verifies metadata, compares open full text verbatim, and honestly flags paywalled papers) or `/grill` before your next coding task (silent read-only repo scan + one round of numbered choices with recommended defaults).
 
-| Switch | What It Does | Ready Without Heavy SDKs |
-| --- | --- | :---: |
-| `/oq-mode` | Route across 202 capabilities, 5s small-system smoke check, SHA-256 local ledger, read-only verification | CLI routing & exact density-matrix audit ready |
-| `/grill` | 1-minute pre-flight alignment: silent repo scan, one round of defaults-backed choices, local decision notes | Yes |
-| `/madscientists` | Step 0 physics & compute hard bounds, premise inversion, cross-disciplinary tools, 10-min falsification test | Yes |
-| `/literature-check` | CrossRef / OpenAlex / arXiv verification, open full-text verbatim diff, honest paywall bucketing | Yes |
-| `/lean-verify` | Pinned Lean 4.35 / mathlib / physlib template, AI drafting, compiler pass + `#print axioms` audit | Installs Lean on demand |
-| `/oq-setup` | Read-only `oq doctor`, `--dry-run` preview, isolated directories (never touches Conda), one-command uninstall | Yes |
+| Switch | Virtual Lab Role | Responsibility & Handoff Artifact | Ready Without Heavy SDKs |
+| --- | --- | --- | :---: |
+| `/grill` | **Scope & Spec Advisor** | 1-minute silent repo scan + one round of defaults-backed choices, saving `DECISION.md` & `CONVENTIONS.md` across hosts | Yes |
+| `/madscientists` | **Falsification Partner** | Step 0 physics & compute hard bounds, premise inversion, cross-disciplinary transfer, 10-min falsification test | Yes |
+| `/oq-mode` | **Computational Physicist & Checker** | Route across 202 capabilities, 5s small-system smoke check, SHA-256 local ledger, independent read-only verification | CLI routing & exact density-matrix audit ready |
+| `/literature-check` | **Citation Fact-Checker** | CrossRef / OpenAlex / arXiv existence check, open full-text verbatim diff, honest paywall bucketing | Yes |
+| `/lean-verify` | **Formal Proof Reviewer** | Pinned Lean 4.35 / mathlib / physlib template, AI drafting, compiler pass + mandatory `#print axioms` audit | Installs Lean on demand |
+| `/oq-setup` | **Lab Environment Steward** | Read-only `oq doctor`, `--dry-run` preview, isolated directories (never touches Conda), one-command clean uninstall | Yes |
 
 <a id="no-model-key-needed-recompute-a-fixed-case"></a>
 
@@ -218,6 +237,46 @@ examples/quantum-algorithms/.venv/bin/python examples/quantum-algorithms/run.py 
 Add optional groups (`pennylane`, `gradients`, `tensor`, `chemistry`) on demand. See the [algorithm examples guide](../../examples/quantum-algorithms/README.md).
 
 </details>
+
+---
+
+<a id="research-showcase"></a>
+
+## Built with OpenQuantum: 6 Public Research Manuscripts & QwenQPU
+
+OpenQuantum is not just a wrapper library—we use this exact local workflow for our own research. **Six full manuscripts**, complete with English PDFs, supplements, and reproducibility records, are public in **[xi-zhao/OpenQuantum-papers](https://github.com/xi-zhao/OpenQuantum-papers)** (alongside the standalone **[QwenQPU](https://github.com/xi-zhao/QwenQPU)** model-layer implementation and evaluation dataset).
+
+### Featured Research
+
+<a href="https://github.com/xi-zhao/QwenQPU"><img src="../images/readme/papers/qwenqpu-banner.gif" width="100%" alt="QwenQPU banner: four fixed-weight standard Qwen layers execute 6-qubit statevector simulation, raising 48 fixed tests from 4/48 to 48/48 with 1.42e-5 max probability error vs Qiskit" /></a>
+
+- **[QwenQPU · Compiling a Quantum Circuit Simulator into Qwen Weights](https://github.com/xi-zhao/QwenQPU)**: Four fixed-weight standard Qwen layers run 6-qubit statevector simulation (complex amplitude updates and measurement probabilities). Enabling the executor on the same model raises 48 fixed tests from **4/48 to 48/48**, with **1.42 × 10⁻⁵** max absolute probability error against Qiskit ([Paper & Appendix](https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/qwenqpu/paper/main.pdf) · [Code & Benchmarks](https://github.com/xi-zhao/QwenQPU)).
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/prl-distinguishability/paper.pdf"><img src="../images/readme/papers/random-code-banner.gif" width="100%" alt="Random Quantum Codes banner: classical message recovery and entanglement recovery share one analytic band converging to a common Gaussian critical curve" /></a><br />
+      <strong>Random Quantum Codes · One Critical Curve</strong><br />
+      <sub>Common finite-blocklength bounds for classical message readout and entanglement recovery under Pauli noise; band width narrows from <strong>~31.8 to 3.4 percentage points</strong> · <a href="https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/prl-distinguishability/paper.pdf">Paper</a> · <a href="https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/prl-distinguishability/supplement.pdf">Supplement</a></sub>
+    </td>
+    <td width="50%" valign="top">
+      <a href="https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/e7-rydberg-prl/paper/e7_rydberg.pdf"><img src="../images/readme/papers/rydberg-e7-banner.gif" width="100%" alt="Rydberg Chain E7 Spectrum banner: uniform and staggered probes locate four low-energy E7 candidates on a 36-atom chain" /></a><br />
+      <strong>Rydberg Chain E₇ Spectrum · Two Probes, Four Candidates</strong><br />
+      <sub>Four low-energy peak mass ratios match E₇ predictions within <strong>3%</strong> in the strict blockade window, with 36-atom finite-size convergence checks · <a href="https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/e7-rydberg-prl/paper/e7_rydberg.pdf">Paper</a> · <a href="https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/e7-rydberg-prl/paper/e7_rydberg_supplement.pdf">Supplement</a></sub>
+    </td>
+  </tr>
+</table>
+
+| Manuscript | Key Verified Result | Public Artifacts |
+| --- | --- | --- |
+| **QwenQPU · Quantum Circuit Execution in Qwen** | 4 fixed-weight layers simulate 6-qubit circuits; **4/48 → 48/48** tests, **1.42 × 10⁻⁵** max diff vs. Qiskit | [Paper](https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/qwenqpu/paper/main.pdf) · [Code Repo](https://github.com/xi-zhao/QwenQPU) |
+| **Random Quantum Codes · Shared Critical Curve** | Common finite-blocklength bounds for classical & quantum recovery; critical band shrinks from 31.8% to 3.4% | [Paper](https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/prl-distinguishability/paper.pdf) · [Supplement](https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/prl-distinguishability/supplement.pdf) |
+| **Rydberg Chain E₇ Spectrum** | 36-atom dual-probe spectroscopy; 4 candidate mass ratios within **3%** of E₇ predictions | [Paper](https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/e7-rydberg-prl/paper/e7_rydberg.pdf) · [Supplement](https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/e7-rydberg-prl/paper/e7_rydberg_supplement.pdf) |
+| **Dissipative Majorana Four-Time Correlators** | Short-time fermion pairs isolate the energy relaxation mode; non-energy contamination **≤ 0.0983%** across 18 systems | [Paper](https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/prl-dissipative-syk/paper/main.pdf) · [Supplement](https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/prl-dissipative-syk/paper/supplement.pdf) |
+| **Fermionic Liouvillian Exceptional Points** | Same initial state yields distinct decay rates (1.679γ vs. 1.118γ) for particle number vs. mode imbalance | [Paper](https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/prl-highorder-ep/paper/manuscript.pdf) · [Supplement](https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/prl-highorder-ep/paper/supplement.pdf) |
+| **Open Rydberg Decay-Mode Switching** | 48-atom comparison shows single-mode weight shift (~8.5 × 10⁻⁴) exceeds full-density difference (~1.9 × 10⁻⁶) by ~450× | [Paper](https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/prl-chiral-switching/paper/main.pdf) · [Supplement](https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/prl-chiral-switching/paper/supplement.pdf) |
+
+<sub>All six manuscripts and supplements are public in [xi-zhao/OpenQuantum-papers](https://github.com/xi-zhao/OpenQuantum-papers). They document real research and numerical verification records produced with OpenQuantum workflows; assumptions, numerical ranges, and derivations are governed by each paper and do not substitute for peer review.</sub>
 
 ---
 

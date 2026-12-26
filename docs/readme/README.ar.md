@@ -6,8 +6,8 @@
 </h1>
 
 <p align="center">
-  <strong>OpenQuantum — نبني معًا ذكاءً اصطناعيًا موثوقًا للبحث الكمي.</strong><br />
-  <sub>خبرات البحث الكمي مجتمعة في OpenQuantum واحد · إضافة وبيئة عمل بحثية مفتوحة المصدر لـ Codex وDesktop</sub>
+  <strong>OpenQuantum — يحوّل وكيل البرمجة لديك إلى مجموعة بحث كمي افتراضية محلية ومنضبطة.</strong><br />
+  <sub>تسليم ثنائي موحد: إصدار إضافة OQ (6 مفاتيح + CLI محلي لـ Codex / Claude Code / OpenCode) · OpenQuantum Desktop</sub>
 </p>
 
 <p align="center">
@@ -35,6 +35,7 @@
 
 <p align="center">
   <a href="#quick-start"><strong>البدء السريع ↗</strong></a> ·
+  <a href="#research-showcase">الأبحاث</a> ·
   <a href="#why-openquantum">لماذا OpenQuantum</a> ·
   <a href="#what-you-can-do">الوظائف</a> ·
   <a href="#optimization-cases">التحسينات المقيسة</a> ·
@@ -73,10 +74,22 @@
 
 يكشف فقط **6 مفاتيح صريحة** (`oq-mode` و`grill` و`madscientists` و`lean-verify` و`literature-check` و`oq-setup`) وأداة CLI `oq.mjs` بلا اعتمادات وبحمل سياق 0 KB في الخمول داخل Codex وClaude Code وOpenCode ([الدليل الكامل](../integrations/SKILL_SUITE_AND_CLI.md)):
 
-```bash
-git clone https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci
-npm run skill-suite:install -- --host all   # التثبيت في Codex / Claude Code / OpenCode (أضف --dry-run للمعاينة)
+**أسرع طريقة تثبيت (الصق هذا الطلب مباشرة في Claude Code أو Codex أو OpenCode)**:
+
+```text
+ثبّت إصدار إضافة OpenQuantum OQ (6 مفاتيح بحثية + CLI محلي بلا خدمة خلفية):
+نفّذ git clone --depth 1 https://github.com/xi-zhao/OpenQuantum.git ~/.openquantum/repo && cd ~/.openquantum/repo && npm ci && npm run skill-suite:install -- --host auto
+ثم شغّل فحص `oq doctor` للقراءة فقط وأخبرني بمسارات المضيفين التي تم توصيلها.
 ```
+
+**أو نفّذ سطرين في الطرفية** (استنساخ سطحي + `--host auto` لاكتشاف المضيفين المثبّتين تلقائيًا):
+
+```bash
+git clone --depth 1 https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci
+npm run skill-suite:install -- --host auto   # يكتشف Codex / Claude Code / OpenCode / Cursor تلقائيًا (--host all للجميع، --dry-run للمعاينة)
+```
+
+> مسار الأدوار البحثية الستة: `/grill` (تحديد النطاق) → `/madscientists` (اختبار التفنيد) → `/oq-mode` (202 قدرة وتحقق مستقل) → `/literature-check` (تدقيق النصوص المفتوحة حرفيًا) → `/lean-verify` (براهين Lean 4.35) · `/oq-setup` (فحص البيئة والإزالة)
 
 <a id="desktop-installer"></a>
 
@@ -111,6 +124,21 @@ npm run demo:quantum-ground-state
 
 ---
 
+<a id="research-showcase"></a>
+
+## أبحاث أُنتجت باستخدام OpenQuantum: 6 مخطوطات عامة وQwenQPU
+
+استُخدم هذا المسار المحلي نفسه لإنتاج والتحقق من **6 مخطوطات بحثية كاملة مع ملاحقها** في **[xi-zhao/OpenQuantum-papers](https://github.com/xi-zhao/OpenQuantum-papers)** (إلى جانب الشيفرة والقياسات لـ **[QwenQPU](https://github.com/xi-zhao/QwenQPU)**).
+
+<a href="https://github.com/xi-zhao/QwenQPU"><img src="../images/readme/papers/qwenqpu-banner.gif" width="100%" alt="QwenQPU: أربع طبقات Qwen بأوزان ثابتة تحاكي دوائر 6 كيوبت، لترتفع الاختبارات من 4/48 إلى 48/48 بخطأ أقصى 1.42e-5 مقارنة بـ Qiskit" /></a>
+
+- **[QwenQPU](https://github.com/xi-zhao/QwenQPU)**: أربع طبقات Qwen قياسية بأوزان ثابتة تنفذ محاكاة متجه الحالة لـ 6 كيوبت؛ ارتفع اجتياز 48 اختبارًا ثابتًا من **4/48 إلى 48/48** بخطأ أقصى **1.42 × 10⁻⁵** مقارنة بـ Qiskit ([PDF](https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/qwenqpu/paper/main.pdf)).
+- **5 مخطوطات فيزياء كمية إضافية** ([عرض الكل](https://github.com/xi-zhao/OpenQuantum-papers)): المنحنى الحرج المشترك للشيفرات الكمية العشوائية (تضييق النطاق 31.8% ← 3.4%)، طيف E₇ لسلاسل Rydberg (نسب الكتلة ضمن 3%)، ارتباطات Majorana المبدِّدة (≤ 0.0983%)، النقاط الاستثنائية الفرميونية، وتبادل أنماط الاضمحلال في تجمعات Rydberg المفتوحة.
+
+<sub>تخضع الفرضيات والحدود العددية لكل مخطوطة وملحق، ولا تُعد بديلًا عن التحكيم العلمي.</sub>
+
+---
+
 <a id="why-openquantum"></a>
 
 ## لماذا OpenQuantum
@@ -120,7 +148,7 @@ npm run demo:quantum-ground-state
 - **تغطية شاملة**: 122 بيئة مثبتة (110 Python، 9 Julia، 2 أصلية، 1 Lean 4) و49 مثالًا قابلًا للتشغيل للخوارزميات الكمية (Qiskit وPennyLane وQuTiP وStim وPyMatching وTeNPy وMitiq وPyZX وOpenFermion وLean 4 وغيرها).
 - **أداء مقيس وقابل للتحقق**: تسريع الاستدعاء الكامل (**5.69×** في QuTiP و**5.09×** في PennyLane) مع تحقق دقيق لكل نقطة.
 - **علم قابل للتدقيق**: يُعرَّف *القبول العلمي* بأنه التوصل إلى موثوقية علمية للنتيجة استنادًا إلى فحوص مستقلة وسلسلة مصدر كاملة، ويظل منفصلًا تمامًا عن مجرد اكتمال تنفيذ أداة.
-- **مفتوح ومتعدد المضيفين**: تعمل الإضافة نفسها داخل **إضافة Codex** و**OpenQuantum Desktop / Web** مع أي نموذج يدعم Tool Calling (BYOM)، وبترخيص MIT للشيفرة الأصلية.
+- **مفتوح ومتعدد المضيفين**: يغذي النواة المشتركة كلًا من **إضافة OQ (حزمة Skill + CLI `oq.mjs`)** و**OpenQuantum Desktop / Web** مع أي نموذج يدعم Tool Calling (BYOM)، وبترخيص MIT للشيفرة الأصلية.
 
 
 <p align="center"><strong>▶ تعرّف على OpenQuantum في 78 ثانية</strong></p>

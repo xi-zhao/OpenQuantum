@@ -6,8 +6,8 @@
 </h1>
 
 <p align="center">
-  <strong>OpenQuantum — 함께 만드는 신뢰할 수 있는 양자 연구 AI.</strong><br />
-  <sub>양자 연구의 전문 지식을 하나의 OpenQuantum에 · Codex와 Desktop을 지원하는 오픈 소스 양자 연구 플러그인 및 워크벤치</sub>
+  <strong>OpenQuantum — 코딩 AI를 규율 있는 로컬 가상 양자 연구실로 바꿉니다.</strong><br />
+  <sub>통합 2가지 형태: OQ 플러그인 버전(6개 명시적 스위치 + 로컬 CLI, Codex / Claude Code / OpenCode 지원) · OpenQuantum Desktop</sub>
 </p>
 
 <p align="center">
@@ -35,6 +35,7 @@
 
 <p align="center">
   <a href="#quick-start"><strong>빠른 시작 ↗</strong></a> ·
+  <a href="#research-showcase">연구 성과</a> ·
   <a href="#why-openquantum">선택 이유</a> ·
   <a href="#what-you-can-do">연구 기능</a> ·
   <a href="#optimization-cases">실측 최적화</a> ·
@@ -73,10 +74,22 @@
 
 6개의 명시적 스위치(`oq-mode`, `grill`, `madscientists`, `lean-verify`, `literature-check`, `oq-setup`)와 무의존 CLI `oq.mjs`만 노출하여 Codex / Claude Code / OpenCode에 유휴 컨텍스트 0 KB로 연결합니다([상세 가이드](../integrations/SKILL_SUITE_AND_CLI.md)):
 
-```bash
-git clone https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci
-npm run skill-suite:install -- --host all   # Codex / Claude Code / OpenCode 연동 (--dry-run 미리보기 가능)
+**가장 빠른 설치(Claude Code / Codex / OpenCode에 그대로 붙여 넣어 자동 설치)**:
+
+```text
+OpenQuantum OQ 플러그인 버전(6개 연구 스위치 + 로컬 CLI, 상주 프로세스 없음)을 설치해 주세요:
+git clone --depth 1 https://github.com/xi-zhao/OpenQuantum.git ~/.openquantum/repo && cd ~/.openquantum/repo && npm ci && npm run skill-suite:install -- --host auto
+설치 후 읽기 전용 oq doctor 점검을 실행하고 연결된 호스트 경로를 알려주세요.
 ```
+
+**또는 터미널에서 두 줄로 직접 설치**(얕은 클론 + `--host auto`로 설치된 호스트 자동 감지):
+
+```bash
+git clone --depth 1 https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci
+npm run skill-suite:install -- --host auto   # Codex / Claude Code / OpenCode / Cursor 자동 감지 (전체는 --host all, 미리보기는 --dry-run)
+```
+
+> 가상 양자 연구실 6역할 파이프라인: `/grill`(범위 정렬) → `/madscientists`(반증 실험) → `/oq-mode`(202개 기능 라우팅·독립 검증) → `/literature-check`(공개 전문 대조) → `/lean-verify`(Lean 4.35 형식 증명) · `/oq-setup`(환경 진단·제거)
 
 <a id="desktop-installer"></a>
 
@@ -111,6 +124,21 @@ npm run demo:quantum-ground-state
 
 ---
 
+<a id="research-showcase"></a>
+
+## 연구 성과: OpenQuantum으로 완성한 6편의 공개 논문과 QwenQPU
+
+이 로컬 연구 워크플로로 작성·검증한 **6편의 연구 원고와 부록**을 **[xi-zhao/OpenQuantum-papers](https://github.com/xi-zhao/OpenQuantum-papers)**에 공개했습니다(**[QwenQPU](https://github.com/xi-zhao/QwenQPU)** 코드·벤치마크 포함).
+
+<a href="https://github.com/xi-zhao/QwenQPU"><img src="../images/readme/papers/qwenqpu-banner.gif" width="100%" alt="QwenQPU: 4개의 고정 가중치 Qwen 레이어로 6큐비트 회로 시뮬레이션, 48문항 4/48에서 48/48로 향상, Qiskit 대비 최대 오차 1.42 × 10⁻⁵" /></a>
+
+- **[QwenQPU](https://github.com/xi-zhao/QwenQPU)**: 고정 가중치 Qwen 4개 레이어로 6큐비트 상태벡터 시뮬레이션을 실행. 48개 고정 테스트 **4/48 → 48/48**, Qiskit 대비 최대 확률 오차 **1.42 × 10⁻⁵**([논문](https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/qwenqpu/paper/main.pdf)).
+- **양자 물리 연구 원고 5편**([전체 보기](https://github.com/xi-zhao/OpenQuantum-papers)): 랜덤 양자 부호 공통 임계 곡선(경계폭 31.8% → 3.4%), Rydberg 사슬 E₇ 스펙트럼(후보 질량비 오차 < 3%), 소산 Majorana 4시점 상관함수(비에너지 오염 ≤ 0.0983%), 페르미온 Liouvillian 예외점, 개방 Rydberg 감쇠 모드 교환.
+
+<sub>각 결과의 가정과 수치 범위는 개별 논문 및 부록을 따르며 동료 심사를 대체하지 않습니다.</sub>
+
+---
+
 <a id="why-openquantum"></a>
 
 ## 왜 OpenQuantum인가
@@ -135,7 +163,7 @@ npm run demo:quantum-ground-state
     </td>
     <td width="50%" valign="top">
       <strong>개방형 멀티 호스트 · BYOM</strong><br />
-      동일한 공유 플러그인으로 <strong>Codex 플러그인</strong>과 <strong>OpenQuantum Desktop / Web</strong>을 모두 지원합니다. Tool Calling 지원 모델을 자유롭게 연결할 수 있으며 자체 코드는 MIT 라이선스입니다.
+      동일한 공유 코어로 <strong>OQ 플러그인 버전(Skill 스위트 + <code>oq.mjs</code> CLI)</strong>과 <strong>OpenQuantum Desktop / Web</strong>을 모두 지원합니다. Tool Calling 지원 모델을 자유롭게 연결할 수 있으며 자체 코드는 MIT 라이선스입니다.
     </td>
   </tr>
 </table>

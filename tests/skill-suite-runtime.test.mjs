@@ -18,6 +18,7 @@ import {
   resolvePythonLaunch,
 } from "../src/skill-suite/runtime/env-store.mjs";
 import {
+  detectAvailableHosts,
   inspectInstalledHosts,
   installSkillSuite,
   OPENQUANTUM_OPENAI_YAML_SIGNATURE,
@@ -1571,6 +1572,83 @@ test("oq install and uninstall: 6-skill copy, retired pruning, third-party prese
     /Refusing to operate through symbolic link/,
   );
   assert.ok(await fs.stat(path.join(atomicHome, ".agents/skills/oq-mode/SKILL.md")));
+});
+
+test("oq install and uninstall --host auto detects present hosts safely and falls back to shared .agents/skills", async (t) => {
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "oq-runtime-auto-host-"));
+  t.after(() => fs.rm(tmp, { recursive: true, force: true }));
+
+  const sourceSuite = path.join(tmp, "source-skills");
+  for (const skillId of SUITE_TOP_LEVEL_SKILLS) {
+    await fs.mkdir(path.join(sourceSuite, skillId, "agents"), { recursive: true });
+    await fs.writeFile(path.join(sourceSuite, skillId, "SKILL.md"), `# ${skillId}\n`, "utf8");
+    await fs.writeFile(
+      path.join(sourceSuite, skillId, "agents/openai.yaml"),
+      `${OPENQUANTUM_OPENAI_YAML_SIGNATURE} from SKILL.md. Do not edit.\npolicy:\n  allow_implicit_invocation: false\n`,
+      "utf8",
+    );
+  }
+  const sourceModeRoot = path.join(sourceSuite, "oq-mode");
+  await fs.mkdir(path.join(sourceModeRoot, "assets/envs"), { recursive: true });
+  await fs.writeFile(path.join(sourceModeRoot, "assets/envs/manifest.json"), JSON.stringify({ schemaVersion: 1, environments: {} }));
+  await fs.writeFile(path.join(sourceModeRoot, "assets/catalog.json"), JSON.stringify({ schemaVersion: 1, entries: [] }));
+
+  // 1. Fresh home with no agent directories falls back to ~/.agents/skills without creating .claude or .cursor.
+  const emptyHome = path.join(tmp, "empty-home");
+  await fs.mkdir(emptyHome, { recursive: true });
+  assert.deepEqual(detectAvailableHosts({ homeDir: emptyHome }), []);
+  const emptyRes = await installSkillSuite({ sourceSkillsRoot: sourceSuite, hosts: ["auto"], homeDir: emptyHome });
+  assert.equal(emptyRes.targets.length, 1);
+  assert.equal(emptyRes.targets[0].dir, path.join(emptyHome, ".agents/skills"));
+  await assert.rejects(fs.stat(path.join(emptyHome, ".claude")));
+  await assert.rejects(fs.stat(path.join(emptyHome, ".cursor")));
+
+  // 2. Claude-only home installs strictly to ~/.claude/skills.
+  const claudeOnlyHome = path.join(tmp, "claude-only-home");
+  await fs.mkdir(path.join(claudeOnlyHome, ".claude"), { recursive: true });
+  assert.deepEqual(detectAvailableHosts({ homeDir: claudeOnlyHome }), ["claude"]);
+  const claudeRes = await installSkillSuite({ sourceSkillsRoot: sourceSuite, hosts: ["auto"], homeDir: claudeOnlyHome });
+  assert.equal(claudeRes.targets.length, 1);
+  assert.equal(claudeRes.targets[0].dir, path.join(claudeOnlyHome, ".claude/skills"));
+  await assert.rejects(fs.stat(path.join(claudeOnlyHome, ".agents")));
+  await assert.rejects(fs.stat(path.join(claudeOnlyHome, ".cursor")));
+
+  // 3. Mixed home (.codex + .claude) installs to both roots via CLI --host auto, leaves .cursor untouched, and uninstalls cleanly.
+  const mixedHome = path.join(tmp, "mixed-home");
+  await fs.mkdir(path.join(mixedHome, ".codex"), { recursive: true });
+  await fs.mkdir(path.join(mixedHome, ".claude"), { recursive: true });
+  const installIo = makeBuffers();
+  assert.equal(await runCli(["install", "--host", "auto"], {
+    skillRoot: sourceModeRoot, homeDir: mixedHome, cwd: tmp, stdout: installIo.stdout, stderr: installIo.stderr,
+  }), 0, installIo.err);
+  const installOut = JSON.parse(installIo.out);
+  assert.deepEqual(
+    installOut.targets.map((item) => item.dir).sort(),
+    [path.join(mixedHome, ".agents/skills"), path.join(mixedHome, ".claude/skills")].sort(),
+  );
+  await assert.rejects(fs.stat(path.join(mixedHome, ".cursor")));
+
+  const uninstallIo = makeBuffers();
+  assert.equal(await runCli(["uninstall", "--host", "auto"], {
+    skillRoot: sourceModeRoot, homeDir: mixedHome, cwd: tmp, stdout: uninstallIo.stdout, stderr: uninstallIo.stderr,
+  }), 0, uninstallIo.err);
+  assert.deepEqual(await fs.readdir(path.join(mixedHome, ".agents/skills")), []);
+  assert.deepEqual(await fs.readdir(path.join(mixedHome, ".claude/skills")), []);
+
+  // 4. OpenCode (.config/opencode) + Cursor (.cursor) detected cleanly; symlinked .claude is ignored by auto-detection.
+  const symHome = path.join(tmp, "sym-auto-home");
+  const symTarget = path.join(tmp, "sym-target-outside");
+  await fs.mkdir(symTarget, { recursive: true });
+  await fs.mkdir(path.join(symHome, ".config/opencode"), { recursive: true });
+  await fs.mkdir(path.join(symHome, ".cursor"), { recursive: true });
+  await fs.symlink(symTarget, path.join(symHome, ".claude"));
+  assert.deepEqual(detectAvailableHosts({ homeDir: symHome }), ["opencode", "cursor"]);
+  const symRes = await installSkillSuite({ sourceSkillsRoot: sourceSuite, hosts: ["auto"], homeDir: symHome });
+  assert.deepEqual(
+    symRes.targets.map((item) => item.dir).sort(),
+    [path.join(symHome, ".agents/skills"), path.join(symHome, ".cursor/skills")].sort(),
+  );
+  assert.deepEqual(await fs.readdir(symTarget), []);
 });
 
 test("acquirePrepareLock paused stale-lock recovery cannot evict a newer live holder", async (t) => {

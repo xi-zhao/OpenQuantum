@@ -1,5 +1,15 @@
 # README 图片说明
 
+## 2026-12 代表研究产出横幅（来自 OpenQuantum-papers）
+
+| 图片 | 内容与来源 |
+| --- | --- |
+| [QwenQPU 横幅](readme/papers/qwenqpu-banner.gif) | 1440 × 440 动图（约 90 KB），原字节复制自公开仓库 `xi-zhao/OpenQuantum-papers`（`assets/qwenqpu-banner.gif`），展示四个固定权重标准 Qwen 层执行六比特态矢量模拟的线路指令、振幅地址与概率读出。 |
+| [随机量子码横幅](readme/papers/random-code-banner.gif) | 1440 × 440 动图（约 125 KB），原字节复制自 `xi-zhao/OpenQuantum-papers`（`assets/random-code-banner.gif`），展示经典消息恢复与量子纠缠恢复同时收敛至同一高斯极限的解析界带。 |
+| [Rydberg 链 E₇ 谱横幅](readme/papers/rydberg-e7-banner.gif) | 1440 × 440 动图（约 115 KB），原字节复制自 `xi-zhao/OpenQuantum-papers`（`assets/rydberg-e7-banner.gif`），展示 36 原子双通道探针谱与四条 E₇ 候选谱线及浅束缚态结合能分析。 |
+
+三张动图仅作研究内容可视化索引，完整推导、数值边界与补充材料以 [xi-zhao/OpenQuantum-papers](https://github.com/xi-zhao/OpenQuantum-papers) 与 [xi-zhao/QwenQPU](https://github.com/xi-zhao/QwenQPU) 对应稿件为准，不替代同行评审。
+
 ## 2026-12-22 DSH 本地工作台与量子组件分类设置
 
 | 图片 | 实际显示 |

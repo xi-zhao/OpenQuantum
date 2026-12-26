@@ -82,7 +82,8 @@ function move(element, frames, options) {
 if (!reduceMotion.matches && "IntersectionObserver" in window) {
   const entranceTargets = document.querySelectorAll(
     ".hero h1, .hero-description, .hero-actions, .hero-note, .hero-next, " +
-    ".suite-gif-card, .switch-card, " +
+    ".suite-gif-card, .role-flow, .switch-card, " +
+    ".paper-hero-card, .paper-card, .paper-mini-card, " +
     ".intro-statement > *, .index-intro, .project-column, .index-note, " +
     ".section-opening > *, .case-switch, .benchmark-numbers, .case-result, .result-figure, " +
     ".workspace-heading > *, .workspace-story > div, .workspace-panel figure, " +

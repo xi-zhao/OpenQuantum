@@ -89,7 +89,8 @@ for (const { id } of languages) {
       for (const match of matches) assert.equal(Number(match[1]), expected[index], `${filename}: stale count in ${match[0]}`);
     }
     const release = "https://github.com/xi-zhao/OpenQuantum";
-    assert.ok(markdown.includes("npm run skill-suite:install -- --host all"), `${filename}: missing OQ Plugin install command`);
+    assert.ok(markdown.includes("npm run skill-suite:install -- --host auto"), `${filename}: missing OQ Plugin --host auto install command`);
+    assert.ok(markdown.includes("https://github.com/xi-zhao/OpenQuantum-papers"), `${filename}: missing OpenQuantum-papers showcase link`);
     assert.ok(markdown.includes(`${release}/releases/tag/v${version}`), `${filename}: missing Desktop release tag`);
     assert.ok(markdown.includes(`${release}/releases/download/v${version}/OpenQuantum-${version}-macOS-arm64.dmg`), `${filename}: missing Desktop DMG URL`);
     assert.doesNotMatch(markdown, /CODEX_AGENT_INSTALL\.md|codex-install\.zip|\/releases\/tag\/codex-v/i, `${filename}: retired Codex settings plugin install must not appear`);

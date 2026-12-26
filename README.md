@@ -6,8 +6,8 @@
 </h1>
 
 <p align="center">
-  <strong>OpenQuantum — 共建可信的量子科研智能</strong><br />
-  <sub>统一双形态交付：OQ 插件版（独立 Skill 套件 + 本地 CLI，适配 Codex / Claude Code / OpenCode）· OpenQuantum Desktop 桌面客户端</sub>
+  <strong>OpenQuantum — 把你的 AI 助手变成一支守纪律的本地虚拟量子课题组</strong><br />
+  <sub>统一双形态交付：OQ 插件版（6 颗显式开关 + 本地 CLI，适配 Codex / Claude Code / OpenCode）· OpenQuantum Desktop 桌面客户端</sub>
 </p>
 
 <p align="center">
@@ -35,7 +35,8 @@
 
 <p align="center">
   <a href="#开始使用"><strong>快速开始 ↗</strong></a> ·
-  <a href="#60-秒首体验">6 颗开关</a> ·
+  <a href="#60-秒首体验">课题组 6 工位</a> ·
+  <a href="#代表研究产出">实产论文案例</a> ·
   <a href="#为什么选择-openquantum">核心亮点</a> ·
   <a href="#科研能力">科研能力</a> ·
   <a href="#优化实测">优化实测</a> ·
@@ -90,17 +91,27 @@
 
 平时 **0 KB 默认上下文占用**，只暴露 **6 个显式顶层 Skill**（`oq-mode`、`grill`、`madscientists`、`lean-verify`、`literature-check`、`oq-setup`，均声明 `disable-model-invocation: true`）与零运行依赖单文件 CLI `oq.mjs`（内置 202 项双语能力目录、110 套高频环境锁与 `qgs` / `qcec` / `qec-memory` / 零 Python `density-matrix` 4 项独立复核器），完全替代旧版独立设置界面插件。
 
+**最省事装法：把下面这段话直接粘给 Claude Code / Codex / OpenCode，让 AI 自己装好并做一次只读体检**（需本机 Node.js 24+）：
+
+```text
+请帮我安装 OpenQuantum OQ 插件版（6 颗科研开关 + 本地 CLI，零常驻进程）：
+执行 git clone --depth 1 https://github.com/xi-zhao/OpenQuantum.git ~/.openquantum/repo && cd ~/.openquantum/repo && npm ci && npm run skill-suite:install -- --host auto
+安装完成后运行一次 oq doctor 只读体检，并告诉我已接入哪些宿主目录。
+```
+
+**或者自己在终端执行两行命令**（浅克隆 + `--host auto` 自动识别本机已装宿主，只写入你正在用的目录）：
+
 ```bash
-git clone https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci
-npm run skill-suite:install -- --host all              # 原生接入 Codex / Claude Code / OpenCode
-# 预览将要写入的路径可追加 --dry-run；随时可用 npm run skill-suite:uninstall -- --host all 彻底卸载
+git clone --depth 1 https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci
+npm run skill-suite:install -- --host auto             # 自动探测 Codex / Claude Code / OpenCode / Cursor（全装用 --host all，预览加 --dry-run）
+# 随时彻底卸载：npm run skill-suite:uninstall -- --host auto
 ```
 
 安装后重启或新开对话即可脱离仓库直接使用，也可以在终端直接检索能力目录：
 
 ```bash
-OQ="$HOME/.agents/skills/oq-mode/scripts/oq.mjs"
-node "$OQ" inspect --list
+OQ="$HOME/.agents/skills/oq-mode/scripts/oq.mjs"       # 若仅接入 Claude Code，路径在 ~/.claude/skills/oq-mode/scripts/oq.mjs
+node "$OQ" doctor
 node "$OQ" inspect --search "量子纠错"
 ```
 
@@ -138,13 +149,21 @@ Web 与源码 Desktop 共用本机 `.openquantum/dsh` 目录，切换入口前�
 
 <a id="60-秒首体验"></a>
 
-### 装完 60 秒先试什么？（6 颗显式开关与零密钥复算）
+### 虚拟量子课题组：6 个工位接力，装完 60 秒即上手
+
+不要让一个通用 AI 既定方案、又写仿真、又自己宣称结果正确。OpenQuantum 把科研流程拆成 **6 个分工明确、产物互相接力的课题组工位**，背后的 202 项能力与 122 套隔离环境按需调度：
+
+```text
+定边界 /grill ──▶ 破局证伪 /madscientists ──▶ 算与独立核 /oq-mode ──▶ 逐句核文献 /literature-check ──▶ 编译器终审 /lean-verify
+                                                      ▲
+                                        环境只读体检与隔离准备 /oq-setup
+```
 
 <table>
   <tr>
     <td align="center" width="33.3%" valign="top">
       <img src="./docs/images/readme/launch-collapse-6modes.gif" width="100%" alt="6 颗显式开关按需展开示意：202 项能力目录与 122 套隔离环境折叠在本地 CLI 后，默认上下文归零" /><br />
-      <strong>0 KB 闲置负担 · 6 颗按需开关</strong><br />
+      <strong>0 KB 闲置负担 · 6 个按需工位</strong><br />
       <sub>202 项双语目录与跨语言环境按需唤醒</sub>
     </td>
     <td align="center" width="33.3%" valign="top">
@@ -161,22 +180,22 @@ Web 与源码 Desktop 共用本机 `.openquantum/dsh` 目录，切换入口前�
 </table>
 
 <p align="center">
-  <sub>以上三张为流程概念示意动图，不构成真实运行截图或科学验收证据；实测基准与真实界面见下文。</sub>
+  <sub>以上三张为流程概念示意动图，不构成真实运行截图或科学验收证据；实产论文与实测基准见下文。</sub>
 </p>
 
-装完重启或新开一个对话（Claude Code / OpenCode 用 `/` 斜杠，Codex 常用 `$` 前缀），**推荐先用这两颗零重型科学包依赖的通用开关收获第一次体验**：
+装完重启或新开一个对话（Claude Code / OpenCode 用 `/` 斜杠，Codex 常用 `$` 前缀），**推荐先用这两颗零重型科学包依赖的通用工位收获第一次体验**：
 
 - **写论文 / 写开题必试 `/literature-check`**：直接贴进一段引言草稿，让它直连 CrossRef / OpenAlex / arXiv 验真、把合法公开全文拉回本机逐句核对限定前提，并将付费墙文献诚实划入待人工复核桶。
-- **写代码 / 开课题必试 `/grill`**：开工前发一句目标，让 AI 先静默只读查清当前仓库，再一轮递上带推荐默认项的选择题，回复「按默认」直接开跑。
+- **写代码 / 开课题必试 `/grill`**：开工前发一句目标，让 AI 先静默只读查清当前仓库，再一轮递上带推荐默认项的选择题，回复「按默认」落盘决策再开跑。
 
-| 显式开关 | 核心职责 | 零重型依赖立即可用 |
-| --- | --- | :---: |
-| `/oq-mode` | 202 项能力目录路由、5 秒小体系锁定约定、SHA-256 本地台账与算验分离复核 | CLI 路由与精确密度矩阵审计即刻可用 |
-| `/grill` | 动笔前 1 分钟静默自查仓库、一轮带默认项决策对齐、拍板落盘跨宿主沿用 | 是 |
-| `/madscientists` | Step 0 锁死物理与算力边界、反转默认前提跨学科借剑、强绑 10 分钟证伪实验 | 是 |
-| `/literature-check` | 权威库验真、合法公开全文拉回本机逐句对照、付费墙诚实分桶 | 是 |
-| `/lean-verify` | 锁平 Lean 4.35 / mathlib / physlib 模板、AI 起草 + 编译器与 `#print axioms` 终审 | 按需准备 Lean 环境 |
-| `/oq-setup` | `oq doctor` 只读体检、`--dry-run` 预览、独立目录不碰原有 Conda、随时一键归零 | 是 |
+| 显式开关 | 虚拟课题组工位 | 核心职责与交接产物 | 零重型依赖立即可用 |
+| --- | --- | --- | :---: |
+| `/grill` | **定题与边界导师** | 动笔前 1 分钟静默查仓、一轮带默认项选择题对齐范围，沉淀 `DECISION.md` / `CONVENTIONS.md` 跨宿主沿用 | 是 |
+| `/madscientists` | **破局与证伪搭档** | Step 0 锁死物理与算力红线、反转隐含前提跨学科借剑，强绑 10 分钟内可证伪的最小实验 | 是 |
+| `/oq-mode` | **计算物理主力 & 核查官** | 路由 202 项能力、先跑 5 秒小体系锁位序与单位、结果落 SHA-256 本地台账并交由只读复核器校验 | CLI 路由与精确密度矩阵审计即刻可用 |
+| `/literature-check` | **文献事实审稿人** | 权威库验真、合法公开全文拉回本机逐句对照，付费墙文献诚实分桶待人工复核 | 是 |
+| `/lean-verify` | **形式化证明审稿人** | 锁平 Lean 4.35 / mathlib / physlib 模板、AI 起草 + 编译器逐行终审与 `#print axioms` 公理核查 | 按需准备 Lean 环境 |
+| `/oq-setup` | **实验环境管家** | `oq doctor` 只读体检、`--dry-run` 预览、独立目录绝不碰原有 Conda、随时一键卸载归零 | 是 |
 
 <a id="无需模型密钥复算基态案例"></a>
 
@@ -229,6 +248,47 @@ examples/quantum-algorithms/.venv/bin/python examples/quantum-algorithms/run.py 
 </details>
 
 [更多可复制的研究任务](docs/EXAMPLES.md) · [49 项开源算法目录](examples/quantum-algorithms/README.md)
+
+---
+
+<a id="代表研究产出"></a>
+<a id="research-showcase"></a>
+
+## 代表研究产出：用这套工作流跑出的 6 篇研究稿与 QwenQPU
+
+OpenQuantum 不只是工具集合——我们自己就用这套本地科研工作流，从问题边界、数值复算到论文稿件与补充材料，完成了 **6 篇公开研究稿**（全部 PDF、补充材料与复现记录保存在 **[xi-zhao/OpenQuantum-papers](https://github.com/xi-zhao/OpenQuantum-papers)**，其中 **[QwenQPU](https://github.com/xi-zhao/QwenQPU)** 同步公开模型权重构造与评测数据）。
+
+### 精选代表案例
+
+<a href="https://github.com/xi-zhao/QwenQPU"><img src="./docs/images/readme/papers/qwenqpu-banner.gif" width="100%" alt="QwenQPU 动态横幅：四个固定权重标准 Qwen 层执行六比特量子电路态矢量模拟，48 道固定测试从 4/48 提升到 48/48，对比 Qiskit 最大概率误差 1.42 × 10⁻⁵" /></a>
+
+- **[QwenQPU · 把量子电路模拟编进 Qwen 模型权重](https://github.com/xi-zhao/QwenQPU)**：用 4 个固定权重的标准 Qwen 层直接执行 6 比特量子电路的复振幅更新与测量概率读出；同一语言模型开启执行器后，48 道固定测试通过数从 **4/48 提升到 48/48**，对比 Qiskit 参考的最大概率绝对误差为 **1.42 × 10⁻⁵**（[论文与附录](https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/qwenqpu/paper/main.pdf) · [代码与评测数据](https://github.com/xi-zhao/QwenQPU)）。
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/prl-distinguishability/paper.pdf"><img src="./docs/images/readme/papers/random-code-banner.gif" width="100%" alt="随机量子码动态横幅：经典消息恢复与量子纠缠恢复的平均最优表现同时夹在解析界内并收敛到同一高斯极限" /></a><br />
+      <strong>随机量子码 · 经典与量子恢复共享临界曲线</strong><br />
+      <sub>给出酉 2-design 随机码在 Pauli 噪声下经典整条消息读出与量子纠缠恢复的共同有限码长上下界；临界区界宽从约 <strong>31.8 个百分点收窄到 3.4 个百分点</strong> · <a href="https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/prl-distinguishability/paper.pdf">论文</a> · <a href="https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/prl-distinguishability/supplement.pdf">补充材料</a></sub>
+    </td>
+    <td width="50%" valign="top">
+      <a href="https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/e7-rydberg-prl/paper/e7_rydberg.pdf"><img src="./docs/images/readme/papers/rydberg-e7-banner.gif" width="100%" alt="Rydberg 链 E7 谱动态横幅：均匀与交错双通道探针定位四条 E7 候选谱线及 36 原子结合能分析" /></a><br />
+      <strong>Rydberg 原子链的 E₇ 谱 · 双探针定位四条候选峰</strong><br />
+      <sub>在严格阻塞模型参数窗口内，四条低能候选峰质量比与 E₇ 预测相差 <strong>3% 以内</strong>，36 原子计算量化最浅束缚态有限尺寸收敛 · <a href="https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/e7-rydberg-prl/paper/e7_rydberg.pdf">论文</a> · <a href="https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/e7-rydberg-prl/paper/e7_rydberg_supplement.pdf">补充材料</a></sub>
+    </td>
+  </tr>
+</table>
+
+| 研究稿件 | 核心结果与可核对数据 | 公开材料 |
+| --- | --- | --- |
+| **QwenQPU · 量子电路编进 Qwen** | 4 个固定权重标准层执行 6 比特态矢量模拟；48 题 **4/48 → 48/48**，对比 Qiskit 最大误差 **1.42 × 10⁻⁵** | [论文](https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/qwenqpu/paper/main.pdf) · [代码仓库](https://github.com/xi-zhao/QwenQPU) |
+| **随机量子码 · 共同临界曲线** | 酉 2-design 随机码在 Pauli 噪声下的共同有限码长界；界宽从约 31.8% 收窄至 3.4% | [论文](https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/prl-distinguishability/paper.pdf) · [补充材料](https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/prl-distinguishability/supplement.pdf) |
+| **Rydberg 链的 E₇ 谱** | 36 原子双探针谱；四条低能候选质量比与 E₇ 预测偏差 **< 3%** | [论文](https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/e7-rydberg-prl/paper/e7_rydberg.pdf) · [补充材料](https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/e7-rydberg-prl/paper/e7_rydberg_supplement.pdf) |
+| **耗散 Majorana 四时关联** | 两对短时费米子探针选出能量弛豫模；18 组有限系统非能量模污染 **≤ 0.0983%** | [论文](https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/prl-dissipative-syk/paper/main.pdf) · [补充材料](https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/prl-dissipative-syk/paper/supplement.pdf) |
+| **费米 Liouvillian 异常点** | 同一初态下总粒子数（1.679γ）与模式不平衡（1.118γ）选中不同衰减通道与最优制备标度 | [论文](https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/prl-highorder-ep/paper/manuscript.pdf) · [补充材料](https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/prl-highorder-ep/paper/supplement.pdf) |
+| **开放 Rydberg 系综衰减模交换** | 48 原子对照下，单模权重变化（~8.5 × 10⁻⁴）与完整密度信号差（~1.9 × 10⁻⁶）相差约 450 倍 | [论文](https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/prl-chiral-switching/paper/main.pdf) · [补充材料](https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/prl-chiral-switching/paper/supplement.pdf) |
+
+<sub>以上 6 篇研究稿与补充材料均已公开在 [xi-zhao/OpenQuantum-papers](https://github.com/xi-zhao/OpenQuantum-papers)，用于展示基于 OpenQuantum 工作流开展前沿研究与复算核对的完整记录；每项结论的适用前提、数值范围与推导细节以各自论文与补充材料为准，不替代同行评审。</sub>
 
 ---
 
