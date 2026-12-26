@@ -172,6 +172,7 @@ Skill 与 Tool 在概念和发行版 policy 中都相互独立：Skill-only、To
 - [本地计算环境准备](integrations/LOCAL_ENVIRONMENTS.md) · [完整 SDK 接入与逐库审计](integrations/FULL_SDK_ACCESS.md) · [大型结果交付](integrations/SCIENCE_RESULT_DELIVERY.md)。
 - [常见问题与故障排查](TROUBLESHOOTING.md)：按 UI、模型、MCP Server、凭据和 Docker 分层定位。
 - [长期发展规划](roadmap/VISION.md)：平台、应用、教学与 RSI 的愿景和当前边界；与已交付功能分开阅读。
+- [科研 Skill 设计提案](roadmap/RESEARCH_SKILLS.md)（尚未实现）涵盖 `scooped` 科研查新、`oldschool` 对照范文改稿与重绘、`reviewer2` 多轮模拟审稿。
 
 #### 发行说明与变更记录
 
