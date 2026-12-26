@@ -5,18 +5,23 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { parse } from "yaml";
 import { buildSkillSuite } from "../scripts/build-skill-suite.mjs";
-import { EXPECTED_TOP_LEVEL_SKILLS, verifySkillSuiteRelease } from "../src/skill-suite/packager/verify-release.mjs";
+import { verifySkillSuiteRelease } from "../src/skill-suite/packager/verify-release.mjs";
 
 const REPO_ROOT = fileURLToPath(new URL("..", import.meta.url));
 
-test("buildSkillSuite produces a self-contained 6-skill release with 110 community SDK locks passing all 7 gates", async (t) => {
+test("buildSkillSuite produces a self-contained release with 110 community SDK locks passing all 7 gates", async (t) => {
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "oq-build-suite-test-"));
   t.after(() => fs.rm(tmp, { recursive: true, force: true }));
 
   const built = await buildSkillSuite({ outputRoot: tmp, verify: true });
   assert.equal(built.verification.verified, true);
-  assert.deepEqual(built.verification.topLevelSkills, [...EXPECTED_TOP_LEVEL_SKILLS]);
+  assert.deepEqual(built.verification.topLevelSkills, [
+    "grill", "lean-verify", "literature-check", "madscientists", "oldschool",
+    "oq-mode", "oq-setup", "reviewer2", "scooped",
+  ]);
+  assert.deepEqual(built.release.topLevelSkills, built.verification.topLevelSkills);
   assert.equal(built.release.domainsCount, 202, `Expected 202 structured catalog capabilities, got ${built.release.domainsCount}`);
   assert.equal(built.release.curatedDomainsCount, 6);
   assert.ok(built.release.sourceRef, "Expected explicit sourceRef in release.json");
@@ -36,6 +41,13 @@ test("buildSkillSuite produces a self-contained 6-skill release with 110 communi
   }
 
   const modeDir = path.join(built.skillsOut, "oq-mode");
+  const router = await fs.readFile(path.join(modeDir, "SKILL.md"), "utf8");
+  for (const id of ["oldschool", "reviewer2", "scooped"]) {
+    assert.ok(router.includes(`../${id}/SKILL.md`), `Missing oq-mode route to ${id}`);
+    const metadata = parse(await fs.readFile(path.join(built.skillsOut, id, "agents/openai.yaml"), "utf8"));
+    assert.match(metadata.interface.display_name, /\p{Script=Han}/u);
+    assert.match(metadata.interface.short_description, /\p{Script=Han}/u);
+  }
   const principles = await fs.readdir(path.join(modeDir, "principles"));
   const playbooks = await fs.readdir(path.join(modeDir, "playbooks"));
   const templates = await fs.readdir(path.join(modeDir, "templates"));
@@ -185,4 +197,21 @@ test("buildSkillSuite tolerates missing git in containers and CRLF checkouts on 
   assert.equal(verification.verified, true);
   assert.equal(verification.modeEntryChars, lfContent.length);
   assert.ok(verification.modeEntryChars <= 4000);
+});
+
+test("release rejects broken research links and sibling references outside their skill", async (t) => {
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "oq-build-suite-links-"));
+  t.after(() => fs.rm(tmp, { recursive: true, force: true }));
+  const { skillsOut } = await buildSkillSuite({ outputRoot: tmp, verify: false });
+  const review = path.join(skillsOut, "reviewer2/playbooks/first-review.md");
+  for (const [link, error] of [
+    ["[missing](absent.md)", { code: "ENOENT" }],
+    ["[escape](../../scooped/SKILL.md)", /Gate 4.*escapes/],
+    ["`../missing/SKILL.md`", /Gate 4.*missing/],
+    ["`../oq-mode/absent.md`", { code: "ENOENT" }],
+    ["`../oq-mode/../scooped/SKILL.md`", /Gate 4.*sibling/],
+  ]) {
+    await fs.writeFile(review, link);
+    await assert.rejects(verifySkillSuiteRelease(skillsOut), error);
+  }
 });

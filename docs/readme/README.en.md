@@ -35,7 +35,7 @@
 
 <p align="center">
   <a href="#quick-start"><strong>Quick Start ↗</strong></a> ·
-  <a href="#60-second-start">6 Switches</a> ·
+  <a href="#60-second-start">9 Switches</a> ·
   <a href="#why-openquantum">Why OpenQuantum</a> ·
   <a href="#what-you-can-do">Capabilities</a> ·
   <a href="#optimization-cases">Benchmarks</a> ·
@@ -78,13 +78,13 @@ One OpenQuantum research core, **two clean ways to install**. All scientific dep
 | **OpenQuantum Desktop** | Ready-to-use personal visual workbench with 11 replayable L3 checks | macOS Apple Silicon DMG (or build/run from source on Linux / Windows) | [Install Desktop ↓](#desktop-installer) |
 
 > [!NOTE]
-> **`main` vs. `v0.8.11` Desktop DMG**: `main` is 210+ commits ahead of the `v0.8.11` macOS bundle. Install the December **6-switch OQ Plugin Edition, `oq.mjs` CLI, 10 bounded TLA+ models, 11 replayable L3 checks**, and **MWPF / PPVM / erasure-recovery / tropidist / ST-GRAPE** via Option 1 below, or expand the developer source launch under Option 2 to run the latest Desktop / Web workbench until the next bundled DMG release.
+> **`main` vs. `v0.8.11` Desktop DMG**: `main` is 210+ commits ahead of the `v0.8.11` macOS bundle. Install the December **9-switch OQ Plugin Edition, `oq.mjs` CLI, 10 bounded TLA+ models, 11 replayable L3 checks**, and **MWPF / PPVM / erasure-recovery / tropidist / ST-GRAPE** via Option 1 below, or expand the developer source launch under Option 2 to run the latest Desktop / Web workbench until the next bundled DMG release.
 
 <a id="standalone-skill-suite-and-cli"></a>
 
 ### Option 1: OQ Plugin Edition (Skill Suite + Local CLI)
 
-**0 KB default context overhead when idle**—exposes only **6 explicit top-level Skills** (`oq-mode`, `grill`, `madscientists`, `lean-verify`, `literature-check`, `oq-setup`, all marked `disable-model-invocation: true`) plus the zero-dependency `oq.mjs` CLI (202 bilingual capabilities, 110 pinned environment locks, and 4 read-only verifiers), fully replacing the legacy Codex settings-UI plugin:
+**0 KB default context overhead when idle**—exposes only **9 explicit top-level Skills** (`oq-mode`, `grill`, `madscientists`, `lean-verify`, `literature-check`, `scooped`, `oldschool`, `reviewer2`, `oq-setup`, all marked `disable-model-invocation: true`) plus the zero-dependency `oq.mjs` CLI (202 bilingual capabilities, 110 pinned environment locks, and 4 read-only verifiers), fully replacing the legacy Codex settings-UI plugin:
 
 ```bash
 git clone https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci
@@ -132,13 +132,13 @@ Web and source Desktop share `.openquantum/dsh`; stop the running process before
 
 <a id="60-second-start"></a>
 
-### First 60 Seconds After Install (6 Explicit Switches & Zero-Key Check)
+### First 60 Seconds After Install (9 Explicit Switches & Zero-Key Check)
 
 <table>
   <tr>
     <td align="center" width="33.3%" valign="top">
-      <img src="../images/readme/launch-collapse-6modes.gif" width="100%" alt="Progressive disclosure animation: 202 capabilities and 122 pinned environments behind 6 explicit switches with 0 KB default context" /><br />
-      <strong>0 KB Idle Context · 6 Switches</strong><br />
+      <img src="../images/readme/launch-collapse-6modes.gif" width="100%" alt="Progressive disclosure animation: 202 capabilities and 122 pinned environments behind the original 6 explicit switches with 0 KB default context" /><br />
+      <strong>0 KB Idle Context · 9 Switches</strong><br />
       <sub>202 bilingual capabilities on demand</sub>
     </td>
     <td align="center" width="33.3%" valign="top">
@@ -166,6 +166,9 @@ Web and source Desktop share `.openquantum/dsh`; stop the running process before
 | `/grill` | 1-minute pre-flight alignment: silent repo scan, one round of defaults-backed choices, local decision notes | Yes |
 | `/madscientists` | Step 0 physics & compute hard bounds, premise inversion, cross-disciplinary tools, 10-min falsification test | Yes |
 | `/literature-check` | CrossRef / OpenAlex / arXiv verification, open full-text verbatim diff, honest paywall bucketing | Yes |
+| `/scooped` | Compare each proposed contribution with its closest precedents | Local comparisons work offline. Broader searches need source access. |
+| `/oldschool` | Edit prose or redraw figures from your data using an earlier paper as an exemplar | Text works directly. Plots need rendering tools. |
+| `/reviewer2` | Debate specific objections with a simulated reviewer and revisit revisions | Discussion works directly. Replays may need an SDK. |
 | `/lean-verify` | Pinned Lean 4.35 / mathlib / physlib template, AI drafting, compiler pass + `#print axioms` audit | Installs Lean on demand |
 | `/oq-setup` | Read-only `oq doctor`, `--dry-run` preview, isolated directories (never touches Conda), one-command uninstall | Yes |
 
@@ -247,7 +250,7 @@ OpenQuantum connects open-source quantum software, published research methods, a
     </td>
     <td width="50%" valign="top">
       <strong>Open &amp; Multi-Host · Shared core, two clean forms</strong><br />
-      One shared quantum research core delivers both the <strong>OQ Plugin Edition (6-Switch Skill Suite &amp; zero-dependency <code>oq.mjs</code> CLI)</strong> (Codex / Claude Code / OpenCode / standard Agent Skills hosts) and <strong>OpenQuantum Desktop</strong> (with 11 replayable L3 checks) without building a second Agent Runtime. Bring any Tool Calling model API or local Ollama; OpenQuantum's own code is MIT-licensed.
+      One shared quantum research core delivers both the <strong>OQ Plugin Edition (9-Switch Skill Suite &amp; zero-dependency <code>oq.mjs</code> CLI)</strong> (Codex / Claude Code / OpenCode / standard Agent Skills hosts) and <strong>OpenQuantum Desktop</strong> (with 11 replayable L3 checks) without building a second Agent Runtime. Bring any Tool Calling model API or local Ollama; OpenQuantum's own code is MIT-licensed.
     </td>
   </tr>
 </table>
@@ -396,7 +399,7 @@ flowchart TB
   end
 
   subgraph Deliveries["Unified Dual-Form Delivery"]
-    SUITE["OQ Plugin Edition (Skill Suite + CLI)<br/>6 Explicit Skills · oq.mjs · 4 Read-Only Verifiers<br/>Codex / Claude Code / OpenCode"]
+    SUITE["OQ Plugin Edition (Skill Suite + CLI)<br/>9 Explicit Skills · oq.mjs · 4 Read-Only Verifiers<br/>Codex / Claude Code / OpenCode"]
     DSH["OpenQuantum Desktop (DSH Workbench)<br/>Native UI · Session/Turn/Job · Full Sandbox · 11 L3 Replay Checks"]
   end
 
@@ -458,7 +461,7 @@ OpenQuantum aims for every investigation to leave both verifiable answers and st
 
 | Stage | Focus | Current Status |
 | --- | --- | --- |
-| **Delivered Baseline** | Shared core & dual-form delivery | 202 capabilities (194 Skills, 91 MCP connections, 122 pinned SDKs); OQ Plugin Edition (6-switch Skill Suite & `oq.mjs` CLI); OpenQuantum Desktop `v0.8.11`; 11 replayable L3 features with full-sandbox reference confinement |
+| **Delivered Baseline** | Shared core & dual-form delivery | 202 capabilities (194 Skills, 91 MCP connections, 122 pinned SDKs); OQ Plugin Edition (9-switch Skill Suite & `oq.mjs` CLI); OpenQuantum Desktop `v0.8.11`; 11 replayable L3 features with full-sandbox reference confinement |
 | **Active Development** | Ecosystem depth & HPC/QPU workflows | Expanding L2/L3 verification coverage, local CPU/GPU/HPC/QPU orchestration, laboratory instrument interfaces, and next bundled Desktop release sync |
 | **Long-Term Vision (RSI)** | Verified recursive self-improvement | Exploring `real task → candidate improvement → independent checks & new-task comparisons → authorized update`; **the full RSI loop is not implemented** · [Vision & boundaries](../roadmap/VISION.md) |
 

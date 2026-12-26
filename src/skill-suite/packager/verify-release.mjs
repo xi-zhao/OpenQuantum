@@ -5,16 +5,10 @@ import { isBuiltin } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { parse } from "yaml";
+import { SUITE_TOP_LEVEL_SKILLS as EXPECTED_TOP_LEVEL_SKILLS } from "../runtime/installer.mjs";
 import { parseSkillFrontmatter } from "./openai-yaml.mjs";
 
-export const EXPECTED_TOP_LEVEL_SKILLS = Object.freeze([
-  "grill",
-  "lean-verify",
-  "literature-check",
-  "madscientists",
-  "oq-mode",
-  "oq-setup",
-]);
+export { EXPECTED_TOP_LEVEL_SKILLS };
 
 const REQUIRED_TEMPLATES = Object.freeze([
   "CONVENTIONS.md",
@@ -77,7 +71,6 @@ export async function verifySkillSuiteRelease(skillsRoot) {
     .map((entry) => entry.name)
     .sort();
 
-  // Gate 1: strictly 6 explicit top-level skills.
   assert.deepEqual(topEntries, [...EXPECTED_TOP_LEVEL_SKILLS], "Gate 1 failed: unexpected top-level skills");
 
   // Gate 2: every top-level skill is explicit-only in BOTH SKILL.md and agents/openai.yaml (with <= 64 char short_description).
@@ -191,7 +184,6 @@ export async function verifySkillSuiteRelease(skillsRoot) {
     await fs.access(path.join(resolvedRoot, "lean-verify/assets/lean", leanFile));
   }
 
-  // Gate 4 & Gate 5: zero escaped relative links & zero forbidden host/legacy strings across all markdown files.
   for (const skillId of EXPECTED_TOP_LEVEL_SKILLS) {
     const skillDir = path.join(resolvedRoot, skillId);
     const files = (await listFilesRecursive(skillDir)).filter((file) => file.endsWith(".md"));
@@ -200,6 +192,15 @@ export async function verifySkillSuiteRelease(skillsRoot) {
       const relFile = path.relative(resolvedRoot, file);
       for (const pattern of FORBIDDEN_HOST_PATTERNS) {
         assert.equal(pattern.test(content), false, `Gate 5 failed: forbidden reference ${pattern} in ${relFile}`);
+      }
+      for (const [, suiteRelativePath] of content.matchAll(/`\.\.\/([^\s`]+\.md)`/g)) {
+        const sibling = suiteRelativePath.split("/")[0];
+        const target = path.resolve(resolvedRoot, suiteRelativePath);
+        assert.ok(
+          EXPECTED_TOP_LEVEL_SKILLS.includes(sibling) && target.startsWith(`${path.join(resolvedRoot, sibling)}${path.sep}`),
+          `Gate 4 failed: invalid sibling reference "../${suiteRelativePath}" in ${relFile}`,
+        );
+        await fs.access(target);
       }
       for (const match of content.matchAll(/\]\(([^\s)]+)\)/g)) {
         const href = match[1];
@@ -315,7 +316,6 @@ export async function verifySkillSuiteRelease(skillsRoot) {
     assert.equal(doctorPayload.catalog.capabilitiesCount, 202);
     assert.ok(doctorPayload.catalog.bundledEnvsCount >= 105);
 
-    // Verify oq install / uninstall --target <tmp>: 6 OQ skills installed, retired dirs pruned, non-OQ skills untouched.
     const installTarget = path.join(isolatedRoot, "host-skills");
     const retiredDir = path.join(installTarget, "openquantum-mode");
     const thirdPartyDir = path.join(installTarget, "third-party-custom");
@@ -330,7 +330,7 @@ export async function verifySkillSuiteRelease(skillsRoot) {
     assert.deepEqual(
       afterInstall,
       [...EXPECTED_TOP_LEVEL_SKILLS, "third-party-custom"].sort(),
-      "Gate 7 failed: install must place strictly 6 OQ skills, prune retired dirs, and preserve third-party skills",
+      "Gate 7 failed: install must place the complete suite, prune retired dirs, and preserve third-party skills",
     );
     assert.equal(await fs.readFile(path.join(thirdPartyDir, "SKILL.md"), "utf8"), "# keep me\n");
 

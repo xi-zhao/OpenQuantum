@@ -1351,11 +1351,10 @@ test("oq doctor reports toolchains safely with secret-free fast probes and accur
   }
 });
 
-test("oq install and uninstall: 6-skill copy, retired pruning, third-party preservation, dry-run, and symlink refusal", async (t) => {
+test("oq install and uninstall: upgrade from six skills, retired pruning, third-party preservation, dry-run, and symlink refusal", async (t) => {
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "oq-runtime-installer-"));
   t.after(() => fs.rm(tmp, { recursive: true, force: true }));
 
-  // Build a minimal valid 6-skill source suite in tmp (with OpenQuantum openai.yaml signature).
   const sourceSuite = path.join(tmp, "source-skills");
   for (const skillId of SUITE_TOP_LEVEL_SKILLS) {
     await fs.mkdir(path.join(sourceSuite, skillId, "agents"), { recursive: true });
@@ -1384,6 +1383,21 @@ test("oq install and uninstall: 6-skill copy, retired pruning, third-party prese
   await fs.writeFile(path.join(agentsTarget, "my-third-party-skill/SKILL.md"), "keep-me\n");
   await fs.mkdir(path.join(claudeTarget, "claude-third-party"), { recursive: true });
   await fs.writeFile(path.join(claudeTarget, "claude-third-party/SKILL.md"), "keep-claude\n");
+  for (const id of ["grill", "lean-verify", "literature-check", "madscientists", "oq-mode", "oq-setup"]) {
+    await fs.cp(path.join(sourceSuite, id), path.join(claudeTarget, id), { recursive: true });
+  }
+  const oldRouter = path.join(claudeTarget, "oq-mode/SKILL.md");
+  await fs.writeFile(oldRouter, "# Previous router\n");
+  const doctorIo = makeBuffers();
+  assert.equal(await runCli(["doctor"], {
+    skillRoot: sourceModeRoot, homeDir: fakeHome, cwd: tmp, stdout: doctorIo.stdout, stderr: doctorIo.stderr,
+    spawn: () => ({ status: 1 }),
+  }), 0, doctorIo.err);
+  const previous = JSON.parse(doctorIo.out).hosts.find(entry => entry.hosts.includes("claude"));
+  assert.equal(previous.status, "partial");
+  assert.equal(previous.installedCount, 6);
+  assert.equal(previous.expectedCount, 9);
+  assert.deepEqual(previous.missing, ["oldschool", "reviewer2", "scooped"]);
 
   // 1. Dry-run previews without modifying disk.
   const dryRes = await installSkillSuite({
@@ -1396,6 +1410,8 @@ test("oq install and uninstall: 6-skill copy, retired pruning, third-party prese
   assert.equal(dryRes.targets.length, 2);
   assert.ok(await fs.stat(path.join(agentsTarget, "openquantum-mode")));
   await assert.rejects(fs.stat(path.join(agentsTarget, "oq-mode")));
+  await assert.rejects(fs.stat(path.join(claudeTarget, "scooped")), { code: "ENOENT" });
+  assert.equal(await fs.readFile(oldRouter, "utf8"), "# Previous router\n");
 
   // 2. Real install via CLI --host all installs to 3 deduplicated roots, prunes retired dirs, keeps third-party skills.
   const installIo = makeBuffers();
@@ -1404,6 +1420,7 @@ test("oq install and uninstall: 6-skill copy, retired pruning, third-party prese
   }), 0, installIo.err);
   const installOut = JSON.parse(installIo.out);
   assert.equal(installOut.targets.length, 3);
+  assert.equal(await fs.readFile(oldRouter, "utf8"), "# oq-mode\n");
 
   assert.deepEqual(
     (await fs.readdir(agentsTarget)).sort(),

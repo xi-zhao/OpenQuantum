@@ -6,7 +6,16 @@ disable-model-invocation: true
 
 # OpenQuantum Mode (`oq-mode`)
 
-Resolve assets (`playbooks/`, `principles/`, `templates/`, `domains/`, `assets/catalog.json`, `scripts/oq.mjs`, `scripts/evidence.py`) and sibling skills (`../grill/SKILL.md`, `../lean-verify/SKILL.md`, `../literature-check/SKILL.md`, `../madscientists/SKILL.md`, `../oq-setup/SKILL.md`) from this file's absolute path.
+Resolve paths from this file. For a matching request read one sibling SKILL.md instead of a playbook.
+
+- Prior work / idea novelty -> `../scooped/SKILL.md`
+- Exemplar-based rewrites, remove AI style, redraw figures -> `../oldschool/SKILL.md`
+- Mock review, author defense, re-review -> `../reviewer2/SKILL.md`
+- Citation audit -> `../literature-check/SKILL.md`
+- Lean -> `../lean-verify/SKILL.md`
+- Setup -> `../oq-setup/SKILL.md`
+- Design interview -> `../grill/SKILL.md`
+- Bold prompt rewrite -> `../madscientists/SKILL.md`
 
 ## Non-negotiables
 
@@ -40,7 +49,7 @@ Quantum:
 - `explicit-env-lifecycle` (Python/Julia locks)
 - `secrets-and-qpu-gate` (cloud/credentials)
 
-## Playbooks (Pick 1 primary playbook; add domain card only if triggered)
+## Otherwise pick one playbook in `playbooks/`
 
 Universal:
 1. Grill, sharpen, handoff -> `grilling-and-planning.md`
@@ -50,7 +59,7 @@ Universal:
 
 Scientific:
 5. Primary literature & theory -> `literature-and-theory.md`
-6. Traceable writing & rebuttal -> `scientific-writing-and-review.md`
+6. Write papers & draft replies -> `scientific-writing-and-review.md`
 7. Independent numerical/code audit -> `scientific-audit.md`
 
 Quantum:
@@ -64,8 +73,7 @@ Quantum:
 15. Hardware specs, noise, job prep -> `hardware-and-cloud.md`
 16. Native quantum SDK research -> `custom-quantum-research.md`
 
-## Execution & CLI (`scripts/oq.mjs`)
+## CLI (no MCP required)
 
-1. Probe/Discover: `node <abs-path>/scripts/oq.mjs doctor`, `inspect --search "<topic>"`, `inspect <id> --schema`, `inspect --config`; read `domainCard` when curated.
-2. SDKs & Contracts: user-approved `oq.mjs prepare <id>` then `oq.mjs exec <sdk-id> -- <script>`. Contracts (`qgs`, `qcec`, `qec-memory`): `oq.mjs run <exp> --input <req.json> --out <dir>` and read-only `oq.mjs verify <exp> --request <req.json> --result <dir|facts.json>` (`density-matrix` runs `verify` zero-Python).
-3. Lean -> `../lean-verify/SKILL.md`; citations -> `../literature-check/SKILL.md`; setup -> `../oq-setup/SKILL.md`. Assume no MCP or host plugin.
+1. `node <abs-path>/scripts/oq.mjs doctor`, `inspect --search "<topic>"`, `inspect <id> --schema`, `inspect --config`; read `domainCard` when curated.
+2. User-approved `oq.mjs prepare <id>` then `oq.mjs exec <sdk-id> -- <script>`. Contracts (`qgs`, `qcec`, `qec-memory`): `oq.mjs run <exp> --input <req.json> --out <dir>` and read-only `oq.mjs verify <exp> --request <req.json> --result <dir|facts.json>` (`density-matrix` runs `verify` zero-Python).

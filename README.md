@@ -35,7 +35,7 @@
 
 <p align="center">
   <a href="#开始使用"><strong>快速开始 ↗</strong></a> ·
-  <a href="#60-秒首体验">6 颗开关</a> ·
+  <a href="#60-秒首体验">9 颗开关</a> ·
   <a href="#为什么选择-openquantum">核心亮点</a> ·
   <a href="#科研能力">科研能力</a> ·
   <a href="#优化实测">优化实测</a> ·
@@ -82,13 +82,13 @@
 | **OpenQuantum Desktop（桌面客户端）** | 想要开箱即用的独立可视化科研工作台与 11 项 L3 可回放验收 | macOS Apple Silicon DMG（其他系统或最新 `main` 可源码启动） | [安装桌面客户端 ↓](#桌面安装包) |
 
 > [!NOTE]
-> **源码主线（`main`）与 `v0.8.11` 桌面安装包说明**：源码主线已领先 `v0.8.11` DMG 210+ 个提交。2026-12 新增的 **6 颗开关 OQ 插件版、`oq.mjs` CLI、10 个 TLA+ 模型、11 项 L3 可回放验收**及 **MWPF / PPVM / erasure-recovery / tropidist / ST-GRAPE** 原生 SDK 可直接通过方式一安装，或在方式二下方展开源码启动最新桌面工作台；下一版桌面 DMG 将同步合并主线更新。
+> **源码主线（`main`）与 `v0.8.11` 桌面安装包说明**：源码主线已领先 `v0.8.11` DMG 210+ 个提交。2026-12 新增的 **9 颗开关 OQ 插件版、`oq.mjs` CLI、10 个 TLA+ 模型、11 项 L3 可回放验收**及 **MWPF / PPVM / erasure-recovery / tropidist / ST-GRAPE** 原生 SDK 可直接通过方式一安装，或在方式二下方展开源码启动最新桌面工作台；下一版桌面 DMG 将同步合并主线更新。
 
 <a id="独立-skill-套件与-cli"></a>
 
 ### 方式一：OQ 插件版（Skill 套件 + 本地 CLI）
 
-平时 **0 KB 默认上下文占用**，只暴露 **6 个显式顶层 Skill**（`oq-mode`、`grill`、`madscientists`、`lean-verify`、`literature-check`、`oq-setup`，均声明 `disable-model-invocation: true`）与零运行依赖单文件 CLI `oq.mjs`（内置 202 项双语能力目录、110 套高频环境锁与 `qgs` / `qcec` / `qec-memory` / 零 Python `density-matrix` 4 项独立复核器），完全替代旧版独立设置界面插件。
+平时 **0 KB 默认上下文占用**，只暴露 **9 个显式顶层 Skill**（`oq-mode`、`grill`、`madscientists`、`lean-verify`、`literature-check`、`scooped`、`oldschool`、`reviewer2`、`oq-setup`，均声明 `disable-model-invocation: true`）与零运行依赖单文件 CLI `oq.mjs`（内置 202 项双语能力目录、110 套高频环境锁与 `qgs` / `qcec` / `qec-memory` / 零 Python `density-matrix` 4 项独立复核器），完全替代旧版独立设置界面插件。
 
 ```bash
 git clone https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci
@@ -138,13 +138,13 @@ Web 与源码 Desktop 共用本机 `.openquantum/dsh` 目录，切换入口前�
 
 <a id="60-秒首体验"></a>
 
-### 装完 60 秒先试什么？（6 颗显式开关与零密钥复算）
+### 装完 60 秒先试什么？（9 颗显式开关与零密钥复算）
 
 <table>
   <tr>
     <td align="center" width="33.3%" valign="top">
-      <img src="./docs/images/readme/launch-collapse-6modes.gif" width="100%" alt="6 颗显式开关按需展开示意：202 项能力目录与 122 套隔离环境折叠在本地 CLI 后，默认上下文归零" /><br />
-      <strong>0 KB 闲置负担 · 6 颗按需开关</strong><br />
+      <img src="./docs/images/readme/launch-collapse-6modes.gif" width="100%" alt="早期版本的 6 颗显式开关按需展开示意：202 项能力目录与 122 套隔离环境折叠在本地 CLI 后，默认上下文归零" /><br />
+      <strong>0 KB 闲置负担 · 9 颗按需开关</strong><br />
       <sub>202 项双语目录与跨语言环境按需唤醒</sub>
     </td>
     <td align="center" width="33.3%" valign="top">
@@ -175,6 +175,9 @@ Web 与源码 Desktop 共用本机 `.openquantum/dsh` 目录，切换入口前�
 | `/grill` | 动笔前 1 分钟静默自查仓库、一轮带默认项决策对齐、拍板落盘跨宿主沿用 | 是 |
 | `/madscientists` | Step 0 锁死物理与算力边界、反转默认前提跨学科借剑、强绑 10 分钟证伪实验 | 是 |
 | `/literature-check` | 权威库验真、合法公开全文拉回本机逐句对照、付费墙诚实分桶 | 是 |
+| `/scooped` | 对照最接近的工作，区分已有先例与仍可主张的贡献 | 可比较本地材料，全面查新需检索来源 |
+| `/oldschool` | 对照同领域早期论文改稿，用原始数据重绘图表 | 文字可直接改，重绘需要绘图工具 |
+| `/reviewer2` | 模拟审稿、听取作者反驳、按原争议复审修订稿 | 可直接讨论，复算按需准备 |
 | `/lean-verify` | 锁平 Lean 4.35 / mathlib / physlib 模板、AI 起草 + 编译器与 `#print axioms` 终审 | 按需准备 Lean 环境 |
 | `/oq-setup` | `oq doctor` 只读体检、`--dry-run` 预览、独立目录不碰原有 Conda、随时一键归零 | 是 |
 
@@ -404,7 +407,7 @@ flowchart TB
   end
 
   subgraph Deliveries["统一双形态交付"]
-    SUITE["OQ 插件版（独立 Skill 套件 + CLI）<br/>6 显式 Skill · oq.mjs · 4 项只读复核器<br/>Codex / Claude Code / OpenCode"]
+    SUITE["OQ 插件版（独立 Skill 套件 + CLI）<br/>9 显式 Skill · oq.mjs · 4 项只读复核器<br/>Codex / Claude Code / OpenCode"]
     DSH["OpenQuantum Desktop（DSH 桌面工作台）<br/>原生界面 · Session/Turn/Job · 完整沙箱 · 11 项 L3 回放验收"]
   end
 
@@ -470,7 +473,7 @@ OpenQuantum 的目标是让每一次量子研究不仅产出可核对的结果�
 
 | 阶段 | 核心主题 | 当前状态与说明 |
 | --- | --- | --- |
-| **已交付基线** | 共享科研核心与双形态交付 | 202 项能力目录（194 Skill、91 MCP 连接、122 锁定 SDK 环境）；OQ 插件版（6 开关纯 Skill 套件与 `oq.mjs` CLI）；OpenQuantum Desktop `v0.8.11`；11 项可回放 L3 科学验收与全沙箱参考隔离 |
+| **已交付基线** | 共享科研核心与双形态交付 | 202 项能力目录（194 Skill、91 MCP 连接、122 锁定 SDK 环境）；OQ 插件版（9 开关纯 Skill 套件与 `oq.mjs` CLI）；OpenQuantum Desktop `v0.8.11`；11 项可回放 L3 科学验收与全沙箱参考隔离 |
 | **持续演进** | 专业软件生态与量子-经典协同 | 持续扩大高质量 L2/L3 科学验收覆盖，完善本地 CPU / GPU / HPC / QPU 协同调度、仪器接口探索与新版桌面端同步发布 |
 | **长期愿景（RSI）** | 经验证的研究能力递归自改进 | 探索“真实任务 → 候选改进 → 独立评估与新任务对照 → 授权升级”闭环；**完整 RSI 闭环尚未实现**，权限边界与评估条件见[长期发展规划](docs/roadmap/VISION.md) |
 

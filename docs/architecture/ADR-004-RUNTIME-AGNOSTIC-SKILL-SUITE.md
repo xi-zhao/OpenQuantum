@@ -1,7 +1,7 @@
 # ADR-004：跨宿主纯 Agent Skills 套件（OpenQuantum Skill Suite）
 
 状态：已接受
-日期：2026-12-12（更新于 2026-12-14）
+日期：2026-12-12（更新于 2026-12-26）
 关联工作：OpenQuantum Skill 套件（`src/skill-suite/`、`scripts/build-skill-suite.mjs`）
 
 ## 背景
@@ -19,8 +19,8 @@
 
 ```text
 OpenQuantum Skill 套件（dist/skills-suite/skills/ → ~/.agents/skills/）
-  ├── 6 个顶层显式 Skill（disable-model-invocation: true + agents/openai.yaml）
-  │     grill / lean-verify / literature-check / madscientists / oq-mode / oq-setup
+  ├── 9 个顶层显式 Skill（disable-model-invocation: true + agents/openai.yaml）
+  │     grill / lean-verify / literature-check / madscientists / oldschool / oq-mode / oq-setup / reviewer2 / scooped
   ├── oq-mode 内部按需资产（worker.md、14 条 principles、16 套单主路线 playbooks、
   │     7 份 templates/、6 张精选 domains/ 避坑卡、202 项结构化 assets/catalog.json）
   ├── lean-verify 内部固定模板（assets/lean/：Lean 4.35.0 + mathlib + physlib 锁）
@@ -32,13 +32,14 @@ OpenQuantum Skill 套件（dist/skills-suite/skills/ → ~/.agents/skills/）
 
 具体规则如下：
 
-1. **零默认上下文注入与零常驻进程**。6 个顶层 Skill 全部声明 `disable-model-invocation: true`，构建期自动生成 `agents/openai.yaml`（`allow_implicit_invocation: false` 且 `short_description <= 64` 字符）。不注册 MCP Server，不启动常驻 Node 进程，不附带 Codex 侧边应用。
-2. **6 个清晰短名称入口各司其职**：
+1. **零默认上下文注入与零常驻进程**。9 个顶层 Skill 全部声明 `disable-model-invocation: true`，构建期自动生成 `agents/openai.yaml`（`allow_implicit_invocation: false` 且 `short_description <= 64` 字符）。不注册 MCP Server，不启动常驻 Node 进程，不附带 Codex 侧边应用。
+2. **9 个清晰短名称入口各司其职**：
    - `oq-mode`：主工作入口（`SKILL.md <= 4000` 字符），单主路线路由覆盖工程、科研与量子计算，承载 `assets/catalog.json` 与 `oq.mjs`。
    - `grill`：设计建模逐轮拷问（先查证事实、一轮提问前沿问题并沉淀术语与决策）。
    - `madscientists`：提示词改造（先锁定不可违背约束，支持 Quick Twist 与 Full 6-Step 双模式）。
    - `lean-verify`：纯 Lean 4 形式化证明与 `#print axioms` 公理审计（附固定 Lean 4.35.0 模板）。
    - `literature-check`：参照 Google `citation-checker` 的四阶段文献引用存在性与全文主张蕴含审计（在 Antigravity 复用原生技能，跨宿主便携执行）。
+   - `scooped`、`oldschool`、`reviewer2`：分别处理想法查新、对照范文改稿与重绘、作者参与的多轮审稿。可独立选择，也可由已启用的 `oq-mode` 按需读取[对应工作流](../roadmap/RESEARCH_SKILLS.md)。
    - `oq-setup`：本机工具链探测、非密 `~/.openquantum/config.json` 配置回读与外部 API/云/文献令牌安全引导。
 3. **202 项结构化目录与精选避坑卡分离**。构建期不再机械拷贝或正则改写 189 份旧 `SKILL.md` 正文（彻底消除旧宿主引用残留与 GPL 衍生文案风险），而是从 `.agents/capability-packages.yml`、`.agents/sdk-libraries.json` 与 `examples/quantum-algorithms/coverage.json` 投影出 202 项干净结构化 `assets/catalog.json`，支持中英文双语检索与 4 轴 `actions` 声明；`domains/` 仅保留人工维护的高价值避坑卡。
 4. **独立计算与独立复核解耦**。`scripts/oq.mjs` 为 `qgs`、`qcec`、`qec-memory` 提供确定性 `run` 与只读 `verify --request <orig> --result <dir|facts.json>`，同时支持无需安装 Python 计算后端即可独立运行的零 Python `density-matrix`（`quantum-information-audit`）复核器。
@@ -51,7 +52,7 @@ OpenQuantum Skill 套件（dist/skills-suite/skills/ → ~/.agents/skills/）
 
 收益：
 
-- 未调用前在支持显式调用策略的宿主中 Skill 与 MCP 开销归零，斜杠菜单仅暴露 6 个短名称入口，跨所有宿主一致；
+- 未调用前在支持显式调用策略的宿主中 Skill 与 MCP 开销归零，斜杠菜单仅暴露 9 个短名称入口，跨所有宿主一致；
 - 202 项量子研究能力全部可双语检索并附准确 `sdkId`、`dependencyGroups` 与 4 轴 `actions`，零旧宿主残留与 GPL 文案污染；
 - `density-matrix` 验证证明独立复核器可脱离重型 Python 后端零依赖运行；
 - 独立 `dist/skills-suite/skills/` 体积精简且可直接复制到 `~/.agents/skills/` 脱离仓库运行。

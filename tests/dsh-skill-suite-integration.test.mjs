@@ -198,7 +198,20 @@ test("desktopLaunchEnvironment normalizes relative .env OPENQUANTUM_SKILL_SUITE_
   assert.throws(() => desktopLaunchEnvironment(fakeProject, [renderedDesktop], {}), /Invalid OPENQUANTUM_SKILL_SUITE_DIR/);
 });
 
-test("Web FileSystemSkillProvider mounts built 6-skill suite alongside .agents/skills with zero default context injection", async t => {
+async function assertMountedSuite(ctx, listed, skillsOut) {
+  for (const id of EXPECTED_TOP_LEVEL_SKILLS) {
+    const entry = listed.find(skill => skill.name === id);
+    assert.ok(entry, `missing Skill Suite entry: ${id}`);
+    assert.deepEqual(entry.invocation, { modelInvocable: false, userInvocable: true });
+    assert.equal(entry.resourceBase?.path, path.join(skillsOut, id));
+    const skill = await ctx.skills.get(id, { cwd: projectRoot });
+    assert.ok(skill?.content.trim(), `missing instructions for ${id}`);
+    const source = await readFile(path.join(entry.resourceBase.path, "SKILL.md"), "utf8");
+    assert.equal(skill.content, source.replace(/^---\n[\s\S]*?\n---\n/, "").trim(), `unexpected body of ${id}/SKILL.md`);
+  }
+}
+
+test("Web FileSystemSkillProvider mounts the built suite alongside .agents/skills with zero default context injection", async t => {
   const { dir, skillsOut } = await buildTempSkillSuite(t);
   const presetSource = await readFile(presetSourcePath, "utf8");
 
@@ -218,7 +231,6 @@ test("Web FileSystemSkillProvider mounts built 6-skill suite alongside .agents/s
     }
   }
 
-  // 2. Built Skill Suite mounts all 6 skills as user-invocable-only without overriding .agents/skills.
   const hostileDuplicate = path.join(skillsOut, "quantum-ground-state");
   await mkdir(hostileDuplicate, { recursive: true });
   await writeFile(
@@ -235,12 +247,7 @@ test("Web FileSystemSkillProvider mounts built 6-skill suite alongside .agents/s
 
   const snapshot = await ctx.skills.snapshot({ cwd: projectRoot });
   assert.equal(snapshot.complete, true);
-  for (const suiteId of EXPECTED_TOP_LEVEL_SKILLS) {
-    const summary = snapshot.skills.find(skill => skill.name === suiteId);
-    assert.ok(summary, `missing Skill Suite entry in DSH Web: ${suiteId}`);
-    assert.deepEqual(summary.invocation, { modelInvocable: false, userInvocable: true });
-    assert.equal(summary.resourceBase?.path, path.join(skillsOut, suiteId));
-  }
+  await assertMountedSuite(ctx, snapshot.skills, skillsOut);
 
   const oqMode = await ctx.skills.get("oq-mode", { cwd: projectRoot });
   assert.ok(oqMode);
@@ -257,7 +264,7 @@ test("Web FileSystemSkillProvider mounts built 6-skill suite alongside .agents/s
   assert.equal(qgs.resourceBase?.path, path.join(projectRoot, ".agents/skills/quantum-ground-state"));
 });
 
-test("Desktop adaptive capabilities + additional-skills mount 6-skill suite while enforcing capability prohibitions", async t => {
+test("Desktop adaptive capabilities + additional-skills mount the suite while enforcing capability prohibitions", async t => {
   if (!existsSync(path.join(projectRoot, "dist/chatgpt/capabilities.json")) || !existsSync(path.join(projectRoot, "dist/chatgpt/release.json"))) {
     await buildChatgpt({ root: projectRoot });
   }
@@ -299,12 +306,7 @@ test("Desktop adaptive capabilities + additional-skills mount 6-skill suite whil
   t.after(async () => { for (const fiber of fibers.reverse()) await fiber.dispose(); });
 
   const listed = await ctx.skills.list({ cwd: projectRoot });
-  for (const suiteId of EXPECTED_TOP_LEVEL_SKILLS) {
-    const entry = listed.find(item => item.name === suiteId);
-    assert.ok(entry, `missing Skill Suite entry in DSH Desktop: ${suiteId}`);
-    assert.deepEqual(entry.invocation, { modelInvocable: false, userInvocable: true });
-    assert.equal(entry.resourceBase?.path, path.join(skillsOut, suiteId));
-  }
+  await assertMountedSuite(ctx, listed, skillsOut);
   assert.ok((await ctx.skills.get("oq-mode", { cwd: projectRoot }))?.content.includes("oq.mjs"));
 
   // Existing bundled capability still comes from openquantum-task-skills and obeys explicit prohibition.
@@ -333,7 +335,16 @@ test("prepareOpenQuantumHarnessHome wires skillSuiteDir cleanly into both Web an
   }
 });
 
-test("live DeepSeek Harness Web discovers all 6 Skill Suite skills alongside L3 capabilities", { timeout: 60000 }, async t => {
+test("live DeepSeek Harness Web discovers the complete Skill Suite alongside L3 capabilities", { timeout: 60000 }, async t => {
+  // Node runs after hooks in registration order. The server may still write to the fixture during shutdown.
+  let child;
+  t.after(async () => {
+    if (!child?.pid || child.exitCode !== null || child.signalCode !== null) return;
+    const exited = once(child, "exit");
+    child.kill("SIGTERM");
+    const timer = setTimeout(() => child.kill("SIGKILL"), 5000);
+    try { await exited; } finally { clearTimeout(timer); }
+  });
   const { dir, skillsOut } = await buildTempSkillSuite(t);
   const harnessHome = path.join(dir, "dsh");
   const { presetTarget } = await prepareOpenQuantumHarnessHome({
@@ -358,7 +369,7 @@ test("live DeepSeek Harness Web discovers all 6 Skill Suite skills alongside L3 
 
   const baseUrl = `http://127.0.0.1:${port}`;
   let logs = "";
-  const child = spawn(
+  child = spawn(
     process.execPath,
     [harnessBin, "web", "--host", "127.0.0.1", "--port", String(port)],
     {
@@ -378,13 +389,6 @@ test("live DeepSeek Harness Web discovers all 6 Skill Suite skills alongside L3 
   const capture = chunk => { logs = `${logs}${chunk.toString("utf8")}`.slice(-20000); };
   child.stdout.on("data", capture);
   child.stderr.on("data", capture);
-  t.after(async () => {
-    if (child.exitCode === null && child.signalCode === null) {
-      child.kill("SIGTERM");
-      const timer = setTimeout(() => { if (child.exitCode === null) child.kill("SIGKILL"); }, 5000);
-      try { await once(child, "exit"); } finally { clearTimeout(timer); }
-    }
-  });
 
   let cookie;
   async function rpc(method, payload = {}) {

@@ -71,7 +71,7 @@
 
 ### Вариант 1: Плагин OQ (набор Skill + локальный CLI)
 
-Открывает только **6 явных переключателей** (`oq-mode`, `grill`, `madscientists`, `lean-verify`, `literature-check`, `oq-setup`) и CLI без зависимостей `oq.mjs` с 0 КБ фонового контекста в Codex / Claude Code / OpenCode ([подробное руководство](../integrations/SKILL_SUITE_AND_CLI.md)):
+Открывает только **9 явных переключателей** (`oq-mode`, `grill`, `madscientists`, `lean-verify`, `literature-check`, `scooped`, `oldschool`, `reviewer2`, `oq-setup`) и CLI без зависимостей `oq.mjs` с 0 КБ фонового контекста в Codex / Claude Code / OpenCode ([подробное руководство](../integrations/SKILL_SUITE_AND_CLI.md)):
 
 ```bash
 git clone https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci
@@ -178,7 +178,7 @@ https://github.com/user-attachments/assets/5c00a30d-eef0-493a-975f-3faeb200cc9e
 flowchart TB
   Shared["Общий плагин OpenQuantum<br/>194 Skills · 91 MCP · 122 SDK · Научные контракты"]
   Shared --> DSH["DSH Desktop / Web<br/>Нативный Registry · Полная песочница · Повтор L3"]
-  Shared --> SUITE["Плагин OQ (Skill Suite + CLI)<br/>6 переключателей · oq.mjs · Codex / Claude Code / OpenCode"]
+  Shared --> SUITE["Плагин OQ (Skill Suite + CLI)<br/>9 переключателей · oq.mjs · Codex / Claude Code / OpenCode"]
 ```
 
 <table>

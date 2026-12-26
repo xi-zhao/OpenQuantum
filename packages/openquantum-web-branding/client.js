@@ -33,8 +33,26 @@ globalThis.__ModuleLoader__.load({
       {
         id: "literature-check",
         accent: "navy",
-        zh: { label: "文献核查", desc: "论文出处、公式推导与引用证据核验" },
-        en: { label: "Literature Audit", desc: "Verify citations, derivations and empirical claims" },
+        zh: { label: "引用核查", desc: "核对参考文献和正文引用的原文依据" },
+        en: { label: "Citations", desc: "Check references and the claims they support" },
+      },
+      {
+        id: "scooped",
+        accent: "violet",
+        zh: { label: "科研查新", desc: "查找最接近的先例，判断想法还新在哪里" },
+        en: { label: "Novelty", desc: "Find prior work and see what is still new" },
+      },
+      {
+        id: "oldschool",
+        accent: "cyan",
+        zh: { label: "改稿与重绘", desc: "对照同领域的早期好论文改文字、重画图" },
+        en: { label: "Prose & Figures", desc: "Edit text and redraw figures using a reference paper" },
+      },
+      {
+        id: "reviewer2",
+        accent: "navy",
+        zh: { label: "二号审稿人", desc: "模拟同行评审，逐轮答辩和复审" },
+        en: { label: "Reviewer 2", desc: "Debate review comments and revisit revisions" },
       },
       {
         id: "oq-setup",
@@ -44,7 +62,7 @@ globalThis.__ModuleLoader__.load({
       },
     ]);
 
-    const OQ_MODE_PREFIX = /^\/(oq-mode|grill|madscientists|lean-verify|literature-check|oq-setup)(?:\s+|$)/;
+    const OQ_MODE_PREFIX = new RegExp(`^/(${OQ_MODES.map(mode => mode.id).join("|")})(?:\\s+|$)`);
 
     function activeOqMode(draft) {
       const match = String(draft ?? "").trimStart().match(OQ_MODE_PREFIX);
@@ -218,7 +236,7 @@ globalThis.__ModuleLoader__.load({
                   zh ? "选择科研模式开始" : "Start with a Research Mode",
                 ),
                 h("span", { className: "oq-mode-dock-pill" },
-                  zh ? "6 个科研模式 · 122 个开源量子 SDK" : "6 Research Modes · 122 Open Quantum SDKs",
+                  zh ? `${OQ_MODES.length} 个科研模式 · 122 个开源量子 SDK` : `${OQ_MODES.length} Research Modes · 122 Open Quantum SDKs`,
                 ),
               ),
               h("div", { className: "oq-mode-grid" },
