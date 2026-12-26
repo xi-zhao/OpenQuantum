@@ -9,8 +9,11 @@ export const SUITE_TOP_LEVEL_SKILLS = Object.freeze([
   "lean-verify",
   "literature-check",
   "madscientists",
+  "oldschool",
   "oq-mode",
   "oq-setup",
+  "reviewer2",
+  "scooped",
 ]);
 
 export const RETIRED_OPENQUANTUM_SKILLS = Object.freeze([

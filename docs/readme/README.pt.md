@@ -71,7 +71,7 @@ Um único núcleo científico OpenQuantum com **duas formas simples de instalaç
 
 ### Opção 1: Edição Plugin OQ (Skill Suite + CLI local)
 
-Expõe apenas **6 comandos explícitos** (`oq-mode`, `grill`, `madscientists`, `lean-verify`, `literature-check`, `oq-setup`) e a CLI sem dependências `oq.mjs` com 0 KB de contexto ocioso no Codex / Claude Code / OpenCode ([guia completo](../integrations/SKILL_SUITE_AND_CLI.md)):
+Expõe apenas **9 comandos explícitos** (`oq-mode`, `grill`, `madscientists`, `lean-verify`, `literature-check`, `scooped`, `oldschool`, `reviewer2`, `oq-setup`) e a CLI sem dependências `oq.mjs` com 0 KB de contexto ocioso no Codex / Claude Code / OpenCode ([guia completo](../integrations/SKILL_SUITE_AND_CLI.md)):
 
 ```bash
 git clone https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci
@@ -178,7 +178,7 @@ A distribuição fonte atual inclui **[194 Skills integradas](../../.agents/skil
 flowchart TB
   Shared["Plugin compartilhado OpenQuantum<br/>194 Skills · 91 MCP · 122 SDKs · Contratos científicos"]
   Shared --> DSH["DSH Desktop / Web<br/>Registry nativo · Sandbox completo · Replay L3"]
-  Shared --> SUITE["Edição Plugin OQ (Skill Suite + CLI)<br/>6 comandos · oq.mjs · Codex / Claude Code / OpenCode"]
+  Shared --> SUITE["Edição Plugin OQ (Skill Suite + CLI)<br/>9 comandos · oq.mjs · Codex / Claude Code / OpenCode"]
 ```
 
 <table>

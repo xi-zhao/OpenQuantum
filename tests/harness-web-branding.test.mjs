@@ -706,7 +706,7 @@ test("Desktop titlebar renders OpenQuantum light/dark marks, wordmark and OQ pil
   assert.deepEqual(text, ["OpenQuantum", "OQ"]);
 });
 
-test("OQ 6-mode hero launcher stays synced with canonical skills and updates composer draft via inputActions", async () => {
+test("OQ hero launcher stays synced with canonical skills and updates composer draft via inputActions", async () => {
   const client = await readFile(new URL("../packages/openquantum-web-branding/client.js", import.meta.url), "utf8");
   const locale = { active: "zh-CN" };
   let registered = null;
@@ -755,7 +755,6 @@ test("OQ 6-mode hero launcher stays synced with canonical skills and updates com
   // Active (non-blank) session hides the hero launcher completely.
   assert.equal(registered.component({ session: { composerPhase: "active" }, input: { draft: "" } }), null);
 
-  // Blank hero session displays all 6 canonical OQ modes in zh.
   const drafts = [];
   const inputActions = { setDraft: text => drafts.push(text) };
   const treeZh = registered.component({ session: { composerPhase: "blank" }, input: { draft: "" }, inputActions });
@@ -784,6 +783,18 @@ test("OQ 6-mode hero launcher stays synced with canonical skills and updates com
   assert.equal(prefilledButtons.find(b => b.props["data-mode"] === "oq-mode").props["aria-pressed"], "true");
   prefilledButtons.find(b => b.props["data-mode"] === "lean-verify").props.onClick();
   assert.equal(drafts.at(-1), "/lean-verify compute Bell state fidelity");
+
+  for (const mode of SUITE_TOP_LEVEL_SKILLS) {
+    const tree = registered.component({
+      session: { composerPhase: "blank" },
+      input: { draft: `/${mode} 讨论这篇稿件` },
+      inputActions,
+    });
+    const cards = tree.children.find(c => c.props?.className === "oq-mode-grid").children;
+    assert.deepEqual(cards.filter(b => b.props["aria-pressed"] === "true").map(b => b.props["data-mode"]), [mode]);
+    cards.find(b => b.props["data-mode"] === "reviewer2").props.onClick();
+    assert.equal(drafts.at(-1), "/reviewer2 讨论这篇稿件");
+  }
 
   // Clicking an already-active empty mode toggles it off cleanly.
   const treeToggle = registered.component({

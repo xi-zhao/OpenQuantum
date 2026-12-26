@@ -71,7 +71,7 @@ Ein gemeinsamer OpenQuantum-Forschungskern, **zwei klare Installationswege**. Al
 
 ### Option 1: OQ-Plugin-Edition (Skill-Suite + lokale CLI)
 
-Stellt genau **6 explizite Schalter** (`oq-mode`, `grill`, `madscientists`, `lean-verify`, `literature-check`, `oq-setup`) sowie die abhängigkeitsfreie CLI `oq.mjs` mit 0 KB Leerlauf-Kontext für Codex / Claude Code / OpenCode bereit ([vollständiger Leitfaden](../integrations/SKILL_SUITE_AND_CLI.md)):
+Stellt genau **9 explizite Schalter** (`oq-mode`, `grill`, `madscientists`, `lean-verify`, `literature-check`, `scooped`, `oldschool`, `reviewer2`, `oq-setup`) sowie die abhängigkeitsfreie CLI `oq.mjs` mit 0 KB Leerlauf-Kontext für Codex / Claude Code / OpenCode bereit ([vollständiger Leitfaden](../integrations/SKILL_SUITE_AND_CLI.md)):
 
 ```bash
 git clone https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci
@@ -178,7 +178,7 @@ Die aktuelle Quelldistribution umfasst **[194 integrierte Skills](../../.agents/
 flowchart TB
   Shared["Gemeinsames OpenQuantum-Plugin<br/>194 Skills · 91 MCP · 122 SDKs · Wissenschaftliche Verträge"]
   Shared --> DSH["DSH Desktop / Web<br/>Natives Registry · Vollständige Sandbox · L3-Wiederholung"]
-  Shared --> SUITE["OQ-Plugin-Edition (Skill-Suite + CLI)<br/>6 Schalter · oq.mjs · Codex / Claude Code / OpenCode"]
+  Shared --> SUITE["OQ-Plugin-Edition (Skill-Suite + CLI)<br/>9 Schalter · oq.mjs · Codex / Claude Code / OpenCode"]
 ```
 
 <table>

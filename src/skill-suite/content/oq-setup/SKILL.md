@@ -18,7 +18,7 @@ Run a single non-blocking read-only probe via the host shell (assuming `oq-mode`
 
 ## Step 2: Cross-Host Skill Suite Installation (Optional)
 
-When the user wants to install, refresh, or remove the 6-skill suite across supported coding agents (Codex, Claude Code, OpenCode, Antigravity, Cursor):
+When the user wants to install, refresh, or remove the Skill Suite across supported coding agents (Codex, Claude Code, OpenCode, Antigravity, Cursor):
 - Preview first with `--dry-run`, then run after user confirmation:
   `node <abs-path-to-oq-mode>/scripts/oq.mjs install --host codex|claude|opencode|antigravity|cursor|all`
 - Custom directory target: add `--target <dir>`.

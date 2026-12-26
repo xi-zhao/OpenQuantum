@@ -216,7 +216,10 @@ jobs:
           assert release_meta['commit'] == source, f"release.json commit {release_meta['commit']} != {source}"
           assert release_meta['dirty'] is False, 'Skill Suite release build must come from a clean git tree'
           expected_skills = sorted(release_meta['topLevelSkills'])
-          assert expected_skills == ['grill', 'lean-verify', 'literature-check', 'madscientists', 'oq-mode', 'oq-setup']
+          assert expected_skills == [
+              'grill', 'lean-verify', 'literature-check', 'madscientists', 'oldschool',
+              'oq-mode', 'oq-setup', 'reviewer2', 'scooped',
+          ]
 
           all_entries = sorted(skills_root.rglob('*'))
           assert not any(p.is_symlink() for p in all_entries), 'Symlinks are not permitted in Skill Suite release archives'

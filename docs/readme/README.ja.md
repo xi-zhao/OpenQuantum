@@ -75,7 +75,7 @@
 
 ### 方法 1：OQ プラグイン版（Skill スイート + ローカル CLI）
 
-6 つの明示的スイッチ（`oq-mode`・`grill`・`madscientists`・`lean-verify`・`literature-check`・`oq-setup`）とゼロ依存 CLI `oq.mjs` のみを公開し、Codex / Claude Code / OpenCode に常時コンテキスト 0 KB で組み込めます（[詳細ガイド](../integrations/SKILL_SUITE_AND_CLI.md)）：
+9 つの明示的スイッチ（`oq-mode`・`grill`・`madscientists`・`lean-verify`・`literature-check`・`scooped`・`oldschool`・`reviewer2`・`oq-setup`）とゼロ依存 CLI `oq.mjs` のみを公開し、Codex / Claude Code / OpenCode に常時コンテキスト 0 KB で組み込めます（[詳細ガイド](../integrations/SKILL_SUITE_AND_CLI.md)）：
 
 ```bash
 git clone https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci
@@ -236,7 +236,7 @@ flowchart TB
     SC["科学契約 · Validator · Acceptance Profile · Central Builder"]
   end
   Shared --> DSH["DSH Desktop / Web<br/>ネイティブ Registry · 完全サンドボックス · L3 再実行"]
-  Shared --> SUITE["OQ プラグイン版（Skill スイート + CLI）<br/>6 スイッチ · oq.mjs · Codex / Claude Code / OpenCode"]
+  Shared --> SUITE["OQ プラグイン版（Skill スイート + CLI）<br/>9 スイッチ · oq.mjs · Codex / Claude Code / OpenCode"]
 ```
 
 <table>

@@ -347,7 +347,7 @@ export const openQuantumBrandThemeStyles = `
     line-height: 1;
   }
 
-  /* OpenQuantum 6-Mode Hero Quick-Launcher (mounted in native conversation.input.dock) */
+  /* OpenQuantum Research Mode Launcher (mounted in native conversation.input.dock) */
   .oq-mode-dock {
     width: 100%;
     max-width: 780px;
@@ -389,6 +389,10 @@ export const openQuantumBrandThemeStyles = `
 
   .oq-mode-grid {
     display: grid;
+    max-height: 40dvh;
+    overflow-y: auto;
+    padding: 4px;
+    margin: -4px;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
   }
@@ -433,6 +437,7 @@ export const openQuantumBrandThemeStyles = `
 
   .oq-mode-card-head {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 6px;

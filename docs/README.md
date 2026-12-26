@@ -6,7 +6,7 @@
 ## 先记住三个结论
 
 1. **一份共享 OpenQuantum 科研核心，支撑两种统一交付形态（并保留既有 Codex MCP 插件）。**
-   - **独立插件层（Standalone Skill Suite & CLI）**：构建为 6 个显式顶层 Skill（`oq-mode`、`grill`、`madscientists`、`lean-verify`、`literature-check`、`oq-setup`）与零运行依赖单文件 `oq.mjs`（202 项结构化目录、隔离环境准备与 4 项独立复核器），可直接安装到 Codex、Claude Code、OpenCode、Antigravity、Cursor，零默认上下文开销、零常驻进程。详见 [独立纯 Skill 套件与 CLI](integrations/SKILL_SUITE_AND_CLI.md) 与 [ADR-004](architecture/ADR-004-RUNTIME-AGNOSTIC-SKILL-SUITE.md)。
+   - **独立插件层（Standalone Skill Suite & CLI）**：构建为 9 个显式顶层 Skill（`oq-mode`、`grill`、`madscientists`、`lean-verify`、`literature-check`、`scooped`、`oldschool`、`reviewer2`、`oq-setup`）与零运行依赖单文件 `oq.mjs`（202 项结构化目录、隔离环境准备与 4 项独立复核器），可直接安装到 Codex、Claude Code、OpenCode、Antigravity、Cursor，零默认上下文开销、零常驻进程。详见 [独立纯 Skill 套件与 CLI](integrations/SKILL_SUITE_AND_CLI.md) 与 [ADR-004](architecture/ADR-004-RUNTIME-AGNOSTIC-SKILL-SUITE.md)。
    - **完整科研智能体（DeepSeek Harness Desktop / Web Host）**：基于 DeepSeek Harness 的独立桌面与 Web 工作台，拥有原生 UI、Session / Turn / Goal / Job 运行时、完整文件沙箱与 L3 可回放结果物化及验收。
    - 维护顺序固定为：**共享插件核心 → 宿主适配（Skill Suite / DSH / Codex）→ 品牌/UI**。各外部宿主拥有会话、模型、权限与执行循环；OpenQuantum 不新增通用 Agent Runtime。
 2. **Agent 唯一直接调用的执行原语是 Tool（或在独立套件中为显式 CLI `oq.mjs`）。** Skill 提供工作方法；原生 Tool Plugin 或 Harness MCP Client 把 Tool 注册进 Registry；MCP Server 只是 Tool 的进程外或远程提供方式；独立套件则通过单文件 `oq.mjs` 脱离 MCP 与特定 Runtime 执行确定性任务。
@@ -24,7 +24,7 @@
 ```mermaid
 flowchart TB
   S[共享 OpenQuantum 科研核心<br/>能力策略 · Skills · Tool 实现 · 独立校验器 · 科学合同]
-  U[独立纯 Skill 套件 & CLI<br/>6 显式 Skill · oq.mjs · 202 目录 · 4 独立复核器]
+  U[独立纯 Skill 套件 & CLI<br/>9 显式 Skill · oq.mjs · 202 目录 · 4 独立复核器]
   D[DSH Adapter<br/>原生注册 · 权限/凭据 · 生命周期 · L3 验收]
   C[Codex MCP Adapter<br/>Skill 投影 · MCP · 宿主设置]
   U -->|依赖| S
@@ -148,7 +148,7 @@ Skill 与 Tool 在概念和发行版 policy 中都相互独立：Skill-only、To
 | Deployment 默认模型、Agent Preset 与 Host 扩展 | `runtime/openquantum/cordis.patch.yml` | `npm run harness:config`、`npm run desktop:check` |
 | OpenQuantum Agent 的 Skill/Tool Provider 组合 | `runtime/openquantum/agent-presets/openquantum/agent.cordis.yml` | Harness Registry 集成测试 |
 | 发行版 Capability 与 L0–L3 证据引用 | `.agents/capability-packages.yml` | `npm run capability:conformance` |
-| 独立纯 Skill 套件与单文件 CLI（6 显式 Skill + `oq.mjs`） | `src/skill-suite/`、`scripts/build-skill-suite.mjs` | `npm run skill-suite:build && npm run skill-suite:check && npm run skill-suite:test`（已纳入 `npm run check`） |
+| 独立纯 Skill 套件与单文件 CLI（9 显式 Skill + `oq.mjs`） | `src/skill-suite/`、`scripts/build-skill-suite.mjs` | `npm run skill-suite:build && npm run skill-suite:check && npm run skill-suite:test`（已纳入 `npm run check`） |
 | Skill 指令与领域资源 | `.agents/skills/<id>/` | Skill discovery、capability test |
 | 设置命令和状态转换 | `src/settings/server/project-settings.mjs` | project settings tests |
 | 正式版本检查、缓存与提醒偏好 | `src/updates/service.mjs` | updates tests、真实 Host 与 Desktop 组合检查 |
@@ -167,12 +167,12 @@ Skill 与 Tool 在概念和发行版 policy 中都相互独立：Skill-only、To
 - [能力与接口参考](CAPABILITIES.md)：按科研任务查能力，核对[内置 Skill 目录](CAPABILITIES.md#内置-skills)、[MCP 服务目录](CAPABILITIES.md#mcp-服务目录)与[原生量子 Tools](CAPABILITIES.md#原生量子-tools)。
 - [任务示例与验证](EXAMPLES.md)：固定本地案例、Agent 请求、算法程序和按需选择的开发检查。
 - [相近能力的选择](integrations/CAPABILITY_SELECTION.md)：算法示例与专业计算入口的选择，以及大型可选服务的工具范围。
-- [独立纯 Skill 套件与 CLI](integrations/SKILL_SUITE_AND_CLI.md)：6 个显式 Skill、跨宿主安装（Codex / Claude Code / OpenCode / Antigravity / Cursor）、`oq.mjs` 命令参考与四层纠偏体系。
+- [独立纯 Skill 套件与 CLI](integrations/SKILL_SUITE_AND_CLI.md)：9 个显式 Skill、跨宿主安装（Codex / Claude Code / OpenCode / Antigravity / Cursor）、`oq.mjs` 命令参考与四层纠偏体系。
 - [桌面测试安装包](DESKTOP_INSTALLERS.md) · [Codex 插件](integrations/CODEX_PLUGIN.md) · [部署与启动](DEPLOYMENT.md) · [版本更新](UPDATES.md)。
 - [本地计算环境准备](integrations/LOCAL_ENVIRONMENTS.md) · [完整 SDK 接入与逐库审计](integrations/FULL_SDK_ACCESS.md) · [大型结果交付](integrations/SCIENCE_RESULT_DELIVERY.md)。
 - [常见问题与故障排查](TROUBLESHOOTING.md)：按 UI、模型、MCP Server、凭据和 Docker 分层定位。
 - [长期发展规划](roadmap/VISION.md)：平台、应用、教学与 RSI 的愿景和当前边界；与已交付功能分开阅读。
-- [科研 Skill 设计提案](roadmap/RESEARCH_SKILLS.md)（尚未实现）涵盖 `scooped` 科研查新、`oldschool` 对照范文改稿与重绘、`reviewer2` 多轮模拟审稿。
+- [科研 Skill 工作流](roadmap/RESEARCH_SKILLS.md)涵盖 `scooped` 科研查新、`oldschool` 对照范文改稿与重绘、`reviewer2` 多轮模拟审稿。
 
 #### 发行说明与变更记录
 

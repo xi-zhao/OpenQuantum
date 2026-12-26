@@ -1,11 +1,11 @@
 # Chat session and turn
 
-Chat session and turn lets a user pick an isolated workspace directory in the browser, start a new OpenQuantum Agent session, select one of the six Research Mode shortcuts, submit a prompt, receive a streamed assistant reply, and confirm that the OpenQuantum Agent Preset mounted its Skills and Tools into the runtime registries.
+Chat session and turn lets a user pick an isolated workspace directory in the browser, start a new OpenQuantum Agent session, select one of the nine Research Mode shortcuts, submit a prompt, receive a streamed assistant reply, and confirm that the OpenQuantum Agent Preset mounted its Skills and Tools into the runtime registries.
 
 ## Sub-features
 
 - `chat-select-workspace` opens the in-browser directory picker from the blank composer, navigates to the disposable `$WORKSPACE_DIR`, and binds it to the new session.
-- `chat-research-modes-dock` renders the 6-card Research Modes dock (`/oq-mode`, `/grill`, `/madscientists`, `/lean-verify`, `/literature-check`, `/oq-setup`) once a workspace is attached, inserts the chosen slash-mode prefix into the composer, and unmounts once the first turn starts.
+- `chat-research-modes-dock` renders the 9-card Research Modes dock (`/oq-mode`, `/grill`, `/madscientists`, `/lean-verify`, `/literature-check`, `/scooped`, `/oldschool`, `/reviewer2`, `/oq-setup`) once a workspace is attached, inserts the chosen slash-mode prefix into the composer, and unmounts once the first turn starts.
 - `chat-send-and-stream` submits a user prompt and renders both the user message and the streamed assistant reply from the configured provider.
 - `chat-runtime-observed` confirms via `/openquantum/api/runtime-readiness` that the `openquantum` preset mounted (`generationCount: 1`, `reasonCodes: []`) and both `skill-registry` and `tool-registry` transitioned from `not_observed` to `observed`.
 

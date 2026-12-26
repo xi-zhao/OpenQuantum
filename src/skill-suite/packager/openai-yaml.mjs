@@ -5,8 +5,11 @@ const DISPLAY_NAMES = Object.freeze({
   "lean-verify": "Lean 4 形式化验证",
   "literature-check": "科研文献引用审计",
   madscientists: "疯狂科学家提示词改造",
+  oldschool: "论文改写与图表重绘",
   "oq-mode": "OpenQuantum 主工作模式",
   "oq-setup": "OpenQuantum 环境与令牌配置",
+  reviewer2: "二号审稿人",
+  scooped: "科研想法查新",
 });
 
 // Codex agents/openai.yaml short_description cap is 64 chars (L1).
@@ -15,8 +18,11 @@ const SHORT_DESCRIPTIONS = Object.freeze({
   "lean-verify": "基于固定 Lean 4、mathlib 与 physlib 形式化证明并强制审计公理",
   "literature-check": "四阶段核验论文引用存在性、全文获取与逐条主张蕴含，输出结构化审计报告",
   madscientists: "锁定硬约束后拆解默认前提并注入可证伪大胆设想，输出可直接执行的提示词",
+  oldschool: "对照同领域论文改写段落或重绘图表，保留原稿的科学限定和数据来源",
   "oq-mode": "通用工程、科研与量子计算主入口，含 202 能力目录与独立复核 CLI",
   "oq-setup": "检查本机工具链、配置非密设置，并安全引导外部 API 与服务令牌",
+  reviewer2: "根据稿件证据提出质疑，听取作者答辩，逐轮复核、修正或撤回审稿意见",
+  scooped: "查找最接近的研究先例，核对不同表述是否等价，逐项判断哪些贡献仍有新意",
 });
 
 export function parseSkillFrontmatter(markdown, label = "SKILL.md") {

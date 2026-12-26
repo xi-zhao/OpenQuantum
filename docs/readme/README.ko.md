@@ -71,7 +71,7 @@
 
 ### 방법 1: OQ 플러그인 버전 (Skill 스위트 + 로컬 CLI)
 
-6개의 명시적 스위치(`oq-mode`, `grill`, `madscientists`, `lean-verify`, `literature-check`, `oq-setup`)와 무의존 CLI `oq.mjs`만 노출하여 Codex / Claude Code / OpenCode에 유휴 컨텍스트 0 KB로 연결합니다([상세 가이드](../integrations/SKILL_SUITE_AND_CLI.md)):
+9개의 명시적 스위치(`oq-mode`, `grill`, `madscientists`, `lean-verify`, `literature-check`, `scooped`, `oldschool`, `reviewer2`, `oq-setup`)와 무의존 CLI `oq.mjs`만 노출하여 Codex / Claude Code / OpenCode에 유휴 컨텍스트 0 KB로 연결합니다([상세 가이드](../integrations/SKILL_SUITE_AND_CLI.md)):
 
 ```bash
 git clone https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci
@@ -208,7 +208,7 @@ flowchart TB
     SC["과학 계약 · Validator · Acceptance Profile · Central Builder"]
   end
   Shared --> DSH["DSH Desktop / Web<br/>네이티브 Registry · 완전 샌드박스 · L3 재실행"]
-  Shared --> SUITE["OQ 플러그인 (Skill 스위트 + CLI)<br/>6개 스위치 · oq.mjs · Codex / Claude Code / OpenCode"]
+  Shared --> SUITE["OQ 플러그인 (Skill 스위트 + CLI)<br/>9개 스위치 · oq.mjs · Codex / Claude Code / OpenCode"]
 ```
 
 <table>

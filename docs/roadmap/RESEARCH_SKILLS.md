@@ -1,12 +1,12 @@
-# 科研 Skill 设计提案 · scooped、oldschool 与 reviewer2
+# 科研 Skill 工作流 · scooped、oldschool 与 reviewer2
 
-> **本文是设计提案，三个 Skill 尚未实现。** 当前发行内容见[独立 Skill 套件与 CLI](../integrations/SKILL_SUITE_AND_CLI.md)。
-> 下文用 `/名称` 表示拟议入口，具体唤起方式由宿主决定。
+> 三个入口已纳入源码套件。旧版六入口安装需要[重新构建并安装](../integrations/SKILL_SUITE_AND_CLI.md)。
+> 可直接选择对应 Skill，也可在已启用的 `oq-mode` 中用自然语言提要求。下文以 `/名称` 示意，唤起方式由宿主决定。
 
 研究者提出想法、决定保留什么主张、怎样修改稿件以及是否投稿。OpenQuantum 帮助研究者找到先例、
 试出合适的表达方式、经受同行质疑。以下三件事可以单独做，顺序由作者决定。
 
-| 研究者此刻想做的事 | 拟议入口 | 应该带走的东西 |
+| 研究者此刻想做的事 | 直接入口 | 应该带走的东西 |
 | --- | --- | --- |
 | “这想法有人做过吗？换个名字做过也算。” | [scooped](#scooped) | 最接近的先例、逐项重叠、仍值得主张的差异 |
 | “找篇早年的好文章，照那个路子改这段、重画这张图。” | [oldschool](#oldschool) | 可核对的范本、改稿或重绘结果，以及能复用的源文件 |
@@ -221,7 +221,7 @@
 >
 > **审稿人**　核对修订稿后，R1.1 已解决。这组证据支持该算例的精度结论。
 
-实现时可用已安装套件复跑。将 `OQ_MODE` 指向安装目录，在可写的临时工作区运行以下命令。
+可用已安装套件复跑。将 `OQ_MODE` 指向安装目录，在可写的临时工作区运行以下命令。
 
 ```sh
 request="$OQ_MODE/assets/examples/qgs-low-budget.json"
@@ -270,24 +270,23 @@ node "$OQ_MODE/scripts/oq.mjs" verify qgs --request "$request" --result "$result
 
 ### 实现落点与能力边界
 
-- 建议在 [src/skill-suite/content](../../src/skill-suite/content) 下增加三个同名目录。
+- 源码位于 [scooped](../../src/skill-suite/content/scooped/SKILL.md)、[oldschool](../../src/skill-suite/content/oldschool/SKILL.md) 和 [reviewer2](../../src/skill-suite/content/reviewer2/SKILL.md)。
   各自的 `SKILL.md` 写使用场景、默认动作、最小交付和停止条件。长流程按需放进 `playbooks/`，
   范例和可选模板放在所属 Skill 内。保留 `oq-mode` 的 4,000 字符上限，避免把三套正文塞进路由。
 - 显式入口保持 `disable-model-invocation: true`，由构建生成 `allow_implicit_invocation: false`。
   宿主负责会话、模型、授权和工具调度。确需委派时沿用 [worker.md](../../src/skill-suite/content/oq-mode/worker.md)。
   检索和 PDF 阅读使用宿主已有能力。未获授权不把未公开稿件、数据或完整想法发送给外部服务。
-- 首版无需新增 CLI 命令。`inspect --search` 检索本地能力目录，不查论文。自定义复算按需用
+- 这三个入口复用现有 CLI。`inspect --search` 检索本地能力目录，不查论文。自定义复算按需用
   `inspect`、经授权的 `prepare` 和 `exec`。只有[已注册且支持对应操作的实验](../../src/skill-suite/runtime/registry.mjs)
   才使用 `run` 或 `verify`。通用脚本要自行记录输入、版本、命令和结果并独立核对。
   独立复核保留 `scientificAcceptance: "not_evaluated"`，最终科学验收仍由 central Acceptance Builder 推导。
-- 未来实施时同步[构建与发行检查](../../src/skill-suite/packager/verify-release.mjs)、
+- 修改套件清单时同步[构建与发行检查](../../src/skill-suite/packager/verify-release.mjs)、
   [安装器](../../src/skill-suite/runtime/installer.mjs)、[宿主元数据](../../src/skill-suite/packager/openai-yaml.mjs)
   及套件清单、安装说明和测试。核查显式入口、跨目录引用、隔离安装与卸载，以及 DSH Web 和 Desktop 的加载。
-  本提案不改动现有发行清单。
 
 ## 如何验证设计
 
-先用同一批任务比较通用 Agent、现有 `oq-mode` 和带拟议 Skill 的工作流。保持模型、工具、可访问材料、
+先用同一批任务比较通用 Agent、现有 `oq-mode` 和带对应 Skill 的工作流。保持模型、工具、可访问材料、
 检索时间范围和预算一致。让评阅者在不知道输出来源的情况下判断质量，同时核查实际打开的原文、执行记录和图稿。
 测试只用于开发评估。以下是拟议用例，尚无产品效果结论。
 
@@ -302,7 +301,7 @@ node "$OQ_MODE/scripts/oq.mjs" verify qgs --request "$request" --result "$result
 ## 设计参考
 
 - [ResearchStudio · scoop_check](https://github.com/microsoft/ResearchStudio/blob/main/ResearchStudio-Idea/skills/scoop_check/SKILL.md)
-  提供了多角度检索、摘要筛选和原文比对的具体范例。本提案按核心贡献能否被覆盖来裁定。
+  提供了多角度检索、摘要筛选和原文比对的具体范例。查新按核心贡献能否被覆盖来裁定。
 - [OpenNovelty](https://arxiv.org/abs/2601.01576) 与 [Do AI Scientists Know What’s New?](https://arxiv.org/abs/2610.36511)
   提供了按贡献比较、追溯证据和评估误判的思路。
 - [ReviewMT](https://github.com/SmallBlueWolf/ReviewMT) 与 [AIReviewer](https://dixiyao.github.io/aireviewer/)

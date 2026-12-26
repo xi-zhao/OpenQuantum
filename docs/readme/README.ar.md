@@ -71,7 +71,7 @@
 
 ### الخيار 1: إصدار إضافة OQ (حزمة Skill + أداة CLI محلية)
 
-يكشف فقط **6 مفاتيح صريحة** (`oq-mode` و`grill` و`madscientists` و`lean-verify` و`literature-check` و`oq-setup`) وأداة CLI `oq.mjs` بلا اعتمادات وبحمل سياق 0 KB في الخمول داخل Codex وClaude Code وOpenCode ([الدليل الكامل](../integrations/SKILL_SUITE_AND_CLI.md)):
+يكشف فقط **9 مفاتيح صريحة** (`oq-mode` و`grill` و`madscientists` و`lean-verify` و`literature-check` و`scooped` و`oldschool` و`reviewer2` و`oq-setup`) وأداة CLI `oq.mjs` بلا اعتمادات وبحمل سياق 0 KB في الخمول داخل Codex وClaude Code وOpenCode ([الدليل الكامل](../integrations/SKILL_SUITE_AND_CLI.md)):
 
 ```bash
 git clone https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci
@@ -178,7 +178,7 @@ https://github.com/user-attachments/assets/5c00a30d-eef0-493a-975f-3faeb200cc9e
 flowchart TB
   Shared["إضافة OpenQuantum المشتركة<br/>194 Skills · 91 MCP · 122 SDK · العقود العلمية"]
   Shared --> DSH["DSH Desktop / Web<br/>سجل أصلي · عزل كامل · إعادة L3"]
-  Shared --> SUITE["إضافة OQ (حزمة Skill + CLI)<br/>6 مفاتيح · oq.mjs · Codex / Claude Code / OpenCode"]
+  Shared --> SUITE["إضافة OQ (حزمة Skill + CLI)<br/>9 مفاتيح · oq.mjs · Codex / Claude Code / OpenCode"]
 ```
 
 <table>
