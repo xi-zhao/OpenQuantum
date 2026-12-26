@@ -336,6 +336,15 @@ test("prepareOpenQuantumHarnessHome wires skillSuiteDir cleanly into both Web an
 });
 
 test("live DeepSeek Harness Web discovers the complete Skill Suite alongside L3 capabilities", { timeout: 60000 }, async t => {
+  // Node runs after hooks in registration order. The server may still write to the fixture during shutdown.
+  let child;
+  t.after(async () => {
+    if (!child?.pid || child.exitCode !== null || child.signalCode !== null) return;
+    const exited = once(child, "exit");
+    child.kill("SIGTERM");
+    const timer = setTimeout(() => child.kill("SIGKILL"), 5000);
+    try { await exited; } finally { clearTimeout(timer); }
+  });
   const { dir, skillsOut } = await buildTempSkillSuite(t);
   const harnessHome = path.join(dir, "dsh");
   const { presetTarget } = await prepareOpenQuantumHarnessHome({
@@ -360,7 +369,7 @@ test("live DeepSeek Harness Web discovers the complete Skill Suite alongside L3 
 
   const baseUrl = `http://127.0.0.1:${port}`;
   let logs = "";
-  const child = spawn(
+  child = spawn(
     process.execPath,
     [harnessBin, "web", "--host", "127.0.0.1", "--port", String(port)],
     {
@@ -380,13 +389,6 @@ test("live DeepSeek Harness Web discovers the complete Skill Suite alongside L3 
   const capture = chunk => { logs = `${logs}${chunk.toString("utf8")}`.slice(-20000); };
   child.stdout.on("data", capture);
   child.stderr.on("data", capture);
-  t.after(async () => {
-    if (child.exitCode === null && child.signalCode === null) {
-      child.kill("SIGTERM");
-      const timer = setTimeout(() => { if (child.exitCode === null) child.kill("SIGKILL"); }, 5000);
-      try { await once(child, "exit"); } finally { clearTimeout(timer); }
-    }
-  });
 
   let cookie;
   async function rpc(method, payload = {}) {
