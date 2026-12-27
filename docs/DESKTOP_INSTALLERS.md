@@ -7,12 +7,12 @@ Agent 预设管理、自动化中心或 Magpie 专用连接页。
 复用固定版本 DSH 的窗口、会话、权限和持久化机制，通过官方配置与 Client Slot 扩展收拢界面。
 普通界面、窗口与图标使用 OpenQuantum 品牌，上游来源保留在设置底部的开源许可链接。不自动吸收上游新增功能。
 
-## OpenQuantum 0.8.11 独立安装包（Mac Apple Silicon）
+## OpenQuantum 0.9.0 独立安装包（Mac Apple Silicon）
 
-从 [v0.8.11 Release](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11) 下载
-`OpenQuantum-0.8.11-macOS-arm64.dmg` 和 `SHA256SUMS`，校验摘要后打开 DMG，将 `OpenQuantum.app`
+从 [v0.9.0 Release](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.9.0) 下载
+`OpenQuantum-0.9.0-macOS-arm64.dmg` 和 `SHA256SUMS`，校验摘要后打开 DMG，将 `OpenQuantum.app`
 拖入「应用程序」再打开。应用自带桌面程序、Node、uv 与锁定依赖，无需另装 DSH Desktop。
-Codex 插件同步发行 [codex-v0.8.11](https://github.com/xi-zhao/OpenQuantum/releases/tag/codex-v0.8.11)，两个标签指向同一源码提交。
+Codex 插件同步发行 [codex-v0.9.0](https://github.com/xi-zhao/OpenQuantum/releases/tag/codex-v0.9.0)，两个标签指向同一源码提交。
 0.8.8 的应用与 Dock 图标使用白色圆角底板，菜单栏继续使用适合系统背景的透明标志。
 
 本次独立安装包只覆盖 Apple Silicon；Intel 和 Windows 的既有能力包见下文。
@@ -35,6 +35,13 @@ Finder 和 Dock 启动也使用这个独立目录，不复用旧启动器的 `Op
 
 内置基线固定为 DSH Desktop `2.0.0`、Harness `0.1.0-rc.6`，同时包含经过审查的依赖安全修复。
 不是上游签名应用的改包。0.8.7 源码构建增加可核验的原生菜单展示接口，由品牌 Host Plugin 提供文案、菜单规则和图标；Harness 执行机制保持原样。
+
+## 0.9.0 能力包（另装原版 DSH Desktop）
+
+[v0.9.0](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.9.0) 提供 Mac Apple Silicon、Mac Intel 与 Windows x64 三种 `OpenQuantum-*-DSH-*.tar.gz`。
+先核对同页 `SHA256SUMS`，再解压并运行 `install.command` 或 `install.cmd`。原版客户端须匹配
+[DSH Desktop 2.0.0](https://github.com/anywhere-labs/dsh-desktop/releases/tag/v2.0.0) 和 Harness `0.1.0-rc.6`（V0 会话）。
+上游该版只提供 Mac arm64 和 Windows x64 客户端，Intel Mac 能力包需自备兼容客户端。Apple Silicon 用户也可以直接使用上方独立 DMG。
 
 ## 既有能力包安装（0.8.4）
 
@@ -86,7 +93,7 @@ DSH 的凭据服务写入原生存储（macOS 为 `0600`），已有原生凭据
 当前源码的独立安装启动入口会复用已验证的桌面扩展：发行载荷、运行依赖位置与 Node 身份未变，且七个
 扩展目录的文件内容、文件清单和权限仍匹配上次成功准备记录时，跳过复制、三个客户端构建及这些目录的事务备份。
 缺失、损坏或升级时重新准备。每次启动仍检查安装完整性、Home 兼容性、链接边界，并处理用户设置和凭据；
-失败继续使用已有安装事务恢复。此源码改进尚未包含在上面的 0.8.11 发行记录中。
+失败继续使用已有安装事务恢复。此改进随 0.9.0 一起交付。
 
 源码 Web/Desktop 开发入口每次构建，不复用安装记录。维护已安装部署时，可给
 `scripts/prepare-installed-desktop.mjs <绝对载荷路径> <绝对项目路径>` 追加 `--rebuild-extensions` 强制重建，

@@ -176,7 +176,7 @@ Skill 与 Tool 在概念和发行版 policy 中都相互独立：Skill-only、To
 
 #### 发行说明与变更记录
 
-- **当前版本 `0.8.11`**：[0.8.11 统一发行说明](releases/v0.8.11.md) · [Codex 插件 0.8.11](releases/codex-v0.8.11.md) · [0.8.10 安装验收基线](releases/v0.8.10.md)。
+- **当前版本 `0.9.0`**：[0.9.0 统一发行说明](releases/v0.9.0.md) · [Codex 插件 0.9.0](releases/codex-v0.9.0.md) · [0.8.10 安装验收基线](releases/v0.8.10.md)。
 - **全部历史版本与迁移记录**：见[发行说明与版本档案](releases/README.md)与根目录 [`CHANGELOG.md`](../CHANGELOG.md)。
 
 #### 专题能力与生态接入

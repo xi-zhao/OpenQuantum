@@ -189,7 +189,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npm run skill-suite:build
+          node --input-type=module <<'JS'
+          import { buildSkillSuite } from "./scripts/build-skill-suite.mjs";
+          await buildSkillSuite({ sourceRef: process.env.EXPECTED_COMMIT });
+          JS
           npm run skill-suite:check
 
       - name: Package Skill Suite archives and SHA-256 checksums
@@ -214,6 +217,7 @@ jobs:
           release_meta = json.loads((skills_root / 'oq-mode/assets/release.json').read_text(encoding='utf-8'))
           assert release_meta['version'] == version
           assert release_meta['commit'] == source, f"release.json commit {release_meta['commit']} != {source}"
+          assert release_meta['sourceRef'] == source, 'Skill Suite links must target the released commit'
           assert release_meta['dirty'] is False, 'Skill Suite release build must come from a clean git tree'
           expected_skills = sorted(release_meta['topLevelSkills'])
           assert expected_skills == [
