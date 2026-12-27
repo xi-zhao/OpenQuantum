@@ -195,7 +195,7 @@ flowchart TB
 
 - **2026-12** · Se publicó en `main` el **conjunto independiente de 6 Skills y CLI local sin dependencias (`oq.mjs`)** (catálogo bilingüe de 202 capacidades, 110 entornos fijados, 4 verificadores de solo lectura, 0 KB de contexto inactivo en Codex / Claude Code / OpenCode / DSH y 10 modelos TLA+ acotados); véase [Guía de Skill Suite y CLI](../integrations/SKILL_SUITE_AND_CLI.md).
 - **2026-11-26** · Se amplió la **aceptación científica L3** reproducible a **11 funciones** (VQE de estado fundamental, auditoría de información cuántica, equivalencia QCEC, memoria QEC, simulación hamiltoniana, QPanda QUBO, decodificación LDPC, PyZX, Symmer, PauLie y Graphix) con aislamiento completo en sandbox para todos los subprocesos de referencia del host.
-- **2026-11** · Nuevos entornos SDK nativos fijados para **MWPF**, **PPVM**, **tropidist** y **ST-GRAPE**, junto con la actualización verificada de **PyZX 0.10.8**.
+- **2026-11** · Nuevos entornos SDK nativos fijados para **MWPF**, **PPVM**, **tropidist** y **ST-GRAPE**, junto con la actualización verificada de **PyZX 0.10.9**.
 - **2026-11-09** · Lanzamiento unificado **[OpenQuantum v0.8.11](../releases/v0.8.11.md)** ([Desktop DMG](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11)) con backend compartido de ejecución acotada y soporte para **SlowQuant**, **TNQS** y **RcmpsCore**.
 - **2026-10** · Dos optimizaciones reproducibles medidas de extremo a extremo: **5.69× en la función de Wigner de QuTiP** (diferencia máxima `6.52 × 10⁻¹⁶`) y **5.09× en conmutadores de Pauli en PennyLane**.
 ---

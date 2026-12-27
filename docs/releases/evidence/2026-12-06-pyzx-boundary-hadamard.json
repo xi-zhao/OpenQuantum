@@ -1,0 +1,66 @@
+{
+  "base": "feb11c75caaa879aeed16c6bfe0512422a632dff",
+  "observedDate": "2026-12-06",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "upstreamFix": "https://github.com/zxcalc/pyzx/commit/bdcaa67646ebf3f5d818cce39c0c509c035153ba",
+  "stableRelease": "https://github.com/zxcalc/pyzx/releases/tag/v0.10.9",
+  "input": {
+    "numQubits": 2,
+    "gates": [
+      "H(q0)",
+      "T(q1)"
+    ],
+    "bitOrder": "q0 is the left tensor factor",
+    "initialState": "00"
+  },
+  "reference": {
+    "unitary": "H ⊗ diag(1, exp(i*pi/4))",
+    "globalPhaseIgnored": true,
+    "q0OneProbability": 0.5
+  },
+  "probe": "benchmarks/upstream-updates/probes/pyzx/check_boundary_hadamard.py",
+  "probeSha256": "c3f85bad4f666b1a9c8a7e1d4a72e307e440065df7c5270f73aa8b7e3895902f",
+  "runs": [
+    {
+      "pyzx": "0.10.8",
+      "numpy": "2.5.3",
+      "python": "3.12.13",
+      "tolerance": 1e-08,
+      "results": {
+        "directExtraction": {
+          "unitaryMaxError": 2.2291027918243403e-16,
+          "q0OneProbability": 0.4999999999999996
+        },
+        "graphLikeExtraction": {
+          "unitaryMaxError": 1.707106781186547,
+          "q0OneProbability": 0.0
+        }
+      },
+      "upstreamTagCommit": "d9691d0b2aaaab92f11ed0b2cabe2bcc36f8cc14",
+      "lock": ".agents/skills/pyzx-optimization/uv.lock",
+      "lockSha256": "93ed8d34a455c4cde334a8150d5018528dda7c911a3037c7ea31c93a8d02036c",
+      "exitCode": 1
+    },
+    {
+      "pyzx": "0.10.9",
+      "numpy": "2.5.3",
+      "python": "3.12.13",
+      "tolerance": 1e-08,
+      "results": {
+        "directExtraction": {
+          "unitaryMaxError": 2.2291027918243403e-16,
+          "q0OneProbability": 0.4999999999999996
+        },
+        "graphLikeExtraction": {
+          "unitaryMaxError": 2.2291027918243403e-16,
+          "q0OneProbability": 0.4999999999999996
+        }
+      },
+      "upstreamTagCommit": "8f48f60eb607ef62dc70256e7d61f8bec4bab59a",
+      "lock": "benchmarks/upstream-updates/probes/pyzx/uv.lock",
+      "lockSha256": "9eb52eb23192673da48a04a1e6d7347af97411690fcfbbe53f6cc88195f11641",
+      "exitCode": 0
+    }
+  ],
+  "scientificAcceptance": "not_evaluated"
+}

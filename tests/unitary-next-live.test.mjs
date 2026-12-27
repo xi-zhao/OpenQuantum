@@ -166,7 +166,7 @@ test("real PyZX: production SDK fixes XPhase remapping and U3 adjoint", { skip: 
   const sdk = await describeSdk(process.cwd(), "pyzx-optimization");
   assert.equal(sdk.environmentState, "prepared");
   const result = JSON.parse(execFileSync(sdk.run.command, ["-B", "benchmarks/upstream-updates/pyzx_regressions.py"], { encoding: "utf8", timeout: 110000 }));
-  assert.equal(result.pyzx, "0.10.8");
+  assert.equal(result.pyzx, "0.10.9");
   assert.equal(result.records.length, 5);
   for (const record of result.records) assert.equal(record.passed, true, record.name);
   assert.equal(result.scientificAcceptance, "not_evaluated");

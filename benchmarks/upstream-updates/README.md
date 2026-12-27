@@ -46,3 +46,21 @@ Stim 探针将不完整 tag 送入短超时子进程，失败时终止子进程�
 FlagQuantum 检查 10 项 SDK 合同与 4 项 MCP 场景；17 个 schema 全量对比，但执行调用仅覆盖分析、
 Bell 仿真和格式错误。1 字节预算拒绝证明该限制传入实际收缩路径，不是对原生收缩峰值内存的测量。
 两个开发版的通过均不修改发行版稳定锁，不证明云硬件、训练、全部编译/路由方法或外部模型任务可用。
+
+### PyZX 边界 Hadamard 回归
+
+从仓库根目录运行同一探针。输入给 q0 施 H、给 q1 施 T，独立参照为 H ⊗ T。
+当初态为 |00⟩ 时，q0 测得 1 的概率为 0.5。探针对比直接提取与显式调用
+`to_graph_like` 后再提取的结果，全矩阵比较允许整体相位。
+
+```bash
+probe=benchmarks/upstream-updates/probes/pyzx
+node scripts/setup-paper-tools.mjs pyzx-optimization
+.openquantum/python-envs/pyzx-optimization/bin/python "$probe/check_boundary_hadamard.py"
+
+UV_PROJECT_ENVIRONMENT="$PWD/.openquantum/upstream-update-probes/pyzx" uv sync --frozen --no-dev --project "$probe" --python 3.12
+.openquantum/upstream-update-probes/pyzx/bin/python "$probe/check_boundary_hadamard.py"
+```
+
+在 0.10.8 上，图规范化路径将概率变为 0，探针退出 1。
+在 0.10.9 上，两条路径均给出 0.5，退出 0。

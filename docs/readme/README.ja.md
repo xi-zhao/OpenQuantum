@@ -253,7 +253,7 @@ flowchart TB
 
 - **2026-12** · 独立した **6 スイッチ Skill スイート＆ゼロ依存ローカル CLI（`oq.mjs`）** を `main` で公開（202 機能バイリンガル目録・110 固定環境ロック・4 種の読取専用検証器・常時コンテキスト 0 KB、Codex / Claude Code / OpenCode / DSH に対応、10 件の有界 TLA+ モデルで検証）。詳細は[Skill スイート＆CLI ガイド](../integrations/SKILL_SUITE_AND_CLI.md)。
 - **2026-11-26** · 再実行可能な **L3 科学的受入れ** を **11 機能**（基底状態 VQE・量子情報監査・QCEC 等価性・QEC メモリ・ハミルトニアン発展・QPanda QUBO・LDPC 復号・PyZX・Symmer・PauLie・Graphix）へ拡大し、ホスト側の独立参照サブプロセスをすべて完全サンドボックス下に統合しました。
-- **2026-11** · **MWPF**（ハイパーグラフ復号と主双対限界）、**PPVM**（近 Clifford 消失・リーク）、**tropidist**（故障距離の証人）、**ST-GRAPE**（多誤差源ロバストパルス制御）の固定ネイティブ SDK 環境と **PyZX 0.10.8** 回帰検証を追加しました。
+- **2026-11** · **MWPF**（ハイパーグラフ復号と主双対限界）、**PPVM**（近 Clifford 消失・リーク）、**tropidist**（故障距離の証人）、**ST-GRAPE**（多誤差源ロバストパルス制御）の固定ネイティブ SDK 環境と **PyZX 0.10.9** 回帰検証を追加しました。
 - **2026-11-09** · **[OpenQuantum v0.8.11](../releases/v0.8.11.md)**（[Desktop DMG](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11)）を統一リリース。両ホストで有界 Tool 実行バックエンドを共有し、**SlowQuant**・**TNQS**・**RcmpsCore** を追加しました。
 - **2026-10** · 呼び出し全体の実測最適化事例を 2 件公開：**QuTiP Wigner 関数 5.69× 高速化**（最大絶対差 `6.52 × 10⁻¹⁶`）、**PennyLane Pauli 交換子 5.09× 高速化**。生の計測値と再現スクリプトを公開しています。
 ---

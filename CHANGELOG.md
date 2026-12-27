@@ -5,6 +5,10 @@ OpenQuantum 的重要变更记录在此。格式遵循 [Keep a Changelog](https:
 
 ## [Unreleased]
 
+### Fixed
+
+- 升级 [PyZX 0.10.9](docs/releases/2026-12-14-pyzx-0-10-9.md)，修复两量子位电路显式执行 `to_graph_like` 时丢失输入/输出边界 Hadamard 边的问题，并同步冻结锁、能力元数据与回归证据。
+
 ## [0.9.0] - 2026-12-27
 
 - [新增独立 Skill 套件和本地 CLI](docs/releases/v0.9.0.md)。九个入口按需加载，支持科研查新、参照范文改稿与重绘，以及多轮审稿。桌面工作台可直接选择科研模式。

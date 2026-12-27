@@ -35,7 +35,7 @@ export function evaluateCase(testCase) {
 export async function checkSuite() {
   const capability = await loadCapability(root);
   assert.equal(capability.manifest.acceptanceProfiles[0].id, "pyzx-unitary-optimization-audit");
-  const evidence = JSON.parse(readFileSync(new URL("./evidence-2026-11-25.json", import.meta.url), "utf8"));
+  const evidence = JSON.parse(readFileSync(new URL("./evidence-2026-12-06.json", import.meta.url), "utf8"));
   for (const [filename, expected] of Object.entries(evidence.files)) {
     assert.equal(createHash("sha256").update(readFileSync(path.join(root, filename))).digest("hex"), expected, `Evidence drift: ${filename}`);
   }

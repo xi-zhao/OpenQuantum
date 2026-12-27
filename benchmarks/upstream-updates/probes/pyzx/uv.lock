@@ -157,7 +157,7 @@ dependencies = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "pyzx", specifier = "==0.10.8" }]
+requires-dist = [{ name = "pyzx", specifier = "==0.10.9" }]
 
 [[package]]
 name = "parso"
@@ -246,7 +246,7 @@ wheels = [
 
 [[package]]
 name = "pyzx"
-version = "0.10.8"
+version = "0.10.9"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ipywidgets" },
@@ -255,9 +255,9 @@ dependencies = [
     { name = "pyperclip" },
     { name = "tqdm" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/8d/e4/d1f2be2de0d2358f509749e17848476c617c69c1743b096763cfaa885178/pyzx-0.10.8.tar.gz", hash = "sha256:d44218be9d648be1a3e30a45c1b22432a1624d88f513e65f3729d0cfcb385b77", size = 562421, upload-time = "2026-11-01T15:38:58.74Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/84/f7/a25d01fa01190fc4ae9d80109279d7d2e85fba7f1908f04760a044c78eb4/pyzx-0.10.9.tar.gz", hash = "sha256:f484f4f2e22b45ae57247183206a05ec1faf52a752847b011cbc12ebf1fc3d1e", size = 576782, upload-time = "2026-12-02T06:25:06.302Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/61/c7/d09347195ddad63b50c23d0cef77f1483476daa2454ac7c5cbff663d9477/pyzx-0.10.8-py3-none-any.whl", hash = "sha256:a618610c2f96db506685da6bd067e6e0cb504847ba9f63d02b1e9bd4fe5dfcb5", size = 576263, upload-time = "2026-11-01T15:38:56.844Z" },
+    { url = "https://files.pythonhosted.org/packages/b4/5b/8f61eedaf8f9fc6a43b1297f458ad860f800d2e5569a844c40c80ddc7f7a/pyzx-0.10.9-py3-none-any.whl", hash = "sha256:a1ed779d7f734267d1dfc3226a6c771be1d49a323dfec980364cd20d8dbae8d2", size = 582123, upload-time = "2026-12-02T06:25:04.452Z" },
 ]
 
 [[package]]
