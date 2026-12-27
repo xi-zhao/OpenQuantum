@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { runInNewContext } from "node:vm";
+import { createContext, runInContext, runInNewContext } from "node:vm";
 import { fileURLToPath } from "node:url";
 import { capabilityClientSource } from "../scripts/lib/build-capability-client.mjs";
 import { dictionariesFor } from "../runtime/openquantum/web-locales/catalog.mjs";
@@ -504,7 +504,7 @@ test("client plugin contributes the native settings section and uses Harness cre
   const shared = await readFile(new URL("../src/settings/component-view.mjs", import.meta.url), "utf8");
   assert.match(shared, /当前运行状态/);
   assert.doesNotMatch(client, /if \(!snapshot\) return/);
-  assert.match(client, /if \(tab === "runtime" \|\| snapshot !== null\) return undefined/);
+  assert.match(client, /if \(tab === "runtime" \|\| snapshotLoadedRef\.current\) return undefined/);
   assert.doesNotMatch(client, /状态依据：\$\{check\.reasonCodes/);
   assert.match(client, /不会启动 MCP Server、执行 Tool、调用模型、访问量子云或读取凭据/);
   assert.match(shared, /Tool 已注册不等于 MCP Server 此刻在线/);
@@ -745,4 +745,321 @@ test("on-demand settings section registers OpenQuantum CLI Settings label and if
   assert.equal(docEl.dataset.oqLocale, "en-US");
   assert.equal(section.entry.label(), "OpenQuantum CLI Settings");
   assert.equal(section.component().props.title, "OpenQuantum CLI Settings");
+});
+
+function createHookHarness() {
+  const states = [];
+  const refs = [];
+  const callbacks = [];
+  const effects = [];
+  let stateCursor = 0;
+  let refCursor = 0;
+  let callbackCursor = 0;
+  let effectCursor = 0;
+  let mounted = false;
+  let currentComponent = null;
+  let currentProps = null;
+  let lastTree = null;
+
+  const depsChanged = (prev, next) =>
+    !prev || !next || prev.length !== next.length || next.some((value, index) => !Object.is(value, prev[index]));
+
+  const flushEffects = () => {
+    for (const entry of effects) {
+      if (!entry.pending) continue;
+      entry.pending = false;
+      if (typeof entry.cleanup === "function") entry.cleanup();
+      entry.cleanup = entry.create();
+    }
+  };
+
+  const render = () => {
+    if (!mounted) return lastTree;
+    stateCursor = 0;
+    refCursor = 0;
+    callbackCursor = 0;
+    effectCursor = 0;
+    lastTree = currentComponent(currentProps);
+    flushEffects();
+    return lastTree;
+  };
+
+  const react = {
+    Fragment: Symbol("Fragment"),
+    createElement: (type, props, ...children) => ({ type, props: props ?? {}, children: children.flat(Infinity) }),
+    useState(initial) {
+      const index = stateCursor++;
+      if (!Object.hasOwn(states, index)) {
+        states[index] = typeof initial === "function" ? initial() : initial;
+      }
+      return [states[index], (next) => {
+        const value = typeof next === "function" ? next(states[index]) : next;
+        if (!Object.is(states[index], value)) {
+          states[index] = value;
+          if (mounted) render();
+        }
+      }];
+    },
+    useRef(initial) {
+      const index = refCursor++;
+      if (!Object.hasOwn(refs, index)) refs[index] = { current: initial };
+      return refs[index];
+    },
+    useCallback(callback, deps) {
+      const index = callbackCursor++;
+      const existing = callbacks[index];
+      if (!existing || depsChanged(existing.deps, deps)) {
+        callbacks[index] = { callback, deps };
+      }
+      return callbacks[index].callback;
+    },
+    useEffect(create, deps) {
+      const index = effectCursor++;
+      const existing = effects[index];
+      if (!existing || deps === undefined || depsChanged(existing.deps, deps)) {
+        effects[index] = {
+          create,
+          deps,
+          cleanup: existing?.cleanup,
+          pending: true,
+        };
+      }
+    },
+  };
+
+  const mount = (component, props) => {
+    currentComponent = component;
+    currentProps = props;
+    mounted = true;
+    return render();
+  };
+
+  const unmount = () => {
+    mounted = false;
+    for (const entry of effects) {
+      if (typeof entry.cleanup === "function") entry.cleanup();
+      entry.cleanup = undefined;
+    }
+  };
+
+  const flatten = (node) => node && typeof node === "object" ? [node, ...node.children.flatMap(flatten)] : [];
+
+  return {
+    react,
+    mount,
+    unmount,
+    states,
+    nodes: () => flatten(lastTree),
+  };
+}
+
+function deferred() {
+  let resolve, reject;
+  const promise = new Promise((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+async function mountCapabilitySection(source, { fetchImpl, credentialOperations }) {
+  const harness = createHookHarness();
+  let plugin, Section;
+  const ctx = createContext({
+    __ModuleLoader__: { load: ({ factory }) => { plugin = factory(() => harness.react); } },
+    fetch: fetchImpl,
+  });
+  runInContext(source, ctx);
+  const makeError = runInContext("(message) => new Error(message)", ctx);
+  plugin.apply({
+    effect: (register) => register(),
+    locale: { getSnapshot: () => ({ active: "en" }), register: () => () => {}, bind: () => (key) => key },
+    get: () => ({ isLoopback: true, api: { credentials: {} } }),
+    slots: {
+      inject: (_name, register) => register(),
+      register: (entry, component) => {
+        if (entry.id === "openquantum-capabilities") Section = component;
+        return () => {};
+      },
+    },
+  });
+  harness.mount(Section, { loopback: true, credentialOperations });
+  return { ...harness, makeError };
+}
+
+const flushMicrotasks = async () => {
+  await new Promise((resolve) => setImmediate(resolve));
+};
+
+const plain = (value) => JSON.parse(JSON.stringify(value));
+
+test("CapabilitySettingsSection drops unmounted, superseded, and revoked async load results", async () => {
+  const source = await capabilityClientSource(fileURLToPath(new URL("..", import.meta.url)));
+  const makeSnapshot = (rev) => ({
+    mcpServers: [{ serverName: "demo", displayName: "Demo", description: "demo", provider: "local", transport: "stdio", target: "node", enabled: false, toolCallTimeoutMs: 60000, reconnect: { enabled: true }, requiredCredentialRefs: ["TEST_TOKEN"] }],
+    mcpCredentials: [{ ref: "TEST_TOKEN", displayName: "Test Token" }],
+    skills: [],
+    mcpRevision: rev,
+  });
+
+  // 1. Unmount while describe() is in flight -> stale credentials never publish.
+  {
+    const snapDef = deferred();
+    const descDef = deferred();
+    const harness = await mountCapabilitySection(source, {
+      fetchImpl: async (url) => {
+        if (url === "/openquantum/api/runtime-readiness") return { ok: true, json: async () => ({ status: "not_observed", observedAt: "2026-10-12T00:00:00Z", preset: { id: "openquantum", state: "not_observed", generationCount: 0 }, checks: [] }) };
+        return snapDef.promise;
+      },
+      credentialOperations: {
+        describe: async () => descDef.promise,
+      },
+    });
+    const mcpTab = harness.nodes().find((n) => n.props.role === "tab" && n.children.includes("MCP Server 连接"));
+    mcpTab.props.onClick();
+    snapDef.resolve({ ok: true, json: async () => makeSnapshot("rev-1") });
+    await flushMicrotasks();
+    assert.deepEqual(plain(harness.states[2]), {});
+    harness.unmount();
+    descDef.resolve({ TEST_TOKEN: { configured: true, writable: true } });
+    await flushMicrotasks();
+    assert.deepEqual(plain(harness.states[2]), {}, "unmounted describe() must not publish stale credentials");
+  }
+
+  // 2. Newer reload() supersedes in-flight initial loadCredentials() -> stale describe() never overwrites fresher creds.
+  {
+    const snapCalls = [deferred(), deferred()];
+    const descCalls = [deferred(), deferred()];
+    let snapIdx = 0, descIdx = 0;
+    const harness = await mountCapabilitySection(source, {
+      fetchImpl: async (url) => {
+        if (url === "/openquantum/api/runtime-readiness") return { ok: true, json: async () => ({ status: "not_observed", observedAt: "2026-10-12T00:00:00Z", preset: { id: "openquantum", state: "not_observed", generationCount: 0 }, checks: [] }) };
+        return snapCalls[snapIdx++].promise;
+      },
+      credentialOperations: {
+        describe: async () => descCalls[descIdx++].promise,
+      },
+    });
+    harness.nodes().find((n) => n.props.role === "tab" && n.children.includes("Skill 指令")).props.onClick();
+    snapCalls[0].resolve({ ok: true, json: async () => makeSnapshot("rev-1") });
+    await flushMicrotasks();
+    assert.equal(descIdx, 1);
+
+    // Trigger explicit reload() ("重新扫描 Skill 目录") while initial describe() is still pending.
+    const rescanBtn = harness.nodes().find((n) => n.type === "button" && n.children.includes("重新扫描 Skill 目录"));
+    const reloadPromise = rescanBtn.props.onClick();
+    snapCalls[1].resolve({ ok: true, json: async () => makeSnapshot("rev-2") });
+    await flushMicrotasks();
+    assert.equal(descIdx, 2);
+    descCalls[1].resolve({ TEST_TOKEN: { configured: true, writable: true } });
+    await reloadPromise;
+    await flushMicrotasks();
+    assert.deepEqual(plain(harness.states[2]), { TEST_TOKEN: { configured: true, writable: true } });
+
+    // Now the stale initial describe() resolves with outdated data -> must be ignored.
+    descCalls[0].resolve({ TEST_TOKEN: { configured: false, writable: true } });
+    await flushMicrotasks();
+    assert.deepEqual(plain(harness.states[2]), { TEST_TOKEN: { configured: true, writable: true } });
+  }
+
+  // 3. Switching back to "runtime" before snapshot resolves revokes effect -> snapshot and describe() are skipped.
+  {
+    const snapDef = deferred();
+    let describeCalled = 0;
+    const harness = await mountCapabilitySection(source, {
+      fetchImpl: async (url) => {
+        if (url === "/openquantum/api/runtime-readiness") return { ok: true, json: async () => ({ status: "not_observed", observedAt: "2026-10-12T00:00:00Z", preset: { id: "openquantum", state: "not_observed", generationCount: 0 }, checks: [] }) };
+        return snapDef.promise;
+      },
+      credentialOperations: {
+        describe: async () => { describeCalled += 1; return {}; },
+      },
+    });
+    harness.nodes().find((n) => n.props.role === "tab" && n.children.includes("MCP Server 连接")).props.onClick();
+    harness.nodes().find((n) => n.props.role === "tab" && n.children.includes("运行状态")).props.onClick();
+    snapDef.resolve({ ok: true, json: async () => makeSnapshot("rev-revoked") });
+    await flushMicrotasks();
+    assert.equal(harness.states[0], null, "revoked snapshot must not publish");
+    assert.equal(describeCalled, 0, "revoked snapshot must not start loadCredentials");
+  }
+});
+
+test("CapabilitySettingsSection surfaces mounted describe() errors without swallowing on snapshot commit or tab switch", async () => {
+  const source = await capabilityClientSource(fileURLToPath(new URL("..", import.meta.url)));
+  const snap = {
+    mcpServers: [{ serverName: "demo", displayName: "Demo", description: "demo", provider: "local", transport: "stdio", target: "node", enabled: false, toolCallTimeoutMs: 60000, reconnect: { enabled: true }, requiredCredentialRefs: ["TEST_TOKEN"] }],
+    mcpCredentials: [{ ref: "TEST_TOKEN", displayName: "Test Token" }],
+    skills: [],
+    mcpRevision: "rev-1",
+  };
+
+  // 1. Snapshot resolves and triggers React re-render while describe() is in flight -> rejection surfaces via setError.
+  {
+    const snapDef = deferred();
+    const descDef = deferred();
+    const harness = await mountCapabilitySection(source, {
+      fetchImpl: async (url) => {
+        if (url === "/openquantum/api/runtime-readiness") return { ok: true, json: async () => ({ status: "not_observed", observedAt: "2026-10-12T00:00:00Z", preset: { id: "openquantum", state: "not_observed", generationCount: 0 }, checks: [] }) };
+        return snapDef.promise;
+      },
+      credentialOperations: {
+        describe: async () => descDef.promise,
+      },
+    });
+    harness.nodes().find((n) => n.props.role === "tab" && n.children.includes("MCP Server 连接")).props.onClick();
+    snapDef.resolve({ ok: true, json: async () => snap });
+    await flushMicrotasks();
+    assert.ok(harness.states[0] !== null, "snapshot committed and triggered re-render");
+
+    descDef.reject(harness.makeError("keychain read failed"));
+    await flushMicrotasks();
+    assert.equal(harness.states[7], "keychain read failed");
+    assert.ok(harness.nodes().some((n) => n.props.className === "oq-cap-error" && n.children.includes("keychain read failed")));
+  }
+
+  // 2. Switching tab while describe() is in flight still surfaces rejection while mounted; unmount drops it.
+  {
+    const snapDef = deferred();
+    const descDef = deferred();
+    const harness = await mountCapabilitySection(source, {
+      fetchImpl: async (url) => {
+        if (url === "/openquantum/api/runtime-readiness") return { ok: true, json: async () => ({ status: "not_observed", observedAt: "2026-10-12T00:00:00Z", preset: { id: "openquantum", state: "not_observed", generationCount: 0 }, checks: [] }) };
+        return snapDef.promise;
+      },
+      credentialOperations: {
+        describe: async () => descDef.promise,
+      },
+    });
+    harness.nodes().find((n) => n.props.role === "tab" && n.children.includes("MCP Server 连接")).props.onClick();
+    snapDef.resolve({ ok: true, json: async () => snap });
+    await flushMicrotasks();
+    harness.nodes().find((n) => n.props.role === "tab" && n.children.includes("运行状态")).props.onClick();
+    descDef.reject(harness.makeError("keychain unavailable across tabs"));
+    await flushMicrotasks();
+    assert.equal(harness.states[7], "keychain unavailable across tabs");
+    harness.nodes().find((n) => n.props.role === "tab" && n.children.includes("MCP Server 连接")).props.onClick();
+    assert.ok(harness.nodes().some((n) => n.props.className === "oq-cap-error" && n.children.includes("keychain unavailable across tabs")));
+  }
+
+  // 3. Unmounting before describe() rejects does not publish an error after unmount.
+  {
+    const snapDef = deferred();
+    const descDef = deferred();
+    const harness = await mountCapabilitySection(source, {
+      fetchImpl: async (url) => {
+        if (url === "/openquantum/api/runtime-readiness") return { ok: true, json: async () => ({ status: "not_observed", observedAt: "2026-10-12T00:00:00Z", preset: { id: "openquantum", state: "not_observed", generationCount: 0 }, checks: [] }) };
+        return snapDef.promise;
+      },
+      credentialOperations: {
+        describe: async () => descDef.promise,
+      },
+    });
+    harness.nodes().find((n) => n.props.role === "tab" && n.children.includes("MCP Server 连接")).props.onClick();
+    snapDef.resolve({ ok: true, json: async () => snap });
+    await flushMicrotasks();
+    harness.unmount();
+    descDef.reject(harness.makeError("late unmount rejection"));
+    await flushMicrotasks();
+    assert.equal(harness.states[7], null, "unmounted describe() rejection must not call setError");
+  }
 });

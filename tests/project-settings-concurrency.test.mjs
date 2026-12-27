@@ -172,3 +172,61 @@ test("independent processes cannot both acknowledge writes from the same revisio
   outcomes.forEach((outcome, index) => assert.equal(current.mcpServers[index].toolCallTimeoutMs,
     outcome.status === "fulfilled" ? 61000 + index * 1000 : 60000));
 });
+
+test("reconciled .openquantum-defaults commits subsequent executeProjectSettingsCommand without false Desktop conflict", async (t) => {
+  const { realpath } = await import("node:fs/promises");
+  const { sha256 } = await import("../scripts/lib/desktop-distribution.mjs");
+  const { desktopPreset } = await import("../scripts/lib/desktop-profile-config.mjs");
+  const { writeManagedHomeFiles } = await import("../scripts/lib/managed-home-files.mjs");
+  const { DesktopPresetConflictError } = await import("../src/settings/server/desktop-preset.mjs");
+
+  const root = await realpath(await fixture(t));
+  const home = path.join(root, "desktop-home");
+  const relative = ".agent-presets/openquantum/agent.cordis.yml";
+  const initialSource = await readFile(path.join(root, configPath), "utf8");
+  const renderedV0 = desktopPreset(initialSource, root, process.execPath);
+  await writeManagedHomeFiles(home, new Map([[relative, renderedV0]]));
+  await writeFile(path.join(home, "openquantum-project.json"), JSON.stringify({
+    projectRoot: root,
+    nodeExecutable: process.execPath,
+  }));
+
+  const previousHome = process.env.DSH_HOME;
+  process.env.DSH_HOME = home;
+  t.after(() => {
+    if (previousHome === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = previousHome;
+  });
+
+  // 1. Early conflict: manual Desktop edit before command fails Phase 1 without saving project config.
+  const before = await readProjectSettings(root);
+  await writeFile(path.join(home, relative), `${renderedV0}# manual desktop edit\n`);
+  await assert.rejects(
+    executeProjectSettingsCommand(root, update("audit_0", before.mcpRevision, 61000)),
+    (error) => error instanceof DesktopPresetConflictError && error.projectSaved === false,
+  );
+  const afterEarly = await readProjectSettings(root);
+  assert.equal(afterEarly.mcpRevision, before.mcpRevision);
+  assert.equal(afterEarly.mcpServers[0].toolCallTimeoutMs, 60000);
+
+  // 2. Simulate the post-late-conflict state (project at v1, state.files = v0, state.defaults = v1)
+  //    and user reconciliation by copying .openquantum-defaults (v1) to Desktop home.
+  await writeFile(path.join(home, relative), renderedV0);
+  const v1 = await executeProjectSettingsCommand(root, update("audit_0", before.mcpRevision, 61000));
+  const renderedV1 = desktopPreset(await readFile(path.join(root, configPath), "utf8"), root, process.execPath);
+  await writeFile(path.join(home, ".openquantum-home.json"), JSON.stringify({
+    schemaVersion: 1,
+    files: { [relative]: sha256(renderedV0) },
+    defaults: { [relative]: sha256(renderedV1) },
+  }, null, 2));
+  await writeFile(path.join(home, relative), renderedV1);
+
+  // 3. Subsequent edit (v1 -> v2) must succeed without a false DesktopPresetConflictError.
+  const v2 = await executeProjectSettingsCommand(root, update("audit_0", v1.mcpRevision, 62000));
+  assert.equal(v2.mcpServers[0].toolCallTimeoutMs, 62000);
+  const renderedV2 = desktopPreset(await readFile(path.join(root, configPath), "utf8"), root, process.execPath);
+  assert.equal(await readFile(path.join(home, relative), "utf8"), renderedV2);
+  const finalState = JSON.parse(await readFile(path.join(home, ".openquantum-home.json"), "utf8"));
+  assert.equal(finalState.files[relative], sha256(renderedV2));
+  assert.equal(finalState.defaults[relative], sha256(renderedV2));
+});

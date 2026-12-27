@@ -43,6 +43,7 @@ export async function createUpdateService({
   let desktopCheck = 0;
   let disposed = false;
   let pending;
+  let claimOnComplete = false;
   let controller;
   let timer;
   let writes = Promise.resolve();
@@ -71,11 +72,15 @@ export async function createUpdateService({
       && state.release.version !== state.notifiedVersion && (state.remindVersion !== state.release.version || state.remindAfter <= now()),
   });
 
-  const check = ({ manual = false } = {}) => {
+  const runCheck = ({ manual = false, claim = false } = {}) => {
     if (disposed) return Promise.resolve(snapshot());
-    if (pending) return pending;
+    if (pending) {
+      if (claim) claimOnComplete = true;
+      return pending;
+    }
     if (!manual && (!automatic || !state.automatic)) return Promise.resolve(snapshot());
     if (state.lastCheckedAt && now() - state.lastCheckedAt < (manual ? MANUAL_COOLDOWN_MS : CHECK_INTERVAL_MS)) return Promise.resolve(snapshot());
+    claimOnComplete = claim;
     controller = new AbortController();
     const deadline = setTimeout(() => controller?.abort(), timeoutMs);
     publish();
@@ -94,23 +99,36 @@ export async function createUpdateService({
           status = failed ? "error" : releaseStatus(state.release, currentVersion);
           state.lastCheckStatus = status;
           state.lastCheckedAt = now();
+          if (claimOnComplete && snapshot().notify) {
+            state.notifiedVersion = state.release.version;
+          }
           await persist().catch(() => {});
+          if (!disposed && claimOnComplete && snapshot().notify) {
+            state.notifiedVersion = state.release.version;
+            await persist().catch(() => {});
+          }
         }
       });
-    })().finally(() => { pending = undefined; controller = undefined; publish(); }).then(snapshot);
+    })().finally(() => { pending = undefined; controller = undefined; claimOnComplete = false; publish(); }).then(snapshot);
     return pending;
   };
+  const check = ({ manual = false } = {}) => runCheck({ manual });
 
   function dispatch(command) {
     if (!command || typeof command !== "object" || Array.isArray(command)) throw new TypeError("Invalid update command");
     const allowed = { snapshot: [], check: [], automatic: ["enabled"], skip: ["version"], later: ["version"], claim: [] };
     if (!Object.hasOwn(allowed, command.action) || Object.keys(command).some((key) => key !== "action" && !allowed[command.action].includes(key))) throw new TypeError("Invalid update command");
     if (command.action === "snapshot") return snapshot();
-    if (command.action === "check") return check({ manual: true }).then(async () => {
-      // The user is already viewing this result; do not show a second automatic reminder.
-      await dispatch({ action: "claim" });
-      return snapshot();
-    });
+    if (command.action === "check") {
+      const joined = Boolean(pending);
+      const result = runCheck({ manual: true, claim: true });
+      if (joined || pending) return result;
+      // In cooldown with no active fetch: still consume any already-available automatic reminder.
+      return result.then(async () => {
+        await dispatch({ action: "claim" });
+        return snapshot();
+      });
+    }
     const operation = async () => {
       if (disposed) throw new Error("Update service is closed");
       const before = structuredClone(state);

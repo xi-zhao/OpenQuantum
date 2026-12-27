@@ -22,9 +22,10 @@ server.setRequestHandler(CallToolRequestSchema, async (request, { signal }) => {
   try {
     const input = definition.normalize(request.params.name, request.params.arguments);
     if (active) throw new Error("QDMI query is busy");
+    controller = new AbortController();
+    active = controller;
     try { await access(python); await access(driverConfiguration); }
     catch { throw new Error("QDMI is not configured; run npm run capability:qdmi:setup for the local example driver, or configure a reviewed QDMI client driver"); }
-    controller = new AbortController(); active = controller;
     const inputSha256 = sha256(JSON.stringify(input));
     // Deliberately no user credentials, loader overrides or QDMI_CONF from the host environment.
     const env = { PYTHONDONTWRITEBYTECODE: "1", PYTHONNOUSERSITE: "1", OPENQUANTUM_QDMI_CONFIG: driverConfiguration,
@@ -46,6 +47,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request, { signal }) => {
     if (active === controller) active = undefined;
   }
 });
-const stop = async () => { active?.abort(); await server.close(); };
-process.on("SIGTERM", stop); process.on("SIGINT", stop);
+const abort = () => { active?.abort(); };
+server.onclose = abort;
+process.stdin.once("end", abort);
+for (const event of ["SIGTERM", "SIGINT"]) process.once(event, () => { abort(); void server.close(); });
 await server.connect(new StdioServerTransport());
