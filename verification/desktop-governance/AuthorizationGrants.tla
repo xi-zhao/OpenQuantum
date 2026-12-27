@@ -17,14 +17,16 @@
  *       and standingInstallations.
  *   - src/settings/desktop/application.mjs:100-111
  *       prepare(): await owned(exec.agent) -> prepareDesktopSkill(..., options)
- *       execute(): await owned(exec.agent) -> authorize?.() -> callBuiltin(...)
+ *       execute(): await owned(exec.agent) -> await authorize?.() ->
+ *       callBuiltin(..., { cwd, authorize })
  *   - src/settings/codex/preparation.mjs:154-174
  *       prepareSkill(): withLock -> inspectPreparation -> allowInstall() check
  *       immediately before settings.environments.start().
- *   - src/settings/codex/application.mjs:193-227 & src/lib/tool-backend.mjs:78-112
- *       callBuiltin(): async read / validateCall / executionPreparation /
- *       environments.acquire / getValues / backend.call (connect + listTools +
- *       settings-only authorize) -> client.callTool().
+ *   - src/settings/codex/application.mjs:212-250 & src/lib/tool-backend.mjs:78-112
+ *       callBuiltin(): extracts hostAuthorize from context, re-runs it inside
+ *       callBuiltin's authorize() callback alongside builtinAllowed /
+ *       externalWriteAllowed at backend.call() (before connect() and again right
+ *       before client.callTool()) and ExternalSessions.#call().
  *
  * Roles & Bounds:
  *   - 2 distinct tool executions ("e1", "e2") carrying distinct exec.token
@@ -237,8 +239,8 @@ HostAskResolve(e, approved) ==
 
 \* Step 4: execute() finishes `await owned(exec.agent)` (src/settings/desktop/application.mjs:101, 108).
 \*   - prepare -> enters prepareDesktopSkill -> prepareSkill (withLock + inspectPreparation).
-\*   - registered tools -> runs provider.mjs:67-69 authorize() ONCE at application.mjs:109,
-\*     then calls owner.settings.callBuiltin(...) WITHOUT forwarding authorize (application.mjs:110).
+\*   - registered tools -> runs provider.mjs:69-71 authorize() at application.mjs:109,
+\*     then forwards authorize into owner.settings.callBuiltin(..., { cwd, authorize }) (application.mjs:110).
 ExecuteAfterOwned(e) ==
   /\ pc[e] = "exec_owned"
   /\ IF execKind[e] = "prepare" THEN
@@ -290,18 +292,24 @@ PrepareCheckAndStart(e, planNeedsInstall) ==
 
 \* Step 6 (non-prepare tools): owner.settings.callBuiltin() finishes async read(), validateCall(),
 \* executionPreparation(), environments.acquire(), getValues(), and backend.call() connect() +
-\* listTools() (src/settings/codex/application.mjs:193-227; src/lib/tool-backend.mjs:78-112).
-\* Note: callBuiltin's internal authorize() only re-checks settings.json / skill-policy.json,
-\* NOT provider.mjs's standingWrites / fullAccess(exec)!
+\* listTools() (src/settings/codex/application.mjs:212-250; src/lib/tool-backend.mjs:78-112).
+\* Right before client.callTool() (tool-backend.mjs:108 / ExternalSessions.#call:224),
+\* callBuiltin's authorize() invokes the forwarded hostAuthorize() closure from provider.mjs:69-71:
+\*   if (standingWrites.has(exec.token) && !fullAccess(exec)) throw new Error(...)
 CallBuiltinBackendDispatch(e) ==
   /\ pc[e] = "write_call_builtin"
   /\ execKind[e] \in {"workspace_write", "external_write", "read_only"}
-  /\ pc' = [pc EXCEPT ![e] = "done_ok"]
-  /\ externalWriteAutoAllowed' =
-       (externalWriteAutoAllowed \/ (execKind[e] = "external_write" /\ ~hostAskApproved[e]))
-  /\ standingWriteStaleDispatch' =
-       (standingWriteStaleDispatch \/
-         (execKind[e] = "workspace_write" /\ ~hostAskApproved[e] /\ ~FullAccess))
+  /\ IF standingWrite[e] /\ ~FullAccess THEN
+       \* hostAuthorize() rejects before client.callTool() executes
+       /\ pc' = [pc EXCEPT ![e] = "done_denied"]
+       /\ UNCHANGED <<externalWriteAutoAllowed, standingWriteStaleDispatch>>
+     ELSE
+       /\ pc' = [pc EXCEPT ![e] = "done_ok"]
+       /\ externalWriteAutoAllowed' =
+            (externalWriteAutoAllowed \/ (execKind[e] = "external_write" /\ ~hostAskApproved[e]))
+       /\ standingWriteStaleDispatch' =
+            (standingWriteStaleDispatch \/
+              (execKind[e] = "workspace_write" /\ ~hostAskApproved[e] /\ ~FullAccess))
   /\ UNCHANGED <<
        sandboxMode, modeChanges, execKind, upstreamDec, preDecision,
        installApproved, standingInstall, standingWrite, hostAskApproved,

@@ -11,23 +11,25 @@
  *         rejecting all pending + clearing timers via wrapped reject (L15, L38),
  *         call() rejecting immediately on hostError (L35), timeout deleting
  *         pending entry (L37).
- *     - scripts/verify-codex-plugin-host.mjs:20-77
- *         skills(): pending Map (L23), line handler deleting id + clearTimeout
- *         (L24-29), call() timeout rejecting WITHOUT pending.delete(id) (L32),
- *         NO child exit/error listener wired to reject pending on disconnect!
- *     - scripts/lib/desktop-settings-smoke.mjs:9-30, 89-94
- *         verifyDesktopSettingsScrolling(): pending Map (L10), message handler
- *         deleting id + clearTimeout (L12-18), fail() on socket error/close
- *         clearing pending WITHOUT recording a disconnected latch (L19-23),
- *         command() sending on an already-closed WHATWG WebSocket without
- *         throwing (Node 24 readyState === 3) -> new entry hangs until 15s timeout!
+ *     - scripts/verify-codex-plugin-host.mjs:13-66
+ *         createHostRpcClient(): pending Map, hostError latch, failAll() wired to
+ *         child error/exit and child.stdin error rejecting all pending + clearing
+ *         timers, line handler deleting id + clearTimeout, call() rejecting
+ *         immediately on hostError or dead/unwritable child, timeout deleting
+ *         pending entry before rejecting.
+ *     - scripts/lib/desktop-settings-smoke.mjs:4-46, 110-120
+ *         createCdpClient() / verifyDesktopSettingsScrolling(): pending Map,
+ *         message handler deleting id + clearTimeout, closedError latch in fail()
+ *         wired to socket error/close rejecting all pending + clearing timers,
+ *         command() rejecting immediately on closedError or non-OPEN readyState,
+ *         timeout deleting pending entry before rejecting.
  *   - G02:
- *     - site/main.mjs:9, 39-59, 72-128
- *         Copy button async clipboard + uncancelled 2400ms setTimeout (L39-59);
- *         moving Set animation cleanup via animation.finished.then/catch (L72-79);
- *         IntersectionObserver scoped inside `if (!reduceMotion.matches)` (L81-101)
- *         so reduceMotion change listener (L123-128) cancels moving animations
- *         and clears hero transform, but NEVER calls observer.disconnect().
+ *     - site/main.mjs:9, 39-67, 80-140
+ *         Copy button async clipboard + WeakMap copyTimers cancelling any prior
+ *         2400ms timer before arming a new one; moving Set animation cleanup via
+ *         animation.finished.then/catch; hoisted `let observer = null` created
+ *         when !reduceMotion.matches and disconnected (`observer?.disconnect();
+ *         observer = null`) when reduceMotion change fires with matches=true.
  *         Note: STATE_LIFECYCLES.md G02 documents non-rebuild on reduceMotion
  *         true -> false (when page loaded with reduceMotion=true) as intentional.
  *
@@ -119,24 +121,27 @@ Init ==
 \* ===========================================================================
 
 \* Send RPC request with fresh serial id (id = 1, then id = 2):
-\*   - probe-codex-host.mjs:34-40 checks `if (hostError) return reject(hostError)`
-\*   - verify-codex-plugin-host.mjs:30-34 & desktop-settings-smoke.mjs:24-28 have
-\*     NO disconnect check; sending after close registers a hanging pending entry!
+\*   - All 3 G01 probes (probe-codex-host.mjs, verify-codex-plugin-host.mjs,
+\*     desktop-settings-smoke.mjs) check latched hostError/closedError (and
+\*     transport liveness) before inserting into pending, rejecting immediately
+\*     after disconnect.
 ProbeSend(id) ==
   /\ mode \in G01Modes
   /\ id \in ReqIds
   /\ reqState[id] = "idle"
   /\ (id = 2 => reqState[1] # "idle")
-  /\ IF mode = "g01_probe_host" /\ hostErrorLatched THEN
+  /\ IF hostErrorLatched \/ ~hostAlive THEN
        /\ reqState' = [reqState EXCEPT ![id] = "rejected_disconnect"]
+       /\ hostErrorLatched' = TRUE
        /\ UNCHANGED <<inPendingMap, timerActive, postDisconnectCallHung>>
      ELSE
        /\ reqState' = [reqState EXCEPT ![id] = "pending"]
        /\ inPendingMap' = [inPendingMap EXCEPT ![id] = TRUE]
        /\ timerActive' = [timerActive EXCEPT ![id] = TRUE]
        /\ postDisconnectCallHung' = (postDisconnectCallHung \/ ~hostAlive)
+       /\ UNCHANGED hostErrorLatched
   /\ UNCHANGED <<
-       mode, hostAlive, hostErrorLatched,
+       mode, hostAlive,
        copyClicks, copyTimerActive, copyDomState, rmMatches, rmFlips,
        obsConnected, animState, animInMoving,
        disconnectLeftInFlight, copyTruncatedByStaleTimer, animStartedWhileRm
@@ -164,8 +169,7 @@ ProbeReply(id, isErr) ==
      >>
 
 \* Timeout fires for a pending request:
-\*   - probe-codex-host.mjs:37 & desktop-settings-smoke.mjs:26 delete id from pending.
-\*   - verify-codex-plugin-host.mjs:32 calls reject() WITHOUT pending.delete(id)!
+\*   - All 3 G01 probes delete id from pending before rejecting.
 ProbeTimeout(id) ==
   /\ mode \in G01Modes
   /\ id \in ReqIds
@@ -173,11 +177,7 @@ ProbeTimeout(id) ==
   /\ timerActive[id]
   /\ reqState' = [reqState EXCEPT ![id] = "rejected_timeout"]
   /\ timerActive' = [timerActive EXCEPT ![id] = FALSE]
-  /\ IF mode = "g01_verify_host" THEN
-       \* REAL BUG at verify-codex-plugin-host.mjs:32: timeout omits pending.delete(id)
-       UNCHANGED inPendingMap
-     ELSE
-       inPendingMap' = [inPendingMap EXCEPT ![id] = FALSE]
+  /\ inPendingMap' = [inPendingMap EXCEPT ![id] = FALSE]
   /\ UNCHANGED <<
        mode, hostAlive, hostErrorLatched,
        copyClicks, copyTimerActive, copyDomState, rmMatches, rmFlips,
@@ -187,42 +187,30 @@ ProbeTimeout(id) ==
      >>
 
 \* Host process exits / errors OR WebSocket closes / errors:
-\*   - probe-codex-host.mjs:15-18: latches hostError, rejects all pending, clears timers & map.
-\*   - verify-codex-plugin-host.mjs:20-34: NO exit/error handler -> pending stays hanging!
-\*   - desktop-settings-smoke.mjs:19-23: rejects current pending & clears map, NO hostError latch!
+\*   - All 3 G01 probes latch hostError/closedError, clear every timer,
+\*     delete every pending entry, and reject all already in-flight requests.
 ProbeHostDisconnect ==
   /\ mode \in G01Modes
   /\ hostAlive
   /\ hostAlive' = FALSE
-  /\ CASE mode = "g01_probe_host" ->
-            /\ hostErrorLatched' = TRUE
-            /\ reqState' = [id \in ReqIds |-> IF reqState[id] = "pending" THEN "rejected_disconnect" ELSE reqState[id]]
-            /\ inPendingMap' = [id \in ReqIds |-> FALSE]
-            /\ timerActive' = [id \in ReqIds |-> FALSE]
-            /\ UNCHANGED disconnectLeftInFlight
-       [] mode = "g01_verify_host" ->
-            \* REAL BUG at verify-codex-plugin-host.mjs:20-34: no disconnect listener
-            /\ disconnectLeftInFlight' = (disconnectLeftInFlight \/ (\E id \in ReqIds : reqState[id] = "pending"))
-            /\ UNCHANGED <<hostErrorLatched, reqState, inPendingMap, timerActive>>
-       [] mode = "g01_settings_smoke" ->
-            \* Clears current pending, but omits hostError latch (desktop-settings-smoke.mjs:19-23)
-            /\ reqState' = [id \in ReqIds |-> IF reqState[id] = "pending" THEN "rejected_disconnect" ELSE reqState[id]]
-            /\ inPendingMap' = [id \in ReqIds |-> FALSE]
-            /\ timerActive' = [id \in ReqIds |-> FALSE]
-            /\ UNCHANGED <<hostErrorLatched, disconnectLeftInFlight>>
+  /\ hostErrorLatched' = TRUE
+  /\ reqState' = [id \in ReqIds |-> IF reqState[id] = "pending" THEN "rejected_disconnect" ELSE reqState[id]]
+  /\ inPendingMap' = [id \in ReqIds |-> FALSE]
+  /\ timerActive' = [id \in ReqIds |-> FALSE]
   /\ UNCHANGED <<
        mode,
        copyClicks, copyTimerActive, copyDomState, rmMatches, rmFlips,
        obsConnected, animState, animInMoving,
-       postDisconnectCallHung, copyTruncatedByStaleTimer, animStartedWhileRm
+       disconnectLeftInFlight, postDisconnectCallHung,
+       copyTruncatedByStaleTimer, animStartedWhileRm
      >>
 
 \* ===========================================================================
 \* PART 2: G02 site/main.mjs Copy Feedback Timer, Animations & reduceMotion
 \* ===========================================================================
 
-\* site/main.mjs:44-58: click copy button -> async writeText -> sets dataset.state
-\* and schedules a fresh 2400ms timer WITHOUT clearing any previous timer!
+\* site/main.mjs:40-66: click copy button -> async writeText -> sets dataset.state,
+\* clears any prior timer from copyTimers WeakMap, and arms a fresh 2400ms timer.
 SiteCopyClick(copied) ==
   /\ mode = "g02_site_ui"
   /\ copied \in {TRUE, FALSE}
@@ -230,7 +218,7 @@ SiteCopyClick(copied) ==
   /\ LET c == copyClicks + 1 IN
      /\ copyClicks' = c
      /\ copyDomState' = IF copied THEN "done" ELSE "selected"
-     /\ copyTimerActive' = [copyTimerActive EXCEPT ![c] = TRUE]
+     /\ copyTimerActive' = [k \in Clicks |-> k = c]
   /\ UNCHANGED <<
        mode, hostAlive, hostErrorLatched, reqState, inPendingMap, timerActive,
        rmMatches, rmFlips, obsConnected, animState, animInMoving,
@@ -289,25 +277,26 @@ SiteAnimationSettle(a) ==
        copyTruncatedByStaleTimer, animStartedWhileRm
      >>
 
-\* site/main.mjs:123-128: reduceMotion change event.
-\*   - When event.matches = TRUE: cancels every animation in moving Set (L125)
-\*     and clears hero-field transform; DOES NOT call observer.disconnect() because
-\*     `const observer` (L88) is block-scoped inside L81-121!
-\*   - When event.matches = FALSE: returns immediately (L124); intentionally does
-\*     not rebuild observer when initially loaded with reduceMotion=TRUE.
+\* site/main.mjs:131-139: reduceMotion change event.
+\*   - When event.matches = TRUE: disconnects observer (`observer?.disconnect();
+\*     observer = null;`), cancels every animation in moving Set, and clears
+\*     hero-field transform.
+\*   - When event.matches = FALSE: returns immediately; intentionally does not
+\*     rebuild observer when initially loaded with reduceMotion=TRUE.
 SiteReduceMotionToggle ==
   /\ mode = "g02_site_ui"
   /\ rmFlips < MaxRmFlips
   /\ rmFlips' = rmFlips + 1
   /\ rmMatches' = ~rmMatches
   /\ IF ~rmMatches THEN
-       \* FALSE -> TRUE: cancel all running animations in moving Set; observer stays connected!
-       animState' = [a \in Anims |-> IF animState[a] = "running" THEN "cancelling" ELSE animState[a]]
+       \* FALSE -> TRUE: disconnect observer and cancel all running animations in moving Set
+       /\ obsConnected' = FALSE
+       /\ animState' = [a \in Anims |-> IF animState[a] = "running" THEN "cancelling" ELSE animState[a]]
      ELSE
-       UNCHANGED animState
+       /\ UNCHANGED <<obsConnected, animState>>
   /\ UNCHANGED <<
        mode, hostAlive, hostErrorLatched, reqState, inPendingMap, timerActive,
-       copyClicks, copyTimerActive, copyDomState, obsConnected, animInMoving,
+       copyClicks, copyTimerActive, copyDomState, animInMoving,
        disconnectLeftInFlight, postDisconnectCallHung,
        copyTruncatedByStaleTimer, animStartedWhileRm
      >>
@@ -363,43 +352,35 @@ ResponseClearsPendingAndTimer ==
     reqState[id] \in {"resolved", "rejected_err"} => (~inPendingMap[id] /\ ~timerActive[id])
 
 \* Property 2 (G01): Timeout clears both pending entry and timer.
-\* (EXPOSES REAL BUG in scripts/verify-codex-plugin-host.mjs:32: timeout rejects without pending.delete(id).)
 TimeoutClearsPendingAndTimer ==
   \A id \in ReqIds :
     reqState[id] = "rejected_timeout" => (~inPendingMap[id] /\ ~timerActive[id])
 
 \* Property 3 (G01): Host disconnect immediately rejects every already in-flight pending request.
-\* (EXPOSES REAL BUG in scripts/verify-codex-plugin-host.mjs:20-34: missing child exit/error listener.)
 HostDisconnectRejectsPending ==
   ~disconnectLeftInFlight
 
 \* Property 4 (G01): Requests issued after host disconnect reject immediately without hanging in pending.
-\* (EXPOSES REAL BUGS in scripts/lib/desktop-settings-smoke.mjs:19-28 [no disconnected latch; Node 24
-\*  WebSocket.send on CLOSED does not throw] and scripts/verify-codex-plugin-host.mjs:30-34.)
 PostDisconnectCallRejectsImmediately ==
   ~postDisconnectCallHung
 
-\* Property 4 (G02): Every finished or cancelled animation is removed from the moving Set.
+\* Property 5 (G02): Every finished or cancelled animation is removed from the moving Set.
 AnimationSetDrainsAfterFinishOrCancel ==
   \A a \in Anims : animState[a] = "done" => ~animInMoving[a]
 
-\* Property 5 (G02): move() never starts an animation while prefers-reduced-motion is active.
+\* Property 6 (G02): move() never starts an animation while prefers-reduced-motion is active.
 NoAnimationStartedWhileReducedMotion ==
   ~animStartedWhileRm
 
-\* Property 6 (G02): Enabling prefers-reduced-motion cancels all active animations in moving Set.
+\* Property 7 (G02): Enabling prefers-reduced-motion cancels all active animations in moving Set.
 ReduceMotionCancelsActiveAnimations ==
   rmMatches => \A a \in Anims : animState[a] # "running"
 
-\* Property 7 (G02): Repeated copy click feedback is not truncated early by a stale prior timer.
-\* (EXPOSES REAL BUG in site/main.mjs:57: setTimeout handle is never cleared on repeated clicks.)
+\* Property 8 (G02): Repeated copy click feedback is not truncated early by a stale prior timer.
 CopyFeedbackNotTruncatedByStaleTimer ==
   ~copyTruncatedByStaleTimer
 
-\* Property 8 (G02): Enabling prefers-reduced-motion disconnects the IntersectionObserver.
-\* (EXPOSES REAL DISCREPANCY/BUG in site/main.mjs:81-101, 123-128: `const observer` is block-scoped
-\*  and never disconnected in the reduceMotion change listener; note true->false non-rebuild when
-\*  loaded with reduceMotion=true is intentional and satisfies this invariant.)
+\* Property 9 (G02): Enabling prefers-reduced-motion disconnects the IntersectionObserver.
 ReduceMotionDisconnectsObserver ==
   rmMatches => ~obsConnected
 

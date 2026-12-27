@@ -86,8 +86,10 @@ export const step = (action, _from, to) => {
       return "waitForLearningUi resolves and queues continuation at L230";
     case "SvcOpenPublishDescriptor":
       return to.l03PublishedAfterDispose
-        ? "open() resumes at L230 WITHOUT if(stopped) -> publishes descriptor on DISPOSED service!"
-        : `open() publishes descriptor for instance ${to.svcDescriptor}`;
+        ? "open() published descriptor on DISPOSED service!"
+        : to.svcOpenPc === "draining_err"
+          ? "open() sees stopped/aborted after readiness -> cleans up and throws without publishing"
+          : `open() publishes descriptor for instance ${to.svcDescriptor}`;
     case "SvcReadinessFail":
       return "waitForLearningUi rejects -> catch stops worker & closes services";
     case "SvcOpenFinishErrDrain":

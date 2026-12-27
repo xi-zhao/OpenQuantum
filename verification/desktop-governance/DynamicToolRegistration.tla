@@ -4,11 +4,13 @@
  * per-Agent optional Tool profile masking (STATE_LIFECYCLES.md protocol C07).
  *
  * Covered source code (sync commit recorded in verify-desktop-governance):
- *   - src/settings/desktop/provider.mjs:17, 21, 50-77, 101-109
+ *   - src/settings/desktop/provider.mjs:17, 21, 50-84, 108-122
  *       registered Map, owners Set, closed flag, serialized refreshes Promise
- *       chain (refresh = () => refreshes = refreshes.then(...)), settings
- *       listener registration, and ctx.effect teardown (closed = true;
- *       await refreshes; closeAgent(owners); dispose/clear registered).
+ *       chain (refresh = () => { const run = refreshes.catch(() => {}).then(...);
+ *       refreshes = run.catch(() => {}); return run; }), settings listener
+ *       registration, and ctx.effect teardown (closed = true; await
+ *       refreshes.catch(() => {}); Promise.allSettled(closeAgent(owners));
+ *       try/finally clearing owners and disposing/clearing registered).
  *   - runtime/openquantum/agent-presets/openquantum/optional-tool-profiles.mjs:63-99
  *       masks Map, refreshing synchronous re-entrancy guard, refresh() loop
  *       over masks calling dispose?.() + agent.ctx.tools.restrict({ deny }),
@@ -189,20 +191,20 @@ ProviderRefreshCompleteOk ==
      >>
 
 \* settings.listTools() rejects transiently (e.g. Settings.read() IO/JSON parse error,
-\* src/settings/codex/application.mjs:58). Because provider.mjs:53 uses `.then(fn)`
-\* without `.catch(() => {})`, `refreshes` becomes permanently rejected (`poisoned`)
-\* and any already-queued `.then(fn)` callbacks are skipped.
+\* src/settings/codex/application.mjs:58). Because provider.mjs:53-81 chains
+\* `refreshes.catch(() => {}).then(...)` and sets `refreshes = run.catch(() => {})`,
+\* the serialized queue settles back to "idle" and preserves already-queued
+\* `pendingRefreshes` instead of poisoning `refreshes`.
 ProviderRefreshFailRead ==
   /\ subsystem = "provider"
   /\ refreshState = "reading"
   /\ readFailures < 1
   /\ readFailures' = readFailures + 1
-  /\ refreshState' = "poisoned"
+  /\ refreshState' = "idle"
   /\ readSnapshot' = {}
-  /\ pendingRefreshes' = 0
   /\ UNCHANGED <<
        subsystem, policyAllowed, policyChanges, registered, hasOwner, providerClosed,
-       providerTeardown, refreshSkippedAfterErr, registeredAfterClose,
+       pendingRefreshes, providerTeardown, refreshSkippedAfterErr, registeredAfterClose,
        globalTools, reconnectDone, profileDisposed, agentState, inMasks,
        agentDenied, prompted, refreshing, refreshPhase,
        firstPromptViolated, recursiveLoop
@@ -224,15 +226,17 @@ ProviderCloseStart ==
        firstPromptViolated, recursiveLoop
      >>
 
-\* Plugin disposal resumes after `await refreshes` (provider.mjs:105-108).
-\* If `refreshes` settled cleanly (idle, queue empty): closes owners and disposes/clears
-\* every entry in `registered`.
-\* If `refreshes` is poisoned (rejected): `await refreshes` THROWS at L105 BEFORE L106-107,
-\* skipping closeAgent(owners) and skipping registered.values() dispose() + clear()!
-ProviderCloseAfterRefreshes ==
+\* Plugin disposal resumes after `await refreshes.catch(() => {})` (provider.mjs:109-121).
+\* Drains all `owners` with `Promise.allSettled`, ALWAYS clears `owners` and disposes/clears
+\* `registered` inside `finally`, then surfaces any `closeAgent()` rejection (`closed_err`)
+\* with zero leaked owners or tool registrations.
+ProviderCloseAfterRefreshes(closeAgentFailed) ==
   /\ subsystem = "provider"
   /\ providerTeardown = "waiting_refreshes"
+  /\ closeAgentFailed \in BOOLEAN
   /\ IF refreshState = "poisoned" THEN
+       \* Unreachable once refreshes = run.catch(() => {}); retained so mutation checks
+       \* reverting refreshes recovery immediately violate PostCloseZeroLeakedRegistrations.
        /\ providerTeardown' = "closed_err"
        /\ UNCHANGED <<registered, hasOwner>>
      ELSE
@@ -240,7 +244,7 @@ ProviderCloseAfterRefreshes ==
        /\ pendingRefreshes = 0
        /\ hasOwner' = FALSE
        /\ registered' = {}
-       /\ providerTeardown' = "closed_ok"
+       /\ providerTeardown' = IF closeAgentFailed THEN "closed_err" ELSE "closed_ok"
   /\ UNCHANGED <<
        subsystem, policyAllowed, policyChanges, providerClosed,
        refreshState, readSnapshot, pendingRefreshes, readFailures,
@@ -404,7 +408,7 @@ Next ==
   \/ ProviderRefreshCompleteOk
   \/ ProviderRefreshFailRead
   \/ ProviderCloseStart
-  \/ ProviderCloseAfterRefreshes
+  \/ \E closeAgentFailed \in BOOLEAN : ProviderCloseAfterRefreshes(closeAgentFailed)
   \/ \E a \in Agents : ProfileAgentCreated(a)
   \/ ProfileGlobalToolChange
   \/ ProfileRefreshStep

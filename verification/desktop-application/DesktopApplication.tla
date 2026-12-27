@@ -8,7 +8,7 @@
  *   - src/settings/desktop/application.mjs:24-139
  *       createDesktopApplication (owned, track, settings.listeners, closeAgent,
  *       prepare, execute, request, close)
- *   - src/settings/codex/application.mjs:212-249, 397
+ *   - src/settings/codex/application.mjs:212-252, 400
  *       Settings.callBuiltin (signal check before executionPreparation/acquire/call),
  *       Settings.changed (Promise.allSettled over listeners)
  *   - src/lib/tool-backend.mjs:78-159
@@ -215,7 +215,7 @@ ExecuteFinishCall(a) ==
 
 \* ---------------------------------------------------------------------------
 \* 2. Shared settings update & settings.listeners reconciliation
-\*    src/settings/desktop/application.mjs:70-72, src/settings/codex/application.mjs:397
+\*    src/settings/desktop/application.mjs:70-72, src/settings/codex/application.mjs:400
 \* ---------------------------------------------------------------------------
 
 \* Settings.changed() runs listeners via Promise.allSettled; the listener at

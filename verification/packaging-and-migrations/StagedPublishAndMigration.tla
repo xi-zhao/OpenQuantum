@@ -33,10 +33,12 @@
  *           stageDesktopPayload (assertNoLinks, verify existing or source,
  *           copy to temp -> verify temp -> rename; on EEXIST/ENOTEMPTY re-run
  *           existingPayload() to verify identity and SHAs)
- *       * desktop/install.mjs:23-41
- *           standalone installer payload staging (lstat check -> cp to staging
- *           -> rename; catch EEXIST/ENOTEMPTY removes staging WITHOUT
- *           re-verifying payloadRoot before execFile(node, prepare-installed-desktop))
+ *       * desktop/install.mjs:23-66
+ *           standalone installer payload staging (verifyExistingPayload helper
+ *           L23-47: lstat dir/file non-symlink + distribution.json identity
+ *           check -> initial check L53-55 -> cp to staging L57 -> rename L58;
+ *           catch EEXIST/ENOTEMPTY removes staging AND re-verifies payloadRoot
+ *           via verifyExistingPayload before execFile(node, ...))
  *       * src/lib/sdk-source.mjs:38-90
  *           prepareSdkSource (skip clone if target exists, clone to pending ->
  *           rename -> verify origin/HEAD/clean/submodules/snapshot ->
@@ -82,6 +84,7 @@ PcVals == {
   "pub_rename",
   "dinst_copy",
   "dinst_rename",
+  "dinst_verify_existing",
   "dinst_exec",
   "sdk_clone_rename",
   "sdk_verify",
@@ -678,10 +681,10 @@ PubRenameToTarget ==
      >>
 
 \* ---------------------------------------------------------------------------
-\* Mode 5: Standalone Desktop Installer Payload Staging (desktop/install.mjs:23-41)
+\* Mode 5: Standalone Desktop Installer Payload Staging (desktop/install.mjs:23-66)
 \* ---------------------------------------------------------------------------
 
-\* desktop/install.mjs:27-31: initial lstat + distribution.json check
+\* desktop/install.mjs:23-55: initial lstat + verifyExistingPayload(payloadRoot, manifest)
 DesktopInstCheckExisting ==
   /\ mode = "desktop_install"
   /\ pc = "idle"
@@ -693,7 +696,7 @@ DesktopInstCheckExisting ==
        pc' = "dinst_copy"
   /\ UNCHANGED <<mode, crashes, PrepVars, CredVars, LearnVars, PubVars, SdkVars>>
 
-\* desktop/install.mjs:33: cp(source, staging, { recursive: true, dereference: true })
+\* desktop/install.mjs:57: cp(source, staging, { recursive: true, dereference: true })
 DesktopInstCopy ==
   /\ mode = "desktop_install"
   /\ pc = "dinst_copy"
@@ -722,8 +725,8 @@ DesktopInstConcurrentTarget(arrival) ==
        SdkVars
      >>
 
-\* desktop/install.mjs:34-38: rename(staging, payloadRoot); on EEXIST/ENOTEMPTY,
-\* catches error, removes staging, and DOES NOT re-verify payloadRoot!
+\* desktop/install.mjs:58-63: rename(staging, payloadRoot); on EEXIST/ENOTEMPTY,
+\* catches error, removes staging, and re-verifies payloadRoot via verifyExistingPayload!
 DesktopInstRename ==
   /\ mode = "desktop_install"
   /\ pc = "dinst_rename"
@@ -732,14 +735,14 @@ DesktopInstRename ==
        /\ stageState' = "none"
        /\ pc' = "dinst_exec"
      ELSE IF targetState = "symlink" THEN
-       \* POSIX rename(dir, symlink) fails with ENOTDIR -> rethrown (L36)
+       \* POSIX rename(dir, symlink) fails with ENOTDIR -> rethrown (L60)
        /\ stageState' = "none"
        /\ pc' = "done_failed"
        /\ UNCHANGED targetState
      ELSE
-       \* L36-37: EEXIST/ENOTEMPTY caught, staging removed, NO existingPayload() re-check!
+       \* L60-62: EEXIST/ENOTEMPTY caught, staging removed, enters verifyExistingPayload
        /\ stageState' = "none"
-       /\ pc' = "dinst_exec"
+       /\ pc' = "dinst_verify_existing"
        /\ UNCHANGED targetState
   /\ UNCHANGED <<
        mode, crashes, PrepVars, CredVars, LearnVars,
@@ -748,7 +751,18 @@ DesktopInstRename ==
        SdkVars
      >>
 
-\* desktop/install.mjs:40-41: executes payloadRoot/runtimes/bin/node + prepare-installed-desktop.mjs
+\* desktop/install.mjs:23-47, L62: verifyExistingPayload(payloadRoot, manifest) after rename collision
+DesktopInstVerifyExisting ==
+  /\ mode = "desktop_install"
+  /\ pc = "dinst_verify_existing"
+  /\ IF targetState = "valid_match" THEN
+       pc' = "dinst_exec"
+     ELSE
+       \* Foreign, tampered, missing-manifest, or symlink payloadRoot fails closed before execFile
+       pc' = "done_failed"
+  /\ UNCHANGED <<mode, crashes, PrepVars, CredVars, LearnVars, PubVars, SdkVars>>
+
+\* desktop/install.mjs:65-66: executes payloadRoot/runtimes/bin/node + prepare-installed-desktop.mjs
 DesktopInstExecPayload ==
   /\ mode = "desktop_install"
   /\ pc = "dinst_exec"
@@ -868,6 +882,7 @@ Next ==
   \/ DesktopInstCopy
   \/ \E a \in {"valid_match", "unknown_or_damaged", "symlink"} : DesktopInstConcurrentTarget(a)
   \/ DesktopInstRename
+  \/ DesktopInstVerifyExisting
   \/ DesktopInstExecPayload
   \/ SdkCheckExists
   \/ SdkCloneAndRename

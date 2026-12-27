@@ -56,32 +56,40 @@ export const group = (v) => {
   return "idle";
 };
 
-export const step = (action, _from, to) => {
+export const step = (action, from, to) => {
   switch (action) {
     case "StartCheck":
       return to.manualCheckActive
-        ? "manual dispatch({ action: 'check' }) starts fetchRelease"
+        ? "manual dispatch({ action: 'check' }) starts fetchRelease (claimOnComplete=true)"
         : "automatic check() starts fetchRelease";
     case "CoalesceCheck":
-      return "concurrent check() reuses existing pending promise";
+      return !from.claimOnComplete && to.claimOnComplete
+        ? "manual dispatch({ action: 'check' }) coalesces onto pending fetch (claimOnComplete=true)"
+        : "concurrent check() reuses existing pending promise";
     case "FetchComplete":
       return `fetchRelease settles with outcome=${to.fetchOutcome}`;
     case "CheckCommitAndStartPersist":
       return to.disposed
         ? "check enqueue sees disposed=true and skips mutation"
-        : `check enqueue sets status=${to.status}, release=${to.release} and awaits persist()`;
+        : to.notifiedVersion !== from.notifiedVersion
+          ? `check enqueue sets status=${to.status}, release=${to.release}, atomically claims notifiedVersion=${to.notifiedVersion}, and awaits persist()`
+          : `check enqueue sets status=${to.status}, release=${to.release} and awaits persist()`;
     case "CheckFinishPersist":
-      return "check persist() finishes; .finally clears pending and publishes revision";
+      return to.fetchPhase === "persisting_claim"
+        ? `mid-persist coalesced manual check atomically claims notifiedVersion=${to.notifiedVersion} and persists`
+        : "check persist() finishes; .finally clears pending and publishes revision";
     case "CooldownExpire":
       return "check cooldown expires";
     case "BgObserveNotifyAndQueueClaim":
       return "background poll sees snapshot().notify=true and queues dispatch({ action: 'claim' })";
     case "BgClaimRun":
       return to.bgStoleManualReminder
-        ? "background poll claim runs BEFORE manual check's trailing claim and wins claimed=true"
+        ? "background poll claim runs BEFORE manual check completes and wins claimed=true"
         : "queued background claim executes inside enqueue()";
+    case "ManualCheckCooldownStart":
+      return "manual dispatch({ action: 'check' }) hits cooldown; queues fallback claim";
     case "ManualCheckPostClaim":
-      return "manual check runs trailing dispatch({ action: 'claim' })";
+      return "manual check cooldown fallback runs dispatch({ action: 'claim' })";
     case "DirectClaim":
       return "direct claim runs inside enqueue()";
     case "DispatchSkipOrLater":
@@ -99,13 +107,15 @@ export const step = (action, _from, to) => {
     case "HostRestart":
       return `Host restarts with new instanceId=${to.hostInst}, rev=${to.rev}`;
     case "ClientPollSend":
-      return `client poll() captures snapshot (inst=${to.pollSnapInst}, rev=${to.pollSnapRev})`;
+      return `client poll() captures snapshot (inst=${to.pollSnapInst}, rev=${to.pollSnapRev}, seq=${to.pollSnapSeq})`;
     case "ClientActionSend":
-      return `client action() captures snapshot (inst=${to.actionSnapInst}, rev=${to.actionSnapRev})`;
+      return `client action() captures snapshot (inst=${to.actionSnapInst}, rev=${to.actionSnapRev}, seq=${to.actionSnapSeq})`;
     case "ClientDeliver":
       return to.clientRevertedToRetiredInst
-        ? `accept() sees instanceId mismatch and overwrites client with retired inst=${to.clientInst}`
-        : `client delivers response through accept() (now inst=${to.clientInst}, rev=${to.clientRev})`;
+        ? `accept() overwrites client with retired inst=${to.clientInst}`
+        : to.clientInst === from.clientInst && to.clientRev === from.clientRev
+          ? `accept() rejects stale/retired response (stays inst=${to.clientInst}, rev=${to.clientRev})`
+          : `client accepts response (now inst=${to.clientInst}, rev=${to.clientRev}, acceptedSeq=${to.acceptedSeq})`;
     case "ClientDispose":
       return "client effect disposes and aborts controller";
     case "Done":

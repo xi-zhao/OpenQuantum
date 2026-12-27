@@ -14,7 +14,7 @@ This skill exhaustively checks every reachable crash, persistence-failure, and r
 
 ## Sync Status and Coverage Record
 
-- **Last confirmed sync commit**: `a720a5f07a5fa0b3d9f31b8446083118e526ccd4`
+- **Last confirmed sync commit**: `9967eb9f985beedbb0009c79ab261b9307f5e1a7`
 - **Model**: [InstallTransaction.tla](../../../verification/install-transaction/InstallTransaction.tla)
 - **Config**: [InstallTransaction.cfg](../../../verification/install-transaction/InstallTransaction.cfg)
 - **Plain-language view**: [InstallTransaction.view.mjs](../../../verification/install-transaction/InstallTransaction.view.mjs)
@@ -22,7 +22,7 @@ This skill exhaustively checks every reachable crash, persistence-failure, and r
 
 ### Covered Files and Functions
 
-Run `git diff --name-only a720a5f07a5fa0b3d9f31b8446083118e526ccd4..HEAD` (plus `git status --short`). This check applies whenever a change touches any of the functions below or adds a new caller mutating `.openquantum/desktop-install-journal.json` or `.openquantum/desktop-install-backups`:
+Run `git diff --name-only 9967eb9f985beedbb0009c79ab261b9307f5e1a7..HEAD` (plus `git status --short`). This check applies whenever a change touches any of the functions below or adds a new caller mutating `.openquantum/desktop-install-journal.json` or `.openquantum/desktop-install-backups`:
 
 - [scripts/lib/desktop-install-transaction.mjs](../../../scripts/lib/desktop-install-transaction.mjs)
   - `persist` (lines 74-82), `clean` (lines 84-90), `restoreLeaf` (lines 125-149), `restoreDetached` (lines 183-200)
@@ -53,9 +53,9 @@ Run `git diff --name-only a720a5f07a5fa0b3d9f31b8446083118e526ccd4..HEAD` (plus 
 7. **`TypeOK` and `NoDeadlock`**
    - *Guarantee*: Every modeled state stays within its domain and every path reaches a clean terminal committed, rolled-back, or fail-closed `blocked_recovery` state.
 
-## Baseline Result at Sync Commit `a720a5f0`
+## Baseline Result at Sync Commit `9967eb9f`
 
-At commit `a720a5f0` (covered file unchanged since `3f0f0537`), **all 8 checks pass (`exit 0`)** across all **1,103 distinct reachable states** (1,647 generated, depth 20, ~0s): `TypeOK`, `WriterRegisteredBeforeArmed`, `NoMutationBeforeWriteAheadRecord`, `NoRollbackWithActiveOrUnverifiableWriters`, `PersistenceFailureNeverRollsBackInMemory`, `RecoveryRestoresOriginalState`, `CommittedNeverRolledBack`, and `NoDeadlock`.
+At commit `9967eb9f` (covered file unchanged since `3f0f0537`), **all 8 checks pass (`exit 0`)** across all **1,103 distinct reachable states** (1,647 generated, depth 20, ~0s): `TypeOK`, `WriterRegisteredBeforeArmed`, `NoMutationBeforeWriteAheadRecord`, `NoRollbackWithActiveOrUnverifiableWriters`, `PersistenceFailureNeverRollsBackInMemory`, `RecoveryRestoresOriginalState`, `CommittedNeverRolledBack`, and `NoDeadlock`.
 
 ## How to Run
 
@@ -86,7 +86,7 @@ At commit `a720a5f0` (covered file unchanged since `3f0f0537`), **all 8 checks p
 
 ## Scope, Bounds, and What Is Not Covered
 
-- **Bounds**: 1 captured file, 1 detached `node_modules` directory, 1 `WRITER_GATE` subprocess (covering both POSIX `group: true` and Windows `group: false`), and up to `MaxCrashes = 2` crash/restart recovery cycles (1,103 distinct states at `a720a5f0`).
+- **Bounds**: 1 captured file, 1 detached `node_modules` directory, 1 `WRITER_GATE` subprocess (covering both POSIX `group: true` and Windows `group: false`), and up to `MaxCrashes = 2` crash/restart recovery cycles (1,103 distinct states at `9967eb9f`).
 - **Assumptions**:
   - `withLock` (`desktop-install-transaction.mjs:50-72`) prevents concurrent `withDesktopInstall` / `recoverDesktopInstall` processes from overlapping on the same `projectRoot`.
   - `durableFile` + `rename` + `syncDirectory` atomically publish `journal.next -> desktop-install-journal.json`, and `lstat` inode/dev checks accurately identify the original detached directory.

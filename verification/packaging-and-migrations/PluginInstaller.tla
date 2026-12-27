@@ -4,13 +4,14 @@
  * protocol F03) and standalone skill-suite host installer.
  *
  * Covered source code (sync commit recorded in verify-packaging-and-migrations):
- *   - scripts/install-codex-plugin.mjs:29-147
- *       unpackPlugin (L29-51), updateMarketplace (L53-69),
- *       installPlugin (L78-147): exclusive content-digest dir creation
- *       (L92-98), unpack/npm/probe -> installed.json marker (L99-117),
- *       cleanup of newly created dir only (L118-121), marketplace read/stage
- *       -> check -> rename (L125-135), host probe/enable + rollback on
- *       failure (L136-146)
+ *   - scripts/install-codex-plugin.mjs:88-253
+ *       withMarketplaceLock (L88-119), atomicWriteFile (L121-130),
+ *       unpackPlugin (L132-154), updateMarketplace (L156-172),
+ *       installPlugin (L181-253): exclusive content-digest dir creation
+ *       (L195-201), unpack/npm/probe -> installed.json marker (L202-220),
+ *       cleanup of newly created dir only (L221-224), locked marketplace
+ *       read/update/atomic-rename (L228-235), host probe/enable + locked
+ *       atomic rollback on failure (L236-251)
  *   - src/skill-suite/runtime/installer.mjs:155-429
  *       isManagedOpenQuantumSkillDir (L155-167),
  *       isRetiredOpenQuantumSkillDir (L169-176),
@@ -24,8 +25,8 @@
  *   - `mode` selected at Init from {"codex_plugin", "skill_suite"}.
  *   - In `codex_plugin` mode: 1 installPlugin run over all initial destination
  *     states (absent, partial unmarked dir, matching marker, mismatched marker)
- *     and marketplace states (none, managed, unowned), with 1 concurrent
- *     marketplace writer able to interleave across any await boundary.
+ *     and marketplace states (none, managed, unowned), with 1 cooperative
+ *     concurrent marketplace writer serialized by withMarketplaceLock.
  *   - In `skill_suite` mode: 2 host targets (t1, t2) under install,
  *     install_dry, uninstall, and uninstall_dry, covering third-party skills,
  *     colliding third-party directories, retired OQ dirs, unrecognized dirs,
@@ -45,9 +46,10 @@ CxPcs == {
   "write_marker",
   "probe_existing",
   "market_read",
+  "market_locked_read",
   "market_staged",
-  "market_checked_for_rename",
   "host_enable",
+  "rollback_wait",
   "rollback_check",
   "rollback_apply",
   "done_ok",
@@ -59,6 +61,8 @@ DestStates == {"absent", "partial_unmarked", "unpacking", "installed_match", "in
 InitDestStates == {"absent", "partial_unmarked", "installed_match", "installed_mismatch"}
 MarketVals == {"none", "prev_managed", "prev_unowned", "updated_by_run", "concurrent_edit"}
 InitMarketVals == {"none", "prev_managed", "prev_unowned"}
+SavedPrevVals == InitMarketVals \cup {"concurrent_edit"}
+MarketLocks == {"none", "installer"}
 
 SkOps == {"install", "install_dry", "uninstall", "uninstall_dry"}
 SkPcs == {"idle", "pass2_t1", "pass2_t2", "done_ok", "done_failed"}
@@ -80,6 +84,7 @@ VARIABLES
   marketVal,
   initMarketVal,
   savedPrev,
+  marketLock,
   concurrentEdited,
   tempExists,
 
@@ -106,7 +111,7 @@ VARIABLES
 vars == <<
   mode,
   cxPc, destState, initDestState, createdDest, runtimeProbed, hostEnabled,
-  marketVal, initMarketVal, savedPrev, concurrentEdited, tempExists,
+  marketVal, initMarketVal, savedPrev, marketLock, concurrentEdited, tempExists,
   adoptedPartialOrMismatch, deletedPreexistingDest,
   overwroteUnownedMarket, clobberedConcurrentMarket,
   skOp, skPc, targetSafe, suiteSlot, initSuiteSlot,
@@ -116,7 +121,7 @@ vars == <<
 
 CodexVars == <<
   cxPc, destState, initDestState, createdDest, runtimeProbed, hostEnabled,
-  marketVal, initMarketVal, savedPrev, concurrentEdited, tempExists,
+  marketVal, initMarketVal, savedPrev, marketLock, concurrentEdited, tempExists,
   adoptedPartialOrMismatch, deletedPreexistingDest,
   overwroteUnownedMarket, clobberedConcurrentMarket
 >>
@@ -138,6 +143,7 @@ InitCodex ==
   /\ initMarketVal \in InitMarketVals
   /\ marketVal = initMarketVal
   /\ savedPrev = "none"
+  /\ marketLock = "none"
   /\ concurrentEdited = FALSE
   /\ tempExists = FALSE
   /\ adoptedPartialOrMismatch = FALSE
@@ -188,6 +194,7 @@ InitSkillSuite ==
   /\ initMarketVal = "none"
   /\ marketVal = "none"
   /\ savedPrev = "none"
+  /\ marketLock = "none"
   /\ concurrentEdited = FALSE
   /\ tempExists = FALSE
   /\ adoptedPartialOrMismatch = FALSE
@@ -227,12 +234,12 @@ CodexCheckMarkerAndMkdir ==
        /\ UNCHANGED adoptedPartialOrMismatch
   /\ UNCHANGED <<
        mode, initDestState, runtimeProbed, hostEnabled,
-       marketVal, initMarketVal, savedPrev, concurrentEdited, tempExists,
+       marketVal, initMarketVal, savedPrev, marketLock, concurrentEdited, tempExists,
        deletedPreexistingDest, overwroteUnownedMarket, clobberedConcurrentMarket,
        SkillVars
      >>
 
-\* L99-116: extract archive + npm ci + rewrite mcp.json + probePlugin version match
+\* L202-219: extract archive + npm ci + rewrite mcp.json + probePlugin version match
 CodexUnpackAndProbeOk ==
   /\ mode = "codex_plugin"
   /\ cxPc = "unpacking"
@@ -240,13 +247,13 @@ CodexUnpackAndProbeOk ==
   /\ cxPc' = "write_marker"
   /\ UNCHANGED <<
        mode, destState, initDestState, createdDest, hostEnabled,
-       marketVal, initMarketVal, savedPrev, concurrentEdited, tempExists,
+       marketVal, initMarketVal, savedPrev, marketLock, concurrentEdited, tempExists,
        adoptedPartialOrMismatch, deletedPreexistingDest,
        overwroteUnownedMarket, clobberedConcurrentMarket,
        SkillVars
      >>
 
-\* L99-121: unpack, npm ci, mcp.json patch, or probePlugin fails -> catch deletes ONLY newly created destination
+\* L202-224: unpack, npm ci, mcp.json patch, or probePlugin fails -> catch deletes ONLY newly created destination
 CodexUnpackOrProbeFail ==
   /\ mode = "codex_plugin"
   /\ cxPc \in {"unpacking", "write_marker"}
@@ -255,7 +262,7 @@ CodexUnpackOrProbeFail ==
   /\ cxPc' = "done_failed"
   /\ UNCHANGED <<
        mode, initDestState, createdDest, runtimeProbed, hostEnabled,
-       marketVal, initMarketVal, savedPrev, concurrentEdited, tempExists,
+       marketVal, initMarketVal, savedPrev, marketLock, concurrentEdited, tempExists,
        adoptedPartialOrMismatch, overwroteUnownedMarket, clobberedConcurrentMarket,
        SkillVars
      >>
@@ -268,13 +275,13 @@ CodexCrashDuringUnpack ==
   /\ cxPc' = "crashed"
   /\ UNCHANGED <<
        mode, initDestState, createdDest, runtimeProbed, hostEnabled,
-       marketVal, initMarketVal, savedPrev, concurrentEdited, tempExists,
+       marketVal, initMarketVal, savedPrev, marketLock, concurrentEdited, tempExists,
        adoptedPartialOrMismatch, deletedPreexistingDest,
        overwroteUnownedMarket, clobberedConcurrentMarket,
        SkillVars
      >>
 
-\* L117: await fs.writeFile(marker, json({ sha256, version, probe }))
+\* L220: await fs.writeFile(marker, json({ sha256, version, probe }))
 CodexWriteMarker ==
   /\ mode = "codex_plugin"
   /\ cxPc = "write_marker"
@@ -282,13 +289,13 @@ CodexWriteMarker ==
   /\ cxPc' = "market_read"
   /\ UNCHANGED <<
        mode, initDestState, createdDest, runtimeProbed, hostEnabled,
-       marketVal, initMarketVal, savedPrev, concurrentEdited, tempExists,
+       marketVal, initMarketVal, savedPrev, marketLock, concurrentEdited, tempExists,
        adoptedPartialOrMismatch, deletedPreexistingDest,
        overwroteUnownedMarket, clobberedConcurrentMarket,
        SkillVars
      >>
 
-\* L123-124: probePlugin on previously installed destination succeeds
+\* L226-227: probePlugin on previously installed destination succeeds
 CodexProbeExistingOk ==
   /\ mode = "codex_plugin"
   /\ cxPc = "probe_existing"
@@ -296,17 +303,32 @@ CodexProbeExistingOk ==
   /\ cxPc' = "market_read"
   /\ UNCHANGED <<
        mode, destState, initDestState, createdDest, hostEnabled,
-       marketVal, initMarketVal, savedPrev, concurrentEdited, tempExists,
+       marketVal, initMarketVal, savedPrev, marketLock, concurrentEdited, tempExists,
        adoptedPartialOrMismatch, deletedPreexistingDest,
        overwroteUnownedMarket, clobberedConcurrentMarket,
        SkillVars
      >>
 
-\* L123-124: probePlugin on previously installed destination fails -> does NOT delete existing dir
+\* L226-227: probePlugin on previously installed destination fails -> does NOT delete existing dir
 CodexProbeExistingFail ==
   /\ mode = "codex_plugin"
   /\ cxPc = "probe_existing"
   /\ cxPc' = "done_failed"
+  /\ UNCHANGED <<
+       mode, destState, initDestState, createdDest, runtimeProbed, hostEnabled,
+       marketVal, initMarketVal, savedPrev, marketLock, concurrentEdited, tempExists,
+       adoptedPartialOrMismatch, deletedPreexistingDest,
+       overwroteUnownedMarket, clobberedConcurrentMarket,
+       SkillVars
+     >>
+
+\* L230: acquire cross-process directory mutex via withMarketplaceLock(marketplacePath, ...)
+CodexMarketLockAcquire ==
+  /\ mode = "codex_plugin"
+  /\ cxPc = "market_read"
+  /\ marketLock = "none"
+  /\ marketLock' = "installer"
+  /\ cxPc' = "market_locked_read"
   /\ UNCHANGED <<
        mode, destState, initDestState, createdDest, runtimeProbed, hostEnabled,
        marketVal, initMarketVal, savedPrev, concurrentEdited, tempExists,
@@ -315,18 +337,21 @@ CodexProbeExistingFail ==
        SkillVars
      >>
 
-\* L126-131: readOptional(marketplacePath), updateMarketplace() ownership check (L53-69), write temp file
+\* L231-234 (under lock): readOptional(marketplacePath), updateMarketplace() ownership check (L156-172),
+\* write temp file (L127)
 CodexMarketReadAndStage ==
   /\ mode = "codex_plugin"
-  /\ cxPc = "market_read"
+  /\ cxPc = "market_locked_read"
   /\ IF marketVal = "prev_unowned" THEN
-       \* L64: existing OpenQuantum entry is not owned by this installer -> throw
+       \* L167: existing OpenQuantum entry is not owned by this installer -> throw, finally releases lock
+       /\ marketLock' = "none"
        /\ cxPc' = "done_failed"
        /\ UNCHANGED <<savedPrev, tempExists>>
      ELSE
        /\ savedPrev' = marketVal
        /\ tempExists' = TRUE
        /\ cxPc' = "market_staged"
+       /\ UNCHANGED marketLock
   /\ UNCHANGED <<
        mode, destState, initDestState, createdDest, runtimeProbed, hostEnabled,
        marketVal, initMarketVal, concurrentEdited,
@@ -335,34 +360,16 @@ CodexMarketReadAndStage ==
        SkillVars
      >>
 
-\* L133: await readOptional(marketplacePath) !== previous (separate await BEFORE L134 rename!)
-CodexMarketCheckBeforeRename ==
-  /\ mode = "codex_plugin"
-  /\ cxPc = "market_staged"
-  /\ IF marketVal # savedPrev THEN
-       \* L133 throws; L135 finally removes temporary file
-       /\ tempExists' = FALSE
-       /\ cxPc' = "done_failed"
-     ELSE
-       /\ cxPc' = "market_checked_for_rename"
-       /\ UNCHANGED tempExists
-  /\ UNCHANGED <<
-       mode, destState, initDestState, createdDest, runtimeProbed, hostEnabled,
-       marketVal, initMarketVal, savedPrev, concurrentEdited,
-       adoptedPartialOrMismatch, deletedPreexistingDest,
-       overwroteUnownedMarket, clobberedConcurrentMarket,
-       SkillVars
-     >>
-
-\* L134-135: await fs.rename(temporary, marketplacePath); finally rm(temporary)
-\* Unprotected by any file lock across the L133 -> L134 await boundary!
+\* L128, L234-235 (under lock): atomic fs.rename(temporary, marketplacePath), then release lock in finally
 CodexMarketPublishRename ==
   /\ mode = "codex_plugin"
-  /\ cxPc = "market_checked_for_rename"
+  /\ cxPc = "market_staged"
   /\ overwroteUnownedMarket' = (overwroteUnownedMarket \/ marketVal = "prev_unowned")
-  /\ clobberedConcurrentMarket' = (clobberedConcurrentMarket \/ marketVal = "concurrent_edit")
+  /\ clobberedConcurrentMarket' =
+       (clobberedConcurrentMarket \/ (marketVal = "concurrent_edit" /\ savedPrev # "concurrent_edit"))
   /\ marketVal' = "updated_by_run"
   /\ tempExists' = FALSE
+  /\ marketLock' = "none"
   /\ cxPc' = "host_enable"
   /\ UNCHANGED <<
        mode, destState, initDestState, createdDest, runtimeProbed, hostEnabled,
@@ -371,7 +378,7 @@ CodexMarketPublishRename ==
        SkillVars
      >>
 
-\* L137-139: probeHostPlugin confirms MCP server + codex plugin add succeeds
+\* L237-239: probeHostPlugin confirms MCP server + codex plugin add succeeds
 CodexHostEnableOk ==
   /\ mode = "codex_plugin"
   /\ cxPc = "host_enable"
@@ -381,15 +388,30 @@ CodexHostEnableOk ==
   /\ cxPc' = "done_ok"
   /\ UNCHANGED <<
        mode, destState, initDestState, createdDest, runtimeProbed,
-       marketVal, initMarketVal, savedPrev, concurrentEdited, tempExists,
+       marketVal, initMarketVal, savedPrev, marketLock, concurrentEdited, tempExists,
        deletedPreexistingDest, overwroteUnownedMarket, clobberedConcurrentMarket,
        SkillVars
      >>
 
-\* L137-140: probeHostPlugin or codex plugin add fails -> enters catch rollback
+\* L237-241: probeHostPlugin or codex plugin add fails -> enters catch rollback
 CodexHostEnableFail ==
   /\ mode = "codex_plugin"
   /\ cxPc = "host_enable"
+  /\ cxPc' = "rollback_wait"
+  /\ UNCHANGED <<
+       mode, destState, initDestState, createdDest, runtimeProbed, hostEnabled,
+       marketVal, initMarketVal, savedPrev, marketLock, concurrentEdited, tempExists,
+       adoptedPartialOrMismatch, deletedPreexistingDest,
+       overwroteUnownedMarket, clobberedConcurrentMarket,
+       SkillVars
+     >>
+
+\* L242: acquire cross-process directory mutex before inspecting/rolling back marketplace.json
+CodexRollbackLockAcquire ==
+  /\ mode = "codex_plugin"
+  /\ cxPc = "rollback_wait"
+  /\ marketLock = "none"
+  /\ marketLock' = "installer"
   /\ cxPc' = "rollback_check"
   /\ UNCHANGED <<
        mode, destState, initDestState, createdDest, runtimeProbed, hostEnabled,
@@ -399,15 +421,17 @@ CodexHostEnableFail ==
        SkillVars
      >>
 
-\* L141: await readOptional(marketplacePath) === updated (separate await BEFORE L142-143!)
+\* L243 (under lock): await readOptional(marketplacePath) === updated
 CodexRollbackCheckMarket ==
   /\ mode = "codex_plugin"
   /\ cxPc = "rollback_check"
   /\ IF marketVal = "updated_by_run" THEN
-       cxPc' = "rollback_apply"
+       /\ cxPc' = "rollback_apply"
+       /\ UNCHANGED marketLock
      ELSE
-       \* Concurrent edit detected before rollback -> leave marketplace untouched
-       cxPc' = "done_failed"
+       \* Concurrent edit detected under lock -> leave marketplace untouched, release lock
+       /\ marketLock' = "none"
+       /\ cxPc' = "done_failed"
   /\ UNCHANGED <<
        mode, destState, initDestState, createdDest, runtimeProbed, hostEnabled,
        marketVal, initMarketVal, savedPrev, concurrentEdited, tempExists,
@@ -416,13 +440,14 @@ CodexRollbackCheckMarket ==
        SkillVars
      >>
 
-\* L142-143: if (previous === null) fs.rm(marketplacePath) else fs.writeFile(marketplacePath, previous)
-\* Unprotected by any file lock across the L141 -> L142/L143 await boundary!
+\* L244-247 (under lock): if (previous === null) fs.rm(marketplacePath, { force: true })
+\* else atomicWriteFile(marketplacePath, previous) via temp+rename, then release lock in finally
 CodexRollbackApply ==
   /\ mode = "codex_plugin"
   /\ cxPc = "rollback_apply"
   /\ clobberedConcurrentMarket' = (clobberedConcurrentMarket \/ marketVal = "concurrent_edit")
   /\ marketVal' = savedPrev
+  /\ marketLock' = "none"
   /\ cxPc' = "done_failed"
   /\ UNCHANGED <<
        mode, destState, initDestState, createdDest, runtimeProbed, hostEnabled,
@@ -431,17 +456,20 @@ CodexRollbackApply ==
        SkillVars
      >>
 
-\* Concurrent marketplace editor (second installPlugin run or user/Codex edit)
-\* interleaving across any await boundary during marketplace staging/host-enable/rollback.
+\* Cooperative concurrent marketplace writer (second installPlugin run or locked marketplace editor)
+\* acquires and releases the shared withMarketplaceLock only when marketLock = "none".
+\* Preserves unowned OpenQuantum entries (updateMarketplace ownership rule).
 ConcurrentMarketplaceWrite ==
   /\ mode = "codex_plugin"
   /\ ~concurrentEdited
-  /\ cxPc \in {"market_staged", "market_checked_for_rename", "host_enable", "rollback_check", "rollback_apply"}
+  /\ marketLock = "none"
+  /\ marketVal # "prev_unowned"
+  /\ cxPc \in {"market_read", "market_locked_read", "market_staged", "host_enable", "rollback_wait", "rollback_check", "rollback_apply"}
   /\ marketVal' = "concurrent_edit"
   /\ concurrentEdited' = TRUE
   /\ UNCHANGED <<
        mode, cxPc, destState, initDestState, createdDest, runtimeProbed, hostEnabled,
-       initMarketVal, savedPrev, tempExists,
+       initMarketVal, savedPrev, marketLock, tempExists,
        adoptedPartialOrMismatch, deletedPreexistingDest,
        overwroteUnownedMarket, clobberedConcurrentMarket,
        SkillVars
@@ -543,11 +571,12 @@ Next ==
   \/ CodexWriteMarker
   \/ CodexProbeExistingOk
   \/ CodexProbeExistingFail
+  \/ CodexMarketLockAcquire
   \/ CodexMarketReadAndStage
-  \/ CodexMarketCheckBeforeRename
   \/ CodexMarketPublishRename
   \/ CodexHostEnableOk
   \/ CodexHostEnableFail
+  \/ CodexRollbackLockAcquire
   \/ CodexRollbackCheckMarket
   \/ CodexRollbackApply
   \/ ConcurrentMarketplaceWrite
@@ -571,7 +600,8 @@ TypeOK ==
   /\ hostEnabled \in BOOLEAN
   /\ marketVal \in MarketVals
   /\ initMarketVal \in InitMarketVals
-  /\ savedPrev \in InitMarketVals
+  /\ savedPrev \in SavedPrevVals
+  /\ marketLock \in MarketLocks
   /\ concurrentEdited \in BOOLEAN
   /\ tempExists \in BOOLEAN
   /\ adoptedPartialOrMismatch \in BOOLEAN

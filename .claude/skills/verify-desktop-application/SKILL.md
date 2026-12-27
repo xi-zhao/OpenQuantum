@@ -14,7 +14,7 @@ This skill exhaustively checks every reachable interleaving (within stated bound
 
 ## Sync Status and Coverage Record
 
-- **Last confirmed sync commit**: `a720a5f07a5fa0b3d9f31b8446083118e526ccd4`
+- **Last confirmed sync commit**: `9967eb9f985beedbb0009c79ab261b9307f5e1a7`
 - **Model**: [DesktopApplication.tla](../../../verification/desktop-application/DesktopApplication.tla)
 - **Config**: [DesktopApplication.cfg](../../../verification/desktop-application/DesktopApplication.cfg)
 - **Plain-language view**: [DesktopApplication.view.mjs](../../../verification/desktop-application/DesktopApplication.view.mjs)
@@ -22,7 +22,7 @@ This skill exhaustively checks every reachable interleaving (within stated bound
 
 ### Covered Files and Functions
 
-Run `git diff --name-only a720a5f07a5fa0b3d9f31b8446083118e526ccd4..HEAD` (plus `git status --short`). This check applies whenever a change touches any of the files or functions below:
+Run `git diff --name-only 9967eb9f985beedbb0009c79ab261b9307f5e1a7..HEAD` (plus `git status --short`). This check applies whenever a change touches any of the files or functions below:
 
 - [src/settings/desktop/application.mjs](../../../src/settings/desktop/application.mjs)
   - `createDesktopApplication`: `owned`, `track`, `settings.listeners`, `closeAgent`, `prepare`, `execute`, `request`, `close`
@@ -48,9 +48,9 @@ Run `git diff --name-only a720a5f07a5fa0b3d9f31b8446083118e526ccd4..HEAD` (plus 
    - *Guarantee*: `app.close()` never rejects solely because a chat's lazy `backendFactory()` rejected earlier without creating live resources.
    - *Harm*: One transient chat initialization failure poisons the `agents` map permanently and breaks clean Desktop shutdown.
 
-## Baseline Result at Sync Commit `a720a5f0`
+## Baseline Result at Sync Commit `9967eb9f`
 
-At commit `a720a5f0` (covered files unchanged since `1eff3ff5`), **all 6 checks pass** (`TypeOK`, `ClosedAppDrainsEverything`, `SettingsReconcileWaitsForAllHealthyChats`, `NoLeaseAfterAgentClose`, `CloseToleratesFailedChatInit`, and `NoDeadlock`) across all **18,779 distinct reachable states** (65,581 generated, depth 22, `exit 0`, ~0s).
+At commit `9967eb9f` (covered files unchanged since `1eff3ff5`), **all 6 checks pass** (`TypeOK`, `ClosedAppDrainsEverything`, `SettingsReconcileWaitsForAllHealthyChats`, `NoLeaseAfterAgentClose`, `CloseToleratesFailedChatInit`, and `NoDeadlock`) across all **18,779 distinct reachable states** (65,581 generated, depth 22, `exit 0`, ~0s).
 
 Commit `9dad92bc` updated `createToolBackend.close()` (`src/lib/tool-backend.mjs:137-158`) to invoke `external.close()` synchronously inside `try/catch` before aborting in-flight calls; this has no effect on `DesktopApplication.tla`'s coarse `backendState` (`open -> closing -> closed`) transition model because internal `createToolBackend` / `ExternalSessions` microtask interleavings are verified separately in [verify-tool-backend](../verify-tool-backend/SKILL.md).
 
@@ -86,7 +86,7 @@ Earlier, commit `1b99c429` resolved three concurrency bugs originally exposed by
 
 ## Scope, Bounds, and What Is Not Covered
 
-- **Bounds**: 2 concurrent chats (`a1`, `a2`), 1 `execute()` per chat, 1 concurrent shared settings reconciliation request, 1 `app.close()`. Complete state space at sync commit `a720a5f0` is 18,779 distinct states.
+- **Bounds**: 2 concurrent chats (`a1`, `a2`), 1 `execute()` per chat, 1 concurrent shared settings reconciliation request, 1 `app.close()`. Complete state space at sync commit `9967eb9f` is 18,779 distinct states.
 - **Assumptions**:
   - `ExternalSessions.reconcile()` (`runtime/chatgpt/external/client.mjs:141-150`) is a safe no-op once `ExternalSessions.close()` has drained `this.sessions`, so benign reconcile calls during/after `closeAgent()` are not flagged as errors.
   - Internal `createToolBackend` shutdown and persistent `ExternalSessions` cleanup ordering are modeled separately in [verify-tool-backend](../verify-tool-backend/SKILL.md).

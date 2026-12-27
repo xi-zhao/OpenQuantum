@@ -60,6 +60,8 @@ export const step = (action, _from, to) => {
       return "user modifies managed Home file";
     case "HomeUserDeleteF1":
       return "user intentionally deletes managed Home file";
+    case "HomeUserReconcileF1":
+      return `user copies staged .openquantum-defaults candidate (${to.diskF1})`;
     case "OverlayPrecheck":
       return to.ovPc === "done_rejected"
         ? "OpenMAIC pre-check rejects drifted HEAD or unrecognized local edit"

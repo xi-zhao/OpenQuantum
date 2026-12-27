@@ -61,26 +61,30 @@ export const step = (action, _from, to) => {
       return "re-probe existing installed plugin ok";
     case "CodexProbeExistingFail":
       return "re-probe existing installed plugin failed";
+    case "CodexMarketLockAcquire":
+      return "acquire withMarketplaceLock(marketplacePath) for publish (L230)";
     case "CodexMarketReadAndStage":
-      return "read marketplace.json, check ownership, write temp file";
-    case "CodexMarketCheckBeforeRename":
-      return "re-read marketplace.json === previous before rename (L133)";
+      return "under lock: read marketplace.json, check ownership, write temp file (L231-234)";
     case "CodexMarketPublishRename":
       return to.clobberedConcurrentMarket
-        ? "rename(tmp, marketplace.json) CLOBBERS concurrent edit (L134)"
-        : "rename(tmp, marketplace.json) publishes plugin entry (L134)";
+        ? "rename(tmp, marketplace.json) CLOBBERS concurrent edit (L234)"
+        : "under lock: atomic rename(tmp, marketplace.json) & release lock (L128, L234-235)";
     case "CodexHostEnableOk":
-      return "probeHostPlugin + codex plugin add succeeded";
+      return "probeHostPlugin + codex plugin add succeeded (L237-239)";
     case "CodexHostEnableFail":
-      return "host probe or codex plugin add failed -> enter catch rollback";
+      return "host probe or codex plugin add failed -> enter catch rollback (L237-241)";
+    case "CodexRollbackLockAcquire":
+      return "acquire withMarketplaceLock(marketplacePath) for rollback (L242)";
     case "CodexRollbackCheckMarket":
-      return "re-read marketplace.json === updated before rollback (L141)";
+      return to.cxPc === "done_failed"
+        ? "under lock: marketplace changed concurrently -> preserve edit & release lock (L243)"
+        : "under lock: marketplace === updated -> proceed to atomic rollback (L243)";
     case "CodexRollbackApply":
       return to.clobberedConcurrentMarket
-        ? "rollback rm/writeFile CLOBBERS concurrent edit (L142-143)"
-        : "rollback restores previous marketplace.json (L142-143)";
+        ? "rollback rm/rename CLOBBERS concurrent edit (L244-245)"
+        : "under lock: atomic rm/temp+rename restores previous & releases lock (L244-247)";
     case "ConcurrentMarketplaceWrite":
-      return "concurrent process updates marketplace.json";
+      return "concurrent process updates marketplace.json under shared lock";
     case "SkillPass1Preflight":
       return to.skPreflightFailed
         ? "Pass 1 pre-flight rejects unsafe/colliding target (0 mutations)"

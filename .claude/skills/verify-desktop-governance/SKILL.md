@@ -19,7 +19,7 @@ This skill bundles three focused TLA+ models checking `STATE_LIFECYCLES.md` prot
 
 ## Sync Status and Coverage Record
 
-- **Last confirmed sync commit**: `33949d264ad35eed83dc4aa8ce2999a71a91add7`
+- **Last confirmed sync commit**: `9967eb9f985beedbb0009c79ab261b9307f5e1a7`
 - **Model 1 (`AuthorizationGrants`, C06)**: [AuthorizationGrants.tla](../../../verification/desktop-governance/AuthorizationGrants.tla), [AuthorizationGrants.cfg](../../../verification/desktop-governance/AuthorizationGrants.cfg), [AuthorizationGrants.view.mjs](../../../verification/desktop-governance/AuthorizationGrants.view.mjs)
 - **Model 2 (`DynamicToolRegistration`, C07)**: [DynamicToolRegistration.tla](../../../verification/desktop-governance/DynamicToolRegistration.tla), [DynamicToolRegistration.cfg](../../../verification/desktop-governance/DynamicToolRegistration.cfg), [DynamicToolRegistration.view.mjs](../../../verification/desktop-governance/DynamicToolRegistration.view.mjs)
 - **Model 3 (`ScientificResultProjection`, L06)**: [ScientificResultProjection.tla](../../../verification/desktop-governance/ScientificResultProjection.tla), [ScientificResultProjection.cfg](../../../verification/desktop-governance/ScientificResultProjection.cfg), [ScientificResultProjection.view.mjs](../../../verification/desktop-governance/ScientificResultProjection.view.mjs)
@@ -27,18 +27,18 @@ This skill bundles three focused TLA+ models checking `STATE_LIFECYCLES.md` prot
 
 ### Covered Files and Functions
 
-Run `git diff --name-only 33949d264ad35eed83dc4aa8ce2999a71a91add7..HEAD` (plus `git status --short`). This check applies whenever a change touches any file below:
+Run `git diff --name-only 9967eb9f985beedbb0009c79ab261b9307f5e1a7..HEAD` (plus `git status --short`). This check applies whenever a change touches any file below:
 
 - [src/settings/desktop/provider.mjs](../../../src/settings/desktop/provider.mjs)
-  - C06: `installationApproved`, `standingInstallations`, `standingWrites`, `fullAccess`, `tools/pre-execute` (lines 18-49); Tool `execute()` `authorize` callback and `PREPARE_TOOL` `allowInstall` callback (lines 65-84)
-  - C07: `registered`, `owners`, `invalidate`, `closed`, `refreshes`, `refresh` (lines 17, 21, 50-77); `settings.listeners.add(refresh)`, `agent/disposed`, `ctx.effect` teardown, initial `await refresh()` (lines 101-109)
+  - C06: `installationApproved`, `standingInstallations`, `standingWrites`, `fullAccess`, `tools/pre-execute` (lines 18-49); Tool `execute()` `authorize` callback and `PREPARE_TOOL` `allowInstall` callback (lines 66-88)
+  - C07: `registered`, `owners`, `invalidate`, `closed`, `refreshes`, `refresh` (`refreshes.catch(() => {}).then(...)` with `refreshes = run.catch(() => {})`, lines 17, 21, 50-81); `settings.listeners.add(refresh)`, `agent/disposed`, `ctx.effect` teardown (`refreshes.catch(() => {})`, `Promise.allSettled(closeAgent)`, `finally` clearing `owners` and disposing/clearing `registered`), initial `await refresh()` (lines 105-122)
 - [src/settings/desktop/application.mjs](../../../src/settings/desktop/application.mjs)
-  - C06: `prepare` (`await owned(exec.agent)` -> `prepareDesktopSkill(..., options)`) and `execute` (`await owned(exec.agent)` -> `authorize?.()` -> `owner.settings.callBuiltin(...)`, lines 101-111)
+  - C06: `prepare` (`await owned(exec.agent)` -> `prepareDesktopSkill(..., options)`) and `execute` (`await owned(exec.agent)` -> `await authorize?.()` -> `owner.settings.callBuiltin(..., { cwd, authorize })`, lines 101-111)
 - [src/settings/codex/preparation.mjs](../../../src/settings/codex/preparation.mjs)
   - C06: `prepareSkill` (`withLock` -> `inspectPreparation` -> `allowInstall()` check before `settings.environments.start()`, lines 154-174)
 - [src/settings/codex/application.mjs](../../../src/settings/codex/application.mjs)
-  - C06: `Settings.callBuiltin` (internal settings-only `authorize` closure and async `read` / `validateCall` / `executionPreparation` / `environments.acquire` / `getValues` / `backend.call`, lines 193-227)
-  - C07: `Settings.read` (lines 53-65), `Settings.listTools` (lines 285-291), `Settings.changed` (`Promise.allSettled`, line 397)
+  - C06: `Settings.callBuiltin` (extracts `hostAuthorize` from `context` into `authorize` closure alongside `builtinAllowed` / `externalWriteAllowed` and passes `lifecycleContext` into `backend.call`, lines 212-250)
+  - C07: `Settings.read` (lines 53-65), `Settings.listTools` (lines 288-294), `Settings.changed` (`Promise.allSettled`, line 400)
 - [src/lib/tool-backend.mjs](../../../src/lib/tool-backend.mjs)
   - C06: `createToolBackend.call` (`connect`, `listTools`, `authorize`, `client.callTool`, lines 78-112)
 - [runtime/openquantum/agent-presets/openquantum/optional-tool-profiles.mjs](../../../runtime/openquantum/agent-presets/openquantum/optional-tool-profiles.mjs)
@@ -79,27 +79,14 @@ Run `git diff --name-only 33949d264ad35eed83dc4aa8ce2999a71a91add7..HEAD` (plus 
 6. **`DeliveryReadbackVerifiedAndNoAcceptance`**: Large-result delivery (`science-result-delivery.mjs`) returns `openquantum-science-summary` only after verified write and exact readback (`saved === content` and `!aborted`), refuses to overwrite colliding files, retains complete raw output on failure, and never fabricates Acceptance. (*Harm*: truncated summaries point to missing/corrupt files or claim Acceptance for `not_evaluated` results.)
 7. **`DrainLeavesNoDanglingState`**: Once `drain(session)` returns at `agent/pre-step` or `agent/turn-stopping`, no materialization job or unmatched candidate remains pending. (*Harm*: step boundaries advance while evidence jobs or stale candidates leak across steps.)
 
-## Baseline Result at Sync Commit `33949d26`
+## Baseline Result at Sync Commit `9967eb9f`
 
-- **`AuthorizationGrants` (C06)**: **1 real product bug found (`exit 1`)**; 6 other checks pass (`TypeOK`, `NeverOverridesDenyOrAsk`, `ExternalWriteNeverAutoAllowed`, `UnapprovedInstallNeverStarts`, `StandingInstallValidAtStart`, `NoDeadlock`) across **9,227 distinct states** (28,511 generated, depth 13, ~0s).
-  - **Real Bug 1 — `StandingWriteValidAtBackendDispatch` violated (4-step shortest counterexample; 582 distinct states searched, depth 5; `/statechart` draws a 5-state, 4-arrow bug path)**:
-    - *Code lines*: [src/settings/desktop/provider.mjs:44-45, 67-69](../../../src/settings/desktop/provider.mjs#L44-L69), [src/settings/desktop/application.mjs:107-111](../../../src/settings/desktop/application.mjs#L107-L111), [src/settings/codex/application.mjs:193-227](../../../src/settings/codex/application.mjs#L193-L227), [src/lib/tool-backend.mjs:78-112](../../../src/lib/tool-backend.mjs#L78-L112).
-    - *Trace (replayed live against real worktree code)*:
-      1. Session starts in `sandbox/mode = "danger-full-access"`. `tools/pre-execute` sees a `workspace-write` Tool with upstream `allow`, adds `exec.token` to `standingWrites` (`provider.mjs:45`), and returns `allow` (`asks = 0`).
-      2. `execute()` runs `application.execute(...)` (`application.mjs:107-110`): `await owned(exec.agent)` resolves, `authorize?.()` checks `standingWrites.has(exec.token) && !fullAccess(exec)` once (`application.mjs:109`) while still `danger-full-access`, and passes.
-      3. `application.execute` calls `owner.settings.callBuiltin(...)` **without forwarding `authorize`** (`application.mjs:110`). `callBuiltin` suspends across async `read()`, `validateCall()`, `executionPreparation()`, `environments.acquire()`, `getValues()`, and `backend.call()`'s `connect()` + `client.listTools()`.
-      4. The session switches `sandbox/mode` to `read-only` (or `workspace-write`). `callBuiltin` / `backend.call` invokes only `callBuiltin`'s internal settings-file `authorize()` (`codex/application.mjs:196-201`, `tool-backend.mjs:92, 108`), never re-checking `standingWrites` / `fullAccess(exec)`, and dispatches `client.callTool()` (`dispatched: 1, isError: false, modeAtDispatch: "read-only", asks: 0`).
-    - *Harm*: A `workspace-write` Tool that bypassed user approval solely via a standing `danger-full-access` grant executes on the backend after `danger-full-access` has been revoked.
-- **`DynamicToolRegistration` (C07)**: **2 real invariant violations from 1 root-cause product bug (`exit 1`)**; 6 other checks pass (`TypeOK`, `FirstPromptObeysMask`, `NoRecursiveToolsChangeLoop`, `NoMaskLeakAfterDispose`, `NoRegisterAfterProviderClose`, `NoDeadlock`) across **256 distinct states** (538 generated, depth 10, ~0s; `/statechart` draws the full 23-state, 48-arrow chart).
-  - **Real Bug 2 — Poisoned `refreshes` Promise chain violates `RefreshRecoversAfterReadError` (4-step trace, depth 5) and `PostCloseZeroLeakedRegistrations` (5-step trace, depth 6)**:
-    - *Code lines*: [src/settings/desktop/provider.mjs:52-55, 103-108](../../../src/settings/desktop/provider.mjs#L52-L108) and [src/settings/codex/application.mjs:53-65, 285-291, 397](../../../src/settings/codex/application.mjs#L53-L65).
-    - *Trace (replayed live against real worktree code)*:
-      1. `refresh()` (`provider.mjs:53`) chains `refreshes = refreshes.then(async () => ...)` with no rejection handler, while `Settings.changed()` (`codex/application.mjs:397`) swallows listener rejections via `Promise.allSettled`.
-      2. A single transient `settings.listTools()` failure (e.g., unreadable/corrupted `settings.json` throwing in `Settings.read()`) leaves `refreshes` permanently rejected.
-      3. Every subsequent policy toggle (`skill.set` / `tool.set` / `provider.set`) chains `.then(...)` onto the rejected Promise, so `refresh()` never executes again and newly prohibited Tools remain registered in `ctx.tools` (`RefreshRecoversAfterReadError` violated).
-      4. When the plugin tears down (`provider.mjs:103-108`), `await refreshes` (`L105`) throws the stale rejection before `await Promise.all([...owners].map(agent => application.closeAgent(agent)))` (`L106`) and before `for (const dispose of registered.values()) dispose(); registered.clear();` (`L107`), leaking all registered Tools and tracked chat owners (`PostCloseZeroLeakedRegistrations` violated; note also that a rejection from `closeAgent` at `L106` would likewise skip `L107` due to missing `try/finally`).
+- **`AuthorizationGrants` (C06)**: **all 7 checks pass (`exit 0`)** (`TypeOK`, `NeverOverridesDenyOrAsk`, `ExternalWriteNeverAutoAllowed`, `UnapprovedInstallNeverStarts`, `StandingInstallValidAtStart`, `StandingWriteValidAtBackendDispatch`, `NoDeadlock`) across **8,856 distinct reachable states** (27,876 generated, depth 13, ~0s).
+  - **Resolved Bug 1 — `StandingWriteValidAtBackendDispatch`**: [src/settings/desktop/application.mjs:107-111](../../../src/settings/desktop/application.mjs#L107-L111) now forwards `authorize` into `owner.settings.callBuiltin(..., { cwd, authorize })`, and [src/settings/codex/application.mjs:212-250](../../../src/settings/codex/application.mjs#L212-L250) extracts `hostAuthorize` from `context`, runs it inside `callBuiltin`'s `authorize()` callback right alongside `builtinAllowed` / `externalWriteAllowed` (re-checked in `tool-backend.mjs:91, 108` and `ExternalSessions.#call` right before `client.callTool()`), and passes only `lifecycleContext` into `backend.call(...)`.
+- **`DynamicToolRegistration` (C07)**: **all 8 checks pass (`exit 0`)** (`TypeOK`, `FirstPromptObeysMask`, `NoRecursiveToolsChangeLoop`, `NoMaskLeakAfterDispose`, `NoRegisterAfterProviderClose`, `RefreshRecoversAfterReadError`, `PostCloseZeroLeakedRegistrations`, `NoDeadlock`) across **261 distinct reachable states** (568 generated, depth 10, ~0s; `/statechart` draws the complete 20-state, 44-arrow chart).
+  - **Resolved Bug 2 — `RefreshRecoversAfterReadError` & `PostCloseZeroLeakedRegistrations`**: [src/settings/desktop/provider.mjs:53-81](../../../src/settings/desktop/provider.mjs#L53-L81) chains `refreshes.catch(() => {}).then(...)` and sets `refreshes = run.catch(() => {})` while returning `run` (preserving initial startup rejection on `await refresh()` while preventing subsequent refreshes from starving after a transient `listTools()` error), and [src/settings/desktop/provider.mjs:107-121](../../../src/settings/desktop/provider.mjs#L107-L121) awaits `refreshes.catch(() => {})`, drains all `owners` with `Promise.allSettled`, and always clears `owners` and disposes/clears `registered` in `finally` before propagating any `closeAgent()` error.
 - **`ScientificResultProjection` (L06)**: **all 9 checks pass (`exit 0`)** across **362 distinct reachable states** (840 generated, depth 20, ~0s; `/statechart` draws the complete 25-state, 52-arrow chart).
-  - Verified non-vacuous via scratch mutation tests in `/tmp` catching injected breaks in `RawCompletionNeverClaimsAcceptance`, `OnlyFinalizedMatchingCallMaterializes`, `SelfPublishNeverSelfCancels`, `CancelledOrReplacedNeverPublishesAcceptance`, `SessionCallSeqBindingPreserved`, and `DeliveryReadbackVerifiedAndNoAcceptance` (all `exit 1`). Passing guards in `AuthorizationGrants` (`StandingInstallValidAtStart`, `ExternalWriteNeverAutoAllowed`) and `DynamicToolRegistration` (`NoRecursiveToolsChangeLoop`, `NoRegisterAfterProviderClose`, `FirstPromptObeysMask`) were likewise confirmed via scratch mutations (`exit 1`).
+  - Verified non-vacuous via scratch mutation tests in `/tmp`: reverting the `hostAuthorize` backend recheck violates `StandingWriteValidAtBackendDispatch` (`exit 1`); reverting `refreshes = run.catch(() => {})` violates both `RefreshRecoversAfterReadError` and `PostCloseZeroLeakedRegistrations` (`exit 1`); reverting teardown `try/finally` on `closeAgent()` errors violates `PostCloseZeroLeakedRegistrations` (`exit 1`); and prior scratch mutations confirmed `StandingInstallValidAtStart`, `ExternalWriteNeverAutoAllowed`, `NoRecursiveToolsChangeLoop`, `NoRegisterAfterProviderClose`, `FirstPromptObeysMask`, and all `ScientificResultProjection` invariants (all `exit 1`).
 
 ## How to Run
 
@@ -120,7 +107,7 @@ Run `git diff --name-only 33949d264ad35eed83dc4aa8ce2999a71a91add7..HEAD` (plus 
    ```
 3. **Companion real-code tests**:
    ```sh
-   node --test tests/desktop-preparation.test.mjs tests/optional-tool-profiles.test.mjs tests/scientific-result-materialization.test.mjs tests/quantum-circuit-materialization.test.mjs tests/science-result-delivery.test.mjs tests/harness-science-result-delivery.test.mjs
+   node --test tests/desktop-governance-concurrency.test.mjs tests/desktop-preparation.test.mjs tests/optional-tool-profiles.test.mjs tests/scientific-result-materialization.test.mjs tests/quantum-circuit-materialization.test.mjs tests/science-result-delivery.test.mjs tests/harness-science-result-delivery.test.mjs
    ```
 
 ## Workflow When Changing Covered Code
@@ -134,8 +121,8 @@ Run `git diff --name-only 33949d264ad35eed83dc4aa8ce2999a71a91add7..HEAD` (plus 
 ## Scope, Bounds, and What Is Not Covered
 
 - **Bounds**:
-  - `AuthorizationGrants`: 2 distinct tool executions (`e1`, `e2`) with distinct `exec.token` WeakSet entries (`e1` explores all 4 tool kinds and all 3 upstream host decisions; `e2` runs concurrent `prepare`/`workspace_write`), `MaxModeChanges = 2` live `sandbox/mode` transitions (9,227 distinct states).
-  - `DynamicToolRegistration`: `subsystem \in {"provider", "profiles"}`; `"provider"` models 2 dynamic tools (`t1`, `t2`), `MaxPolicyChanges = 2`, up to 1 transient `settings.listTools()` failure, and `ctx.effect` teardown; `"profiles"` models 2 agents (`a1`, `a2`), 1 allowed + 2 disallowed profile tools with dynamic reconnect, synchronous `tools/change` re-entrancy inside `refresh()`, first prompt assembly, `agent/disposed`, and plugin `ctx.effect` teardown (256 distinct states).
+  - `AuthorizationGrants`: 2 distinct tool executions (`e1`, `e2`) with distinct `exec.token` WeakSet entries (`e1` explores all 4 tool kinds and all 3 upstream host decisions; `e2` runs concurrent `prepare`/`workspace_write`), `MaxModeChanges = 2` live `sandbox/mode` transitions (8,856 distinct states).
+  - `DynamicToolRegistration`: `subsystem \in {"provider", "profiles"}`; `"provider"` models 2 dynamic tools (`t1`, `t2`), `MaxPolicyChanges = 2`, up to 1 transient `settings.listTools()` failure, and `ctx.effect` teardown including nondeterministic `closeAgent()` failure; `"profiles"` models 2 agents (`a1`, `a2`), 1 allowed + 2 disallowed profile tools with dynamic reconnect, synchronous `tools/change` re-entrancy inside `refresh()`, first prompt assembly, `agent/disposed`, and plugin `ctx.effect` teardown (261 distinct states).
   - `ScientificResultProjection`: `mode \in {"materialize", "delivery"}`; `"materialize"` models Step 1 full lifecycle under concurrent abort, read-only switch, turn/end or session disposal, external surface replacement, finalizer mutation, and materializer fault, plus Step 2 reusing the same `callId` at `callSeq = 3` after `drain()`; `"delivery"` models `saveResult` containment, `createIfAbsent` collision, write/readback fault, and abort (362 distinct states).
 - **Assumptions**:
   - `withLock` (`src/settings/codex/storage.mjs`), `Environments` worker/lease management (`A01`–`A03`), `createDesktopApplication` multi-chat `owned`/`closeAgent`/`app.close()` (`C05`), and `createToolBackend` shutdown (`C01`) are verified separately in `verify-file-locks`, `verify-environment-lifecycle`, `verify-desktop-application`, and `verify-tool-backend`.
@@ -145,5 +132,4 @@ Run `git diff --name-only 33949d264ad35eed83dc4aa8ce2999a71a91add7..HEAD` (plus 
   - `settings.environments.start()` internal `withLock` suspension after `prepareSkill` passes `allowInstall()` (`A01`).
   - `science-result-delivery.mjs` resolving `sandboxPolicy` once at `saveResult` entry (`L28`) rather than subscribing to live `session/event` `sandbox/mode` transitions during `post-execute`.
   - `optional-tool-profiles.mjs` edge case where an unrelated synchronous `tools/change` listener registers a new global tool mid-`refresh()` while `refreshing === true`.
-  - `provider.mjs` `closeAgent()` throwing inside `Promise.all([...owners].map(...))` (`L106`) during teardown (same missing `try/finally` pattern as `await refreshes` at `L105`, noted above).
-  - Skill catalog `candidates()` / `get()` content rendering (`provider.mjs:84-100`) and optional `readable-report.md` byte-length cap (`materializer.mjs:418-433`).
+  - Skill catalog `candidates()` / `get()` content rendering (`provider.mjs:89-104`) and optional `readable-report.md` byte-length cap (`materializer.mjs:418-433`).

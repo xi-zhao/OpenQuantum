@@ -67,8 +67,8 @@ export const step = (action, _from, to) => {
       return to.closeState === "awaiting_cleanup"
         ? "child.on(\"close\") awaits in-flight taskkill"
         : `child.on("close") settles (${to.outcome})`;
-    case "LocalJsonResumeAfterCleanup":
-      return `local_json resumes after await cleanup (${to.outcome})`;
+    case "ResumeAfterCleanup":
+      return `${to.runner} resumes after await cleanup (${to.outcome})`;
     case "Done":
       return "quiescent state";
     default:

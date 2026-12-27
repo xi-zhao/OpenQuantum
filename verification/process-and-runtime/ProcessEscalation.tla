@@ -10,18 +10,20 @@
  *       awaited at close L126, Windows exited && failure explicit cleanupFailure
  *       + closeOwnedPipes L73-79, macOS EPERM zombie kill(-pid, 0) recheck
  *       L129-135, AggregateError cleanupFailure propagation L136-139)
- *   - src/lib/setup-process.mjs:5-52
+ *   - src/lib/setup-process.mjs:5-145
  *       runSetupCommand (spawn detached on POSIX, stop: POSIX -child.pid
- *       SIGTERM -> 5s escalation SIGKILL, Windows fire-and-forget taskkill
- *       without !exited guard or await, exit -> POSIX SIGKILL L42, error ->
- *       cleanup & reject L43, close -> POSIX SIGKILL + cleanup + settle L44-50)
- *   - runtime/chatgpt/external/process.mjs:46-63
- *       external MCP launcher (spawn detached on POSIX, kill: POSIX -child.pid
- *       with non-ESRCH -> process.exitCode = 1 L51, Windows fire-and-forget
- *       taskkill L50, close(): SIGTERM -> 1s escalation SIGKILL L53-57,
- *       error -> exitCode = 1 & close() L61, exit -> kill("SIGKILL") &
- *       clearTimeout(escalation) L62, close -> stdin.destroy() &
- *       process.exitCode = closing ? 0 : code || 0 L63)
+ *       SIGTERM -> 5s escalation SIGKILL, Windows !exited tracked async
+ *       taskkill with error/close/timeout handling + closeOwnedPipes fallback
+ *       and awaited cleanup in close, Windows exited && failure refuses
+ *       taskkill + records cleanupFailure + closeOwnedPipes, macOS EPERM
+ *       zombie kill(-pid, 0) recheck, AggregateError cleanupFailure propagation)
+ *   - runtime/chatgpt/external/process.mjs:46-180
+ *       external MCP launcher (spawn detached on POSIX, tracks exited /
+ *       spawnFailed / cleanupFailed / cleanupTasks, Windows !exited tracked
+ *       async taskkill awaited in close, Windows exited refuses taskkill +
+ *       records cleanupFailed + closeOwnedPipes, clears escalation timer on
+ *       error/exit/close, never overwrites spawnFailed or cleanupFailed to
+ *       exit code 0, macOS EPERM zombie kill(-pid, 0) recheck)
  *
  * Roles & Bounds:
  *   - Runner chosen at Init from {"local_json", "setup", "external"}.
@@ -64,10 +66,10 @@ VARIABLES
   childState,           \* ChildStates: direct OS child lifecycle
   childCode,            \* ChildCodes: exit status of direct child
   descState,            \* DescStates: computing descendant & pipe ownership
-  pipesClosedByParent,  \* BOOLEAN: closeOwnedPipes() called (local_json only)
+  pipesClosedByParent,  \* BOOLEAN: closeOwnedPipes() called on Windows failure/post-exit stop
   stopRequested,        \* BOOLEAN: abort/timeout/output-limit or stdin/signal stop
   failureSet,           \* BOOLEAN: runner recorded failure / exitCode=1
-  cleanupStarted,       \* BOOLEAN: local_json `cleanup` promise initialized
+  cleanupStarted,       \* BOOLEAN: cleanup / winCleanupStarted initialized
   signalSent,           \* Signals: highest POSIX group signal sent
   escalationArmed,      \* BOOLEAN: grace escalation setTimeout armed
   taskkillState,        \* TaskkillStates: Windows taskkill subprocess state
@@ -126,23 +128,25 @@ SpawnSucceed(d) ==
 
 \* Spawn fails (e.g. ENOENT, no child.pid).
 \*   - local-json-process.mjs:102-104: child.on("error") -> fail(error), awaits close.
-\*   - setup-process.mjs:43: child.once("error") -> cleanup(); reject(error).
-\*   - external/process.mjs:61: child.once("error") -> exitCode = 1; close() (arms timer!).
+\*   - setup-process.mjs:113-118: child.once("error") -> clearHandlers(); reject(error).
+\*   - external/process.mjs:140-146: child.once("error") -> spawnFailed = true;
+\*       exitCode = 1; clearTimeout(escalation); close() returns early without
+\*       arming escalation; awaits close.
 SpawnError ==
   /\ childState = "spawning"
   /\ childState' = "spawn_error"
   /\ descState' = "dead"
   /\ failureSet' = TRUE
+  /\ escalationArmed' = FALSE
   /\ IF runner = "setup" THEN
        /\ closeState' = "done"
        /\ outcome' = "rejected_failure"
-       /\ UNCHANGED <<stopRequested, escalationArmed>>
+       /\ UNCHANGED stopRequested
      ELSE IF runner = "external" THEN
        /\ stopRequested' = TRUE
-       /\ escalationArmed' = TRUE
        /\ UNCHANGED <<closeState, outcome>>
      ELSE
-       /\ UNCHANGED <<stopRequested, escalationArmed, closeState, outcome>>
+       /\ UNCHANGED <<stopRequested, closeState, outcome>>
   /\ UNCHANGED <<
        runner, platform, childCode, pipesClosedByParent, cleanupStarted,
        signalSent, taskkillState, posixKillError, cleanupFailed,
@@ -150,14 +154,13 @@ SpawnError ==
      >>
 
 \* Stop trigger arrives: abort / timeout / output-limit (local_json L81-115,
-\* setup L20-37) or stdin end / SIGTERM / SIGINT (external L53-60).
+\* setup L80-90) or stdin end / SIGTERM / SIGINT (external L112-134).
 TriggerStop(killOutcome) ==
   /\ childState \in {"running", "exited"}
   /\ closeState = "open"
   /\ ~stopRequested
   /\ killOutcome \in {"ok", "eperm", "other"}
   /\ (platform = "win32" => killOutcome = "ok")
-  /\ (runner # "local_json" => killOutcome # "eperm")
   /\ stopRequested' = TRUE
   /\ IF runner = "local_json" THEN
        /\ failureSet' = TRUE
@@ -204,58 +207,96 @@ TriggerStop(killOutcome) ==
                >>
        /\ UNCHANGED escalationArmed
      ELSE IF runner = "setup" THEN
-       \* setup-process.mjs:20-24: cancel() -> SIGTERM + 5s escalation timer
+       \* setup-process.mjs:31-89: cancel() -> POSIX SIGTERM + 5s escalation (if !exited),
+       \* Windows !exited tracked async taskkill, Windows exited refuses taskkill +
+       \* records cleanupFailure + closeOwnedPipes()
        /\ failureSet' = TRUE
-       /\ escalationArmed' = TRUE
        /\ IF platform = "posix" THEN
             /\ signalSent' = IF signalSent = "kill" THEN "kill" ELSE "term"
-            /\ IF killOutcome = "other" THEN
-                 cleanupFailed' = TRUE
+            /\ escalationArmed' = IF ~exitEventHandled THEN TRUE ELSE escalationArmed
+            /\ IF killOutcome = "eperm" THEN
+                 /\ posixKillError' = IF posixKillError = "other" THEN "other" ELSE "eperm"
+                 /\ UNCHANGED cleanupFailed
+               ELSE IF killOutcome = "other" THEN
+                 /\ posixKillError' = "other"
+                 /\ cleanupFailed' = TRUE
                ELSE
-                 UNCHANGED cleanupFailed
-            /\ UNCHANGED <<taskkillState, taskkilledExitedPid>>
-          ELSE
-            \* setup-process.mjs:12-14: fire-and-forget taskkill (no !exited guard)
+                 UNCHANGED <<posixKillError, cleanupFailed>>
+            /\ UNCHANGED <<pipesClosedByParent, cleanupStarted, taskkillState, taskkilledExitedPid>>
+          ELSE IF cleanupStarted THEN
+            UNCHANGED <<
+              pipesClosedByParent, cleanupStarted, signalSent, escalationArmed,
+              taskkillState, posixKillError, cleanupFailed, taskkilledExitedPid
+            >>
+          ELSE IF ~exitEventHandled THEN
+            /\ cleanupStarted' = TRUE
             /\ taskkillState' = "running"
-            /\ taskkilledExitedPid' = (taskkilledExitedPid \/ childState = "exited")
-            /\ UNCHANGED <<signalSent, cleanupFailed>>
-       /\ UNCHANGED <<
-            childState, childCode, descState, pipesClosedByParent,
-            cleanupStarted, posixKillError
-          >>
+            /\ UNCHANGED <<
+                 pipesClosedByParent, signalSent, escalationArmed,
+                 posixKillError, cleanupFailed, taskkilledExitedPid
+               >>
+          ELSE
+            /\ cleanupStarted' = TRUE
+            /\ cleanupFailed' = TRUE
+            /\ pipesClosedByParent' = TRUE
+            /\ UNCHANGED <<
+                 signalSent, escalationArmed, taskkillState,
+                 posixKillError, taskkilledExitedPid
+               >>
+       /\ UNCHANGED <<childState, childCode, descState>>
      ELSE
-       \* external/process.mjs:53-57: close() -> SIGTERM + 1s escalation timer
-       /\ escalationArmed' = TRUE
+       \* external/process.mjs:111-133: close() -> POSIX SIGTERM + 1s escalation (if !exited),
+       \* Windows !exited tracked async taskkill, Windows exited refuses taskkill +
+       \* records cleanupFailed + closeOwnedPipes()
        /\ IF platform = "posix" THEN
             /\ signalSent' = IF signalSent = "kill" THEN "kill" ELSE "term"
-            /\ IF killOutcome = "other" THEN
+            /\ escalationArmed' = IF ~exitEventHandled THEN TRUE ELSE escalationArmed
+            /\ IF killOutcome = "eperm" THEN
+                 /\ posixKillError' = IF posixKillError = "other" THEN "other" ELSE "eperm"
+                 /\ UNCHANGED <<failureSet, cleanupFailed>>
+               ELSE IF killOutcome = "other" THEN
+                 /\ posixKillError' = "other"
                  /\ failureSet' = TRUE
                  /\ cleanupFailed' = TRUE
                ELSE
-                 UNCHANGED <<failureSet, cleanupFailed>>
-            /\ UNCHANGED <<taskkillState, taskkilledExitedPid>>
-          ELSE
-            \* external/process.mjs:50: fire-and-forget taskkill (no !exited guard)
+                 UNCHANGED <<failureSet, posixKillError, cleanupFailed>>
+            /\ UNCHANGED <<pipesClosedByParent, cleanupStarted, taskkillState, taskkilledExitedPid>>
+          ELSE IF cleanupStarted THEN
+            UNCHANGED <<
+              pipesClosedByParent, failureSet, cleanupStarted, signalSent,
+              escalationArmed, taskkillState, posixKillError, cleanupFailed,
+              taskkilledExitedPid
+            >>
+          ELSE IF ~exitEventHandled THEN
+            /\ cleanupStarted' = TRUE
             /\ taskkillState' = "running"
-            /\ taskkilledExitedPid' = (taskkilledExitedPid \/ childState = "exited")
-            /\ UNCHANGED <<failureSet, signalSent, cleanupFailed>>
-       /\ UNCHANGED <<
-            childState, childCode, descState, pipesClosedByParent,
-            cleanupStarted, posixKillError
-          >>
+            /\ UNCHANGED <<
+                 pipesClosedByParent, failureSet, signalSent, escalationArmed,
+                 posixKillError, cleanupFailed, taskkilledExitedPid
+               >>
+          ELSE
+            /\ cleanupStarted' = TRUE
+            /\ failureSet' = TRUE
+            /\ cleanupFailed' = TRUE
+            /\ pipesClosedByParent' = TRUE
+            /\ UNCHANGED <<
+                 signalSent, escalationArmed, taskkillState,
+                 posixKillError, taskkilledExitedPid
+               >>
+       /\ UNCHANGED <<childState, childCode, descState>>
   /\ UNCHANGED <<runner, platform, exitEventHandled, closeState, outcome>>
 
-\* Grace escalation timer fires: setup-process.mjs:23 (5s) or external/process.mjs:56 (1s).
+\* Grace escalation timer fires on POSIX: setup-process.mjs:85 (5s) or
+\* external/process.mjs:128 (1s). Never armed on Windows or after spawn error.
 EscalationFire(killOutcome) ==
   /\ escalationArmed
-  /\ killOutcome \in {"ok", "other"}
+  /\ killOutcome \in {"ok", "eperm", "other"}
   /\ (platform = "win32" => killOutcome = "ok")
   /\ escalationArmed' = FALSE
   /\ IF childState = "spawn_error" THEN
-       \* !child.pid -> stop()/kill() returns early
        UNCHANGED <<
          childState, childCode, descState, failureSet, signalSent,
-         taskkillState, cleanupFailed, taskkilledExitedPid
+         taskkillState, posixKillError, cleanupFailed, taskkilledExitedPid
        >>
      ELSE IF platform = "posix" THEN
        /\ signalSent' = "kill"
@@ -263,20 +304,24 @@ EscalationFire(killOutcome) ==
             /\ childState' = "exited"
             /\ childCode' = IF childCode = "none" THEN "nonzero" ELSE childCode
             /\ descState' = "dead"
-            /\ UNCHANGED <<failureSet, cleanupFailed>>
+            /\ UNCHANGED <<failureSet, posixKillError, cleanupFailed>>
+          ELSE IF killOutcome = "eperm" THEN
+            /\ posixKillError' = IF posixKillError = "other" THEN "other" ELSE "eperm"
+            /\ UNCHANGED <<childState, childCode, descState, failureSet, cleanupFailed>>
           ELSE
+            /\ posixKillError' = "other"
             /\ failureSet' = TRUE
             /\ cleanupFailed' = TRUE
             /\ UNCHANGED <<childState, childCode, descState>>
        /\ UNCHANGED <<taskkillState, taskkilledExitedPid>>
      ELSE
-       \* Windows fire-and-forget taskkill on escalation
-       /\ taskkillState' = "running"
-       /\ taskkilledExitedPid' = (taskkilledExitedPid \/ childState = "exited")
-       /\ UNCHANGED <<childState, childCode, descState, failureSet, signalSent, cleanupFailed>>
+       UNCHANGED <<
+         childState, childCode, descState, failureSet, signalSent,
+         taskkillState, posixKillError, cleanupFailed, taskkilledExitedPid
+       >>
   /\ UNCHANGED <<
        runner, platform, pipesClosedByParent, stopRequested, cleanupStarted,
-       posixKillError, exitEventHandled, closeState, outcome
+       exitEventHandled, closeState, outcome
      >>
 
 \* Windows taskkill subprocess settles (succeeded or failed).
@@ -291,26 +336,23 @@ TaskkillSettle(ok) ==
        /\ childState' = "exited"
        /\ childCode' = IF childCode = "none" THEN "nonzero" ELSE childCode
        /\ descState' = "dead"
-       /\ UNCHANGED <<pipesClosedByParent, cleanupFailed>>
+       /\ UNCHANGED <<pipesClosedByParent, failureSet, cleanupFailed>>
      ELSE
+       \* All three runners record cleanupFailure, fall back to child.kill("SIGKILL")
+       \* if !exited, and call closeOwnedPipes() so close cannot hang on surviving pipes.
        /\ taskkillState' = "failed"
        /\ cleanupFailed' = TRUE
-       /\ IF runner = "local_json" THEN
-            \* local-json-process.mjs:68-71: catch sets cleanupFailure, fallback
-            \* child.kill("SIGKILL") if !exited, and closeOwnedPipes()
-            /\ pipesClosedByParent' = TRUE
-            /\ IF childState = "running" THEN
-                 /\ childState' = "exited"
-                 /\ childCode' = IF childCode = "none" THEN "nonzero" ELSE childCode
-               ELSE
-                 UNCHANGED <<childState, childCode>>
+       /\ failureSet' = IF runner = "external" THEN TRUE ELSE failureSet
+       /\ pipesClosedByParent' = TRUE
+       /\ IF childState = "running" THEN
+            /\ childState' = "exited"
+            /\ childCode' = IF childCode = "none" THEN "nonzero" ELSE childCode
           ELSE
-            \* setup-process.mjs:13-14 & external/process.mjs:50 ignore non-zero taskkill exit
-            UNCHANGED <<childState, childCode, pipesClosedByParent>>
+            UNCHANGED <<childState, childCode>>
        /\ UNCHANGED descState
   /\ UNCHANGED <<
-       runner, platform, stopRequested, failureSet, cleanupStarted,
-       signalSent, escalationArmed, posixKillError, taskkilledExitedPid,
+       runner, platform, stopRequested, cleanupStarted, signalSent,
+       escalationArmed, posixKillError, taskkilledExitedPid,
        exitEventHandled, closeState, outcome
      >>
 
@@ -334,7 +376,6 @@ ChildExitHandler(killOutcome) ==
   /\ closeState = "open"
   /\ killOutcome \in {"ok", "eperm", "other"}
   /\ (platform = "win32" => killOutcome = "ok")
-  /\ (runner # "local_json" => killOutcome # "eperm")
   /\ exitEventHandled' = TRUE
   /\ IF runner = "local_json" THEN
        \* local-json-process.mjs:117-122: exited = true; stopOwnedProcesses()
@@ -378,45 +419,55 @@ ChildExitHandler(killOutcome) ==
            cleanupFailed, taskkilledExitedPid
          >>
      ELSE IF runner = "setup" THEN
-       \* setup-process.mjs:42: if (platform !== "win32") stop("SIGKILL")
-       IF platform = "posix" THEN
-         /\ signalSent' = "kill"
-         /\ IF killOutcome = "ok" THEN
-              /\ descState' = "dead"
-              /\ UNCHANGED <<failureSet, cleanupFailed>>
-            ELSE
-              /\ failureSet' = TRUE
-              /\ cleanupFailed' = TRUE
-              /\ UNCHANGED descState
-         /\ UNCHANGED <<
-              pipesClosedByParent, cleanupStarted, escalationArmed,
-              taskkillState, posixKillError, taskkilledExitedPid
-            >>
-       ELSE
-         UNCHANGED <<
-           descState, pipesClosedByParent, failureSet, cleanupStarted,
-           signalSent, escalationArmed, taskkillState, posixKillError,
-           cleanupFailed, taskkilledExitedPid
-         >>
-     ELSE
-       \* external/process.mjs:62: kill("SIGKILL"); clearTimeout(escalation);
+       \* setup-process.mjs:107-112: exited = true; clearTimeout(escalation);
+       \* if (platform !== "win32") stop("SIGKILL") — never runs taskkill on Windows.
        /\ escalationArmed' = FALSE
        /\ IF platform = "posix" THEN
             /\ signalSent' = "kill"
             /\ IF killOutcome = "ok" THEN
                  /\ descState' = "dead"
-                 /\ UNCHANGED <<failureSet, cleanupFailed>>
+                 /\ UNCHANGED <<posixKillError, cleanupFailed>>
+               ELSE IF killOutcome = "eperm" THEN
+                 /\ posixKillError' = IF posixKillError = "other" THEN "other" ELSE "eperm"
+                 /\ UNCHANGED <<descState, cleanupFailed>>
                ELSE
+                 /\ posixKillError' = "other"
+                 /\ cleanupFailed' = TRUE
+                 /\ UNCHANGED descState
+            /\ UNCHANGED <<
+                 pipesClosedByParent, failureSet, cleanupStarted,
+                 taskkillState, taskkilledExitedPid
+               >>
+          ELSE
+            UNCHANGED <<
+              descState, pipesClosedByParent, failureSet, cleanupStarted,
+              signalSent, taskkillState, posixKillError, cleanupFailed,
+              taskkilledExitedPid
+            >>
+     ELSE
+       \* external/process.mjs:147-152: exited = true; clearTimeout(escalation);
+       \* if (process.platform !== "win32") kill("SIGKILL") — never runs taskkill on Windows!
+       /\ escalationArmed' = FALSE
+       /\ IF platform = "posix" THEN
+            /\ signalSent' = "kill"
+            /\ IF killOutcome = "ok" THEN
+                 /\ descState' = "dead"
+                 /\ UNCHANGED <<failureSet, posixKillError, cleanupFailed>>
+               ELSE IF killOutcome = "eperm" THEN
+                 /\ posixKillError' = IF posixKillError = "other" THEN "other" ELSE "eperm"
+                 /\ UNCHANGED <<descState, failureSet, cleanupFailed>>
+               ELSE
+                 /\ posixKillError' = "other"
                  /\ failureSet' = TRUE
                  /\ cleanupFailed' = TRUE
                  /\ UNCHANGED descState
             /\ UNCHANGED <<taskkillState, taskkilledExitedPid>>
           ELSE
-            \* Windows: unconditionally calls taskkill on already-exited child.pid!
-            /\ taskkillState' = "running"
-            /\ taskkilledExitedPid' = TRUE
-            /\ UNCHANGED <<descState, failureSet, signalSent, cleanupFailed>>
-       /\ UNCHANGED <<pipesClosedByParent, cleanupStarted, posixKillError>>
+            UNCHANGED <<
+              descState, failureSet, signalSent, taskkillState,
+              posixKillError, cleanupFailed, taskkilledExitedPid
+            >>
+       /\ UNCHANGED <<pipesClosedByParent, cleanupStarted>>
   /\ UNCHANGED <<runner, platform, childState, childCode, stopRequested, closeState, outcome>>
 
 \* Descendant finishes naturally and closes inherited pipes.
@@ -437,7 +488,7 @@ ChildCloseHandler(killOutcome) ==
   /\ closeState = "open"
   /\ (childState = "spawn_error" \/ (childState = "exited" /\ exitEventHandled))
   /\ ~PipesOpen
-  /\ killOutcome \in {"ok", "other"}
+  /\ killOutcome \in {"ok", "eperm", "other"}
   /\ (runner # "setup" \/ platform = "win32" \/ descState = "dead" => killOutcome = "ok")
   /\ IF runner = "local_json" THEN
        IF taskkillState = "running" THEN
@@ -462,49 +513,87 @@ ChildCloseHandler(killOutcome) ==
               ELSE "resolved_ok"
          /\ UNCHANGED <<descState, failureSet, signalSent, escalationArmed>>
      ELSE IF runner = "setup" THEN
-       \* setup-process.mjs:44-50: POSIX stop("SIGKILL"), cleanup(), settle immediately
-       LET killErr == (platform = "posix" /\ descState # "dead" /\ killOutcome = "other")
-           finalFailure == failureSet \/ killErr
-       IN
-       /\ IF platform = "posix" /\ childState # "spawn_error" THEN
-            /\ signalSent' = "kill"
-            /\ descState' = IF killErr THEN descState ELSE "dead"
-          ELSE
-            UNCHANGED <<signalSent, descState>>
-       /\ failureSet' = finalFailure
-       /\ cleanupFailed' = (cleanupFailed \/ killErr)
-       /\ escalationArmed' = FALSE
-       /\ closeState' = "done"
-       /\ outcome' =
-            IF finalFailure \/ childCode = "nonzero" THEN "rejected_failure"
-            ELSE "resolved_ok"
-       /\ UNCHANGED posixKillError
+       \* setup-process.mjs:119-143: POSIX stop("SIGKILL"), clearHandlers(),
+       \* await cleanup, macOS EPERM zombie check, then settle
+       IF taskkillState = "running" THEN
+         /\ escalationArmed' = FALSE
+         /\ closeState' = "awaiting_cleanup"
+         /\ UNCHANGED <<
+              descState, failureSet, signalSent, posixKillError,
+              cleanupFailed, outcome
+            >>
+       ELSE
+         LET killEperm == (platform = "posix" /\ childState # "spawn_error" /\ descState # "dead" /\ killOutcome = "eperm")
+             killOther == (platform = "posix" /\ childState # "spawn_error" /\ descState # "dead" /\ killOutcome = "other")
+             nextDesc == IF platform = "posix" /\ childState # "spawn_error" /\ killOutcome = "ok" THEN "dead" ELSE descState
+             nextPosixErr ==
+               IF killOther THEN "other"
+               ELSE IF killEperm /\ posixKillError # "other" THEN "eperm"
+               ELSE posixKillError
+             epermCleared == (platform = "posix" /\ nextPosixErr = "eperm" /\ nextDesc = "dead")
+             finalCleanupFailed ==
+               cleanupFailed \/ killOther \/ (platform = "posix" /\ nextPosixErr = "eperm" /\ nextDesc # "dead")
+         IN
+         /\ IF platform = "posix" /\ childState # "spawn_error" THEN
+              /\ signalSent' = "kill"
+              /\ descState' = nextDesc
+            ELSE
+              UNCHANGED <<signalSent, descState>>
+         /\ posixKillError' = IF epermCleared THEN "none" ELSE nextPosixErr
+         /\ cleanupFailed' = finalCleanupFailed
+         /\ escalationArmed' = FALSE
+         /\ closeState' = "done"
+         /\ outcome' =
+              IF finalCleanupFailed THEN "rejected_cleanup_failure"
+              ELSE IF failureSet \/ childCode = "nonzero" THEN "rejected_failure"
+              ELSE "resolved_ok"
+         /\ UNCHANGED failureSet
      ELSE
-       \* external/process.mjs:63: process.stdin.destroy(); process.exitCode = closing ? 0 : code || 0;
-       \* Notice: does NOT clear escalation timer, does NOT await taskkill, and
-       \* unconditionally overwrites process.exitCode = 1 from L51/L61!
-       /\ closeState' = "done"
-       /\ outcome' =
-            IF stopRequested THEN "resolved_ok"
-            ELSE IF childCode = "nonzero" THEN "rejected_failure"
-            ELSE "resolved_ok"
-       /\ UNCHANGED <<descState, failureSet, signalSent, escalationArmed, posixKillError, cleanupFailed>>
+       \* external/process.mjs:153-180: clearTimeout(escalation), await Promise.all(cleanupTasks),
+       \* macOS EPERM zombie check, preserve spawnFailed || cleanupFailed as exitCode 1
+       IF taskkillState = "running" THEN
+         /\ escalationArmed' = FALSE
+         /\ closeState' = "awaiting_cleanup"
+         /\ UNCHANGED <<
+              descState, failureSet, signalSent, posixKillError,
+              cleanupFailed, outcome
+            >>
+       ELSE
+         LET epermCleared == (platform = "posix" /\ posixKillError = "eperm" /\ descState = "dead")
+             finalCleanupFailed ==
+               cleanupFailed \/ (platform = "posix" /\ posixKillError = "eperm" /\ descState # "dead")
+         IN
+         /\ posixKillError' = IF epermCleared THEN "none" ELSE posixKillError
+         /\ cleanupFailed' = finalCleanupFailed
+         /\ escalationArmed' = FALSE
+         /\ closeState' = "done"
+         /\ outcome' =
+              IF childState = "spawn_error" \/ finalCleanupFailed THEN "rejected_failure"
+              ELSE IF stopRequested THEN "resolved_ok"
+              ELSE IF childCode = "nonzero" THEN "rejected_failure"
+              ELSE "resolved_ok"
+         /\ UNCHANGED <<descState, failureSet, signalSent>>
   /\ UNCHANGED <<
        runner, platform, childState, childCode, pipesClosedByParent,
        stopRequested, cleanupStarted, taskkillState, taskkilledExitedPid,
        exitEventHandled
      >>
 
-\* local-json-process.mjs:126-143 resumes after `await cleanup` finishes on Windows.
-LocalJsonResumeAfterCleanup ==
-  /\ runner = "local_json"
+\* Runners resume after `await cleanup` / `await Promise.all(cleanupTasks)` finishes on Windows.
+ResumeAfterCleanup ==
   /\ closeState = "awaiting_cleanup"
   /\ taskkillState # "running"
   /\ closeState' = "done"
   /\ outcome' =
-       IF cleanupFailed THEN "rejected_cleanup_failure"
-       ELSE IF failureSet \/ childCode = "nonzero" THEN "rejected_failure"
-       ELSE "resolved_ok"
+       IF runner \in {"local_json", "setup"} THEN
+         IF cleanupFailed THEN "rejected_cleanup_failure"
+         ELSE IF failureSet \/ childCode = "nonzero" THEN "rejected_failure"
+         ELSE "resolved_ok"
+       ELSE
+         IF childState = "spawn_error" \/ cleanupFailed THEN "rejected_failure"
+         ELSE IF stopRequested THEN "resolved_ok"
+         ELSE IF childCode = "nonzero" THEN "rejected_failure"
+         ELSE "resolved_ok"
   /\ UNCHANGED <<
        runner, platform, childState, childCode, descState, pipesClosedByParent,
        stopRequested, failureSet, cleanupStarted, signalSent, escalationArmed,
@@ -522,13 +611,13 @@ Next ==
   \/ \E d \in {"alive_pipe", "alive_nopipe"} : SpawnSucceed(d)
   \/ SpawnError
   \/ \E k \in {"ok", "eperm", "other"} : TriggerStop(k)
-  \/ \E k \in {"ok", "other"} : EscalationFire(k)
+  \/ \E k \in {"ok", "eperm", "other"} : EscalationFire(k)
   \/ \E ok \in BOOLEAN : TaskkillSettle(ok)
   \/ \E code \in {"ok", "nonzero"} : ChildNaturalExit(code)
   \/ \E k \in {"ok", "eperm", "other"} : ChildExitHandler(k)
   \/ DescendantExit
-  \/ \E k \in {"ok", "other"} : ChildCloseHandler(k)
-  \/ LocalJsonResumeAfterCleanup
+  \/ \E k \in {"ok", "eperm", "other"} : ChildCloseHandler(k)
+  \/ ResumeAfterCleanup
   \/ Done
 
 Spec == Init /\ [][Next]_vars
@@ -568,11 +657,11 @@ NeverSettleBeforeCleanupSettles ==
   outcome \in SettledOutcomes => taskkillState # "running"
 
 \* Property 3 (C03): Any spawn failure or cleanup failure is propagated—never
-\* silently turned into a clean exit 0 / resolved success (and local_json
-\* surfaces cleanupFailure distinctly via AggregateError).
+\* silently turned into a clean exit 0 / resolved success (and local_json /
+\* setup surface cleanupFailure distinctly via AggregateError).
 CleanupFailurePropagated ==
   /\ (outcome = "resolved_ok" => (~cleanupFailed /\ childState # "spawn_error"))
-  /\ ((runner = "local_json" /\ outcome \in SettledOutcomes /\ cleanupFailed)
+  /\ ((runner \in {"local_json", "setup"} /\ outcome \in SettledOutcomes /\ cleanupFailed)
        => outcome = "rejected_cleanup_failure")
 
 \* Property 4 (C03, POSIX boundary): On POSIX, settling a spawned process with

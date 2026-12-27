@@ -7,10 +7,11 @@
  *
  * Covered source code (sync commit recorded in verify-learning-and-probes):
  *   - L03:
- *     - src/learning/ui-service.mjs:83-238
+ *     - src/learning/ui-service.mjs:83-246
  *         createLearningUiService (reapAppGroup L92-102, stopApp L103-110,
  *         closeServices L111-118, read-only status L119-133, dispose L134-142,
- *         open L146-235 including L229-231 post-readiness descriptor publish).
+ *         open L146-243 including post-status/post-prepare/post-readiness
+ *         `if (stopped)` guards preventing async resurrection).
  *     - src/learning/ui-worker.mjs:6-60
  *         supervisor stop/terminate, app-started/app-stopped IPC, exit ->
  *         SIGKILL descendants -> close.
@@ -306,8 +307,8 @@ SvcOpenAfterStatusCheck ==
        l11WrongFolderSaved, l11SuccessBeforeOnImported, l11SaveErrorMisclassified
      >>
 
-\* ui-service.mjs:160-168: await closing (old DB & worker fully closed!), check
-\* if (stopped) (L161), then createLearningDatabase (L167).
+\* ui-service.mjs:160-169: await closing (old DB & worker fully closed!), check
+\* if (stopped) (L162 & L167 after prepareLearningData), then createLearningDatabase.
 SvcOpenDrainAndStartDb ==
   /\ mode = "l03_service"
   /\ svcOpenPc = "draining_old"
@@ -425,18 +426,26 @@ SvcReadinessResolve ==
        l11WrongFolderSaved, l11SuccessBeforeOnImported, l11SaveErrorMisclassified
      >>
 
-\* ui-service.mjs:230-231: continuation after `await waitForLearningUi(...)`.
-\* REAL CODE HAS NO `if (stopped)` GUARD HERE -> assigns `descriptor` and returns
-\* resolved `descriptor` even if dispose() ran before this microtask executed!
+\* ui-service.mjs:230-238: continuation after `await waitForLearningUi(...)`.
+\* Checks `if (stopped || readiness.signal.aborted)` BEFORE assigning `descriptor`:
+\* if stopped or readiness aborted (e.g. worker exited), stops app, closes services,
+\* and throws without publishing `descriptor`.
 SvcOpenPublishDescriptor ==
   /\ mode = "l03_service"
   /\ svcOpenPc = "ready_resolved"
-  /\ svcDescriptor' = svcInstance
-  /\ l03PublishedAfterDispose' = (l03PublishedAfterDispose \/ svcStopped)
-  /\ svcOpenPc' = "done_ok"
+  /\ IF svcStopped \/ svcWorkerState # "running" THEN
+       /\ svcGwState' = IF svcGwState = "running" THEN "closed" ELSE svcGwState
+       /\ svcDbState' = IF svcDbState = "running" THEN "disposing" ELSE svcDbState
+       /\ svcOpenPc' = "draining_err"
+       /\ UNCHANGED <<svcDescriptor, l03PublishedAfterDispose>>
+     ELSE
+       /\ svcDescriptor' = svcInstance
+       /\ l03PublishedAfterDispose' = (l03PublishedAfterDispose \/ svcStopped)
+       /\ svcOpenPc' = "done_ok"
+       /\ UNCHANGED <<svcDbState, svcGwState>>
   /\ UNCHANGED <<
        mode, svcStopped, svcDisposePc, svcInstance,
-       svcDbState, svcGwState, svcWorkerState, svcNextGroupAlive, svcHealthy,
+       svcWorkerState, svcNextGroupAlive, svcHealthy,
        cliAttempt, cliServiceGen, cliLoaded, cliError, cliOpenReq,
        cliMonFailures, cliMonActive, cliStaleMonPending, cliIframeOnLoad,
        cliPeerVerified, cliBridgePending, cliBridgeDisposed,
@@ -1271,8 +1280,6 @@ DisposeDrainsAllResources ==
   ~l03LeakedOnDispose
 
 \* Property 4 (L03): dispose() prevents async open() from publishing a descriptor after stopped=TRUE.
-\* (EXPOSES REAL BUG in src/learning/ui-service.mjs:229-231: missing `if (stopped)` check
-\*  after `await waitForLearningUi(...)` publishes `descriptor` and resolves `open()` on a disposed service.)
 DisposePreventsAsyncResurrection ==
   ~l03PublishedAfterDispose
 

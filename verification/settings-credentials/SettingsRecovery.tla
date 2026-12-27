@@ -8,7 +8,7 @@
  *   - runtime/chatgpt/ui/settings-recovery.mjs:1-81
  *       isSettingsSave, sameConnectionDestination, settingsSaveMatches,
  *       SettingsSession (update, refresh, perform)
- *   - src/settings/codex/application.mjs:292-382
+ *   - src/settings/codex/application.mjs:295-385
  *       Settings.command (revision check, connectionInstance check,
  *       savedConnection ownership receipt captured under withLock)
  *
@@ -195,7 +195,7 @@ BlockedWriteAttempt ==
   /\ UNCHANGED vars
 
 \* ---------------------------------------------------------------------------
-\* 2. Transport + Server execution of this.request(input) (L73-74 + application.mjs:292-382)
+\* 2. Transport + Server execution of this.request(input) (L73-74 + application.mjs:295-385)
 \* ---------------------------------------------------------------------------
 
 ServerCanApply ==

@@ -18,12 +18,13 @@
  *       `active.add(controller)` at L32-33 before await preparedPythonLaunch /
  *       runLocalJsonProcess; finally `active.delete(controller)` L57;
  *       abortComputations wired to server.onclose, stdin end, SIGTERM/SIGINT L60-65
- *   - .agents/skills/qdmi-device/mcp/server.mjs:18-51
- *       1-slot `let active`; checks `if (active)` at L24 BEFORE
- *       `await access(python); await access(driverConfiguration)` at L25,
- *       then assigns `active = controller` at L27; finally checks
- *       `if (active === controller)` at L45; wires SIGTERM/SIGINT at L48-49
- *       but omits `server.onclose` and `process.stdin.once("end", ...)`
+ *   - .agents/skills/qdmi-device/mcp/server.mjs:18-54
+ *       1-slot `let active`; checks `if (active)` at L24 and synchronously
+ *       reserves `controller = new AbortController(); active = controller` at
+ *       L25-26 BEFORE `await access(python); await access(driverConfiguration)`
+ *       at L27; finally checks `if (active === controller)` at L46; wires
+ *       `server.onclose`, `process.stdin.once("end", abort)`, and
+ *       SIGTERM/SIGINT at L49-52
  *
  * Roles & Bounds:
  *   - Server kind chosen at Init from {"shared_1slot", "fatqat_2slot", "qdmi_1slot"}.
@@ -42,7 +43,7 @@ Callers == {"c1", "c2", "c3"}
 ServerKinds == {"shared_1slot", "fatqat_2slot", "qdmi_1slot"}
 CallerPcs == {
   "idle",
-  "pre_check_await",  \* qdmi-device/mcp/server.mjs:25 await access(...)
+  "pre_check_await",  \* qdmi-device/mcp/server.mjs:27 await access(...) after slot reservation
   "running",          \* inside preparedPythonLaunch / runLocalJsonProcess / observeResult
   "done_ok",
   "done_rejected",
@@ -71,8 +72,10 @@ vars == <<
 Capacity ==
   IF serverKind = "fatqat_2slot" THEN 2 ELSE 1
 
+\* Active in-flight calls that have passed validation and reserved a server slot
+\* (including qdmi_1slot's pre-check await after synchronous slot reservation).
 RunningCallers ==
-  {c \in Callers : pc[c] = "running"}
+  {c \in Callers : pc[c] \in {"pre_check_await", "running"}}
 
 Init ==
   /\ serverKind \in ServerKinds
@@ -86,7 +89,7 @@ Init ==
   /\ completedAfterDisconnect = FALSE
 
 \* Helper modeling `finally` ownership release:
-\*   - 1-slot servers (bounded-science-mcp.mjs:124, pairinteraction:62, qdmi:45):
+\*   - 1-slot servers (bounded-science-mcp.mjs:124, pairinteraction:62, qdmi:46):
 \*       `if (controller === active) active = undefined;`
 \*     Note: when a caller throws before allocating `controller` (`hasController[c] = FALSE`),
 \*     `controller` is `undefined`, so `controller === active` is true ONLY when `active` is
@@ -110,7 +113,7 @@ ReleaseOwnSlot(c) ==
 
 \* Step 1a: CallToolRequest arrives with invalid arguments (normalize() throws before
 \* reserving a slot, then runs `finally`).
-\*   - bounded-science-mcp.mjs:90-92,124; pairinteraction:36,62; qdmi:23,45; fatqat:31,57
+\*   - bounded-science-mcp.mjs:90-92,124; pairinteraction:36,62; qdmi:23,46; fatqat:31,57
 CallInvalidInput(c) ==
   /\ transportState = "open"
   /\ pc[c] = "idle"
@@ -126,9 +129,9 @@ CallInvalidInput(c) ==
 \*       sync `if (active) throw`; sync `controller = new AbortController(); active = controller`.
 \*   - fatqat_2slot (fatqat-workbench/mcp/server.mjs:32-33):
 \*       sync `if (active.size >= 2) throw`; sync `active.add(controller)`.
-\*   - qdmi_1slot (qdmi-device/mcp/server.mjs:24-25):
-\*       checks `if (active) throw`, then yields at `await access(python); await access(driverConfiguration)`
-\*       BEFORE assigning `active = controller`!
+\*   - qdmi_1slot (qdmi-device/mcp/server.mjs:24-27):
+\*       sync `if (active) throw`; sync `controller = new AbortController(); active = controller`
+\*       BEFORE yielding at `await access(python); await access(driverConfiguration)`.
 CallStart(c) ==
   /\ transportState = "open"
   /\ pc[c] = "idle"
@@ -153,55 +156,55 @@ CallStart(c) ==
          /\ pc' = [pc EXCEPT ![c] = "running"]
          /\ UNCHANGED <<activeSlot, foreignSlotReleased>>
      ELSE
-       \* qdmi_1slot: checks `if (active)` at L24, then yields at L25 BEFORE reserving!
+       \* qdmi_1slot: sync check + sync reservation at L24-26, then awaits fs.access() at L27.
        IF activeSlot # "none" THEN
          /\ pc' = [pc EXCEPT ![c] = "done_rejected"]
          /\ ReleaseOwnSlot(c)
          /\ UNCHANGED hasController
        ELSE
+         /\ activeSlot' = c
+         /\ hasController' = [hasController EXCEPT ![c] = TRUE]
          /\ pc' = [pc EXCEPT ![c] = "pre_check_await"]
-         /\ UNCHANGED <<activeSlot, activeSet, hasController, foreignSlotReleased>>
+         /\ UNCHANGED <<activeSet, foreignSlotReleased>>
   /\ UNCHANGED <<
        serverKind, aborted, transportState, completedAfterDisconnect
      >>
 
-\* Step 2 (qdmi_1slot only, qdmi-device/mcp/server.mjs:25-27):
+\* Step 2 (qdmi_1slot only, qdmi-device/mcp/server.mjs:27-35):
 \* `await access(python); await access(driverConfiguration)` completes or fails.
-\* If it succeeds, assigns `controller = new AbortController(); active = controller`
-\* WITHOUT re-checking `if (active)`!
+\* On access failure, throws into catch and releases own slot in `finally`.
+\* If already aborted during access(), `runLocalJsonProcess` throws synchronously at
+\* `signal?.throwIfAborted()` (local-json-process.mjs:29) and releases own slot in `finally`.
 QdmiFinishPreCheck(c, accessOk) ==
   /\ serverKind = "qdmi_1slot"
   /\ pc[c] = "pre_check_await"
   /\ accessOk \in BOOLEAN
   /\ IF ~accessOk THEN
        /\ pc' = [pc EXCEPT ![c] = "done_rejected"]
-       /\ UNCHANGED <<activeSlot, hasController>>
+       /\ ReleaseOwnSlot(c)
+     ELSE IF aborted[c] THEN
+       /\ pc' = [pc EXCEPT ![c] = "done_aborted"]
+       /\ ReleaseOwnSlot(c)
      ELSE
-       /\ activeSlot' = c
-       /\ hasController' = [hasController EXCEPT ![c] = TRUE]
        /\ pc' = [pc EXCEPT ![c] = "running"]
+       /\ UNCHANGED <<activeSlot, activeSet, foreignSlotReleased>>
   /\ UNCHANGED <<
-       serverKind, activeSet, aborted, transportState, foreignSlotReleased,
+       serverKind, hasController, aborted, transportState,
        completedAfterDisconnect
      >>
 
 \* Step 3a: Client closes stdin (EOF disconnect).
 \*   - StdioServerTransport (node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js)
 \*     does NOT listen to stdin "end", so server.onclose does not fire on EOF.
-\*   - shared_1slot (bounded-science-mcp.mjs:129, pairinteraction:67) &
-\*     fatqat_2slot (fatqat:62): wire `process.stdin.once("end", abort)` -> aborts active!
-\*   - qdmi_1slot (qdmi-device/mcp/server.mjs:48-50): omits stdin "end" & server.onclose ->
-\*     no active controller is aborted!
+\*   - All servers (bounded-science-mcp.mjs:129, pairinteraction:67, fatqat:62,
+\*     qdmi:51) wire `process.stdin.once("end", abort)` -> aborts active call(s).
 TransportStdinEnd ==
   /\ transportState = "open"
   /\ transportState' = "stdin_eof"
-  /\ IF serverKind = "shared_1slot" THEN
+  /\ IF serverKind \in {"shared_1slot", "qdmi_1slot"} THEN
        aborted' = [c \in Callers |-> aborted[c] \/ (activeSlot = c)]
-     ELSE IF serverKind = "fatqat_2slot" THEN
-       aborted' = [c \in Callers |-> aborted[c] \/ (c \in activeSet)]
      ELSE
-       \* qdmi_1slot has NO stdin "end" listener!
-       UNCHANGED aborted
+       aborted' = [c \in Callers |-> aborted[c] \/ (c \in activeSet)]
   /\ UNCHANGED <<
        serverKind, pc, activeSlot, activeSet, hasController,
        foreignSlotReleased, completedAfterDisconnect

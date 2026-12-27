@@ -79,15 +79,17 @@ export const step = (action, _from, to) => {
     case "FldUserMoveStage":
       return "user moves course to another folder";
     case "BridgeAcquireMigrationLock":
-      return `tab ${to.lockHolder} acquires navigator.locks for migrateBrowserLibrary`;
-    case "BridgeReleaseLockAndReadImported":
-      return "tab releases navigator.locks, fetches library, reads importedKey outside lock";
+      return `tab ${to.lockHolder} acquires navigator.locks for migration + Harness import`;
+    case "BridgeFetchAndReadImported":
+      return `tab ${to.lockHolder} fetches library and freshly reads importedKey inside lock`;
     case "BridgeCheckAndStartSave":
-      return "tab checks stale in-memory imported Set and starts saveStageData(epoch)";
+      return to.lockHolder === "none"
+        ? "tab skips already-imported/existing course and releases lock"
+        : `tab ${to.lockHolder} starts saveStageData(epoch) while holding lock`;
     case "BridgeCompleteSave":
       return to.resurrectedDeletedCourse
-        ? "stale tab saveStageData commits AFTER user delete (RESURRECTION!)"
-        : "saveStageData completes or rejects on epoch mismatch";
+        ? "saveStageData committed AFTER user delete (RESURRECTION!)"
+        : "saveStageData commits/rejects, records importedKey, and releases lock";
     case "BridgeUserDeleteCourse":
       return `user deletes imported course (deletionEpoch -> ${to.deletionEpoch})`;
     case "Done":
