@@ -4,11 +4,11 @@
  * recovery, and connection-instance ownership confirmation
  * (STATE_LIFECYCLES.md protocol B01).
  *
- * Covered source code (sync commit 3f0f0537):
+ * Covered source code (sync commit recorded in verify-settings-credentials):
  *   - runtime/chatgpt/ui/settings-recovery.mjs:1-81
  *       isSettingsSave, sameConnectionDestination, settingsSaveMatches,
  *       SettingsSession (update, refresh, perform)
- *   - src/settings/codex/application.mjs:301-383
+ *   - src/settings/codex/application.mjs:292-382
  *       Settings.command (revision check, connectionInstance check,
  *       savedConnection ownership receipt captured under withLock)
  *
@@ -41,7 +41,7 @@ VARIABLES
   srvConnDest,         \* 0..2: destination profile (0=none, 1=destA, 2=destB)
   srvConnEnabled,      \* BOOLEAN
 
-  \* Client SettingsSession cached snapshot (`this.snapshot`, L45)
+  \* Client SettingsSession cached snapshot (`this.snapshot`, L46)
   snapLoaded,          \* BOOLEAN
   snapRev,             \* 0..MaxRev
   snapConnExists,      \* BOOLEAN
@@ -55,8 +55,8 @@ VARIABLES
   curAction,           \* Actions: active save's action
   curTargetDest,       \* 0..2: requested destination for add/update
   curTargetEnabled,    \* BOOLEAN: requested enabled flag for connection.set
-  curReqRev,           \* 0..MaxRev: revision captured at click time (L48)
-  curReqInst,          \* InstIds: connectionInstance captured at click time (L50)
+  curReqRev,           \* 0..MaxRev: revision captured at click time (L49)
+  curReqInst,          \* InstIds: connectionInstance captured at click time (L51)
   curWriteAttempts,    \* 0..2: number of mutating RPC sends for the current save
   pendingActive,       \* BOOLEAN: this.pending !== null
   pendingBeforeExists, \* BOOLEAN: before.connections contained id
@@ -119,7 +119,7 @@ Init ==
   /\ confirmedWrongInstance = FALSE
   /\ clearedPendingOnFail = FALSE
 
-\* Helper: exact translation of settingsSaveMatches(input, before, after, receipt) (L15-38)
+\* Helper: exact translation of settingsSaveMatches(input, before, after, receipt) (L16-41)
 SaveMatches ==
   LET receiptOk ==
         IF pendingHasReceipt THEN
@@ -144,7 +144,7 @@ SaveMatches ==
        [] OTHER -> FALSE
 
 \* ---------------------------------------------------------------------------
-\* 1. Start a user save command via SettingsSession.update() -> perform() (L46-73)
+\* 1. Start a user save command via SettingsSession.update() -> perform() (L47-73)
 \* ---------------------------------------------------------------------------
 
 StartSave(act) ==
@@ -195,7 +195,7 @@ BlockedWriteAttempt ==
   /\ UNCHANGED vars
 
 \* ---------------------------------------------------------------------------
-\* 2. Transport + Server execution of this.request(input) (L73-74 + application.mjs:306-380)
+\* 2. Transport + Server execution of this.request(input) (L73-74 + application.mjs:292-382)
 \* ---------------------------------------------------------------------------
 
 ServerCanApply ==
@@ -256,7 +256,7 @@ SendRejectedOrDroppedBeforeServer ==
      >>
 
 \* ---------------------------------------------------------------------------
-\* 3. Read-only recovery refresh() (L55-61, L74-79)
+\* 3. Read-only recovery refresh() (L56-62, L74-79)
 \* ---------------------------------------------------------------------------
 
 \* Refresh succeeds: reads authoritative server snapshot, clears pending, computes confirmed

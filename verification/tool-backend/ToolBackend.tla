@@ -3,7 +3,7 @@
  * Formal model of OpenQuantum's shared Tool Backend shutdown and persistent
  * external MCP session lifecycle (STATE_LIFECYCLES.md protocols C01 + C02).
  *
- * Covered source code (sync commit 1eff3ff5):
+ * Covered source code (sync commit recorded in verify-tool-backend):
  *   - src/lib/tool-backend.mjs:78-159
  *       createToolBackend (call, reconcileExternal, close, calls drain Map,
  *       synchronous external.close() inside try/catch before controller.abort())

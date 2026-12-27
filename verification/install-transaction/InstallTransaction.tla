@@ -4,7 +4,7 @@
  * transaction and WRITER_GATE subprocess arming protocol
  * (STATE_LIFECYCLES.md protocols F01 + F02).
  *
- * Covered source code (sync commit 3f0f0537):
+ * Covered source code (sync commit recorded in verify-install-transaction):
  *   - scripts/lib/desktop-install-transaction.mjs:74-90, 125-149, 183-200,
  *       258-306, 310-464
  *       persist, clean, restoreLeaf, restoreDetached, assertNoWriters,

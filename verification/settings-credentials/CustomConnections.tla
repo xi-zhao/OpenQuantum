@@ -4,11 +4,11 @@
  * bounded short-lived MCP connections with contract/instance/enabled checks
  * (B04).
  *
- * Covered source code (sync commit 3f0f0537):
- *   - src/settings/codex/application.mjs:337-395
+ * Covered source code (sync commit recorded in verify-settings-credentials):
+ *   - src/settings/codex/application.mjs:332-395
  *       Settings.command (connection.add/update/set/tool.set/remove),
  *       Settings.inventory (contract-change auto-disable under withLock)
- *   - src/settings/codex/connections.mjs:25-110
+ *   - src/settings/codex/connections.mjs:25-111
  *       Connections (bounded active<=2, connect under withLock, probeConnection,
  *       callConnection with contract/instance/enabled re-check, closeClient)
  *
@@ -43,7 +43,7 @@ VARIABLES
   toggles,            \* 0..MaxToggles: bound on enable/disable flips
   probed,             \* BOOLEAN: probeConnection -> Settings.inventory ran
 
-  \* Connections.bounded + callConnection state (connections.mjs:25-108)
+  \* Connections.bounded + callConnection state (connections.mjs:25-109)
   activeCount,        \* 0..3: Connections.active (must stay <= 2)
   callPc,             \* [Callers -> CallPcs]
   callSnapInst,       \* [Callers -> 0..2]
@@ -83,10 +83,10 @@ Init ==
   /\ driftedToolKeptEnabled = FALSE
 
 \* ---------------------------------------------------------------------------
-\* 1. Custom MCP connection lifecycle (B03: application.mjs:345-395)
+\* 1. Custom MCP connection lifecycle (B03: application.mjs:332-395)
 \* ---------------------------------------------------------------------------
 
-\* L345-359: connection.update changes destination under withLock -> removes old token,
+\* L337-351: connection.update changes destination under withLock -> removes old token,
 \* bumps instance to 2, resets enabled=FALSE and tools=[] (connToolEnabled=FALSE).
 ConnectionUpdateDestination ==
   /\ connExists
@@ -117,7 +117,7 @@ ConnectionSaveToken ==
        driftedToolKeptEnabled
      >>
 
-\* Remove token (requires connection disabled, credential-window.mjs:62)
+\* Remove token (requires connection disabled, credential-window.mjs:61)
 ConnectionRemoveToken ==
   /\ connExists
   /\ ~connEnabled
@@ -132,7 +132,7 @@ ConnectionRemoveToken ==
        driftedToolKeptEnabled
      >>
 
-\* L360-363: connection.set(enabled) requires token configured to enable
+\* L352-357: connection.set(enabled) requires token configured to enable
 ConnectionToggleEnabled ==
   /\ connExists
   /\ toggles < MaxToggles
@@ -150,7 +150,7 @@ ConnectionToggleEnabled ==
        driftedToolKeptEnabled
      >>
 
-\* L367-370: connection.remove requires disabled AND token removed
+\* L364-369: connection.remove requires disabled AND token removed
 ConnectionRemove ==
   /\ connExists
   /\ ~connEnabled
@@ -177,7 +177,7 @@ RemoteContractDrift ==
        driftedToolKeptEnabled
      >>
 
-\* L385-395: Settings.inventory updates tool list under withLock; drifted contracts auto-disable tool
+\* L384-395: Settings.inventory updates tool list under withLock; drifted contracts auto-disable tool
 InventoryRefresh ==
   /\ connExists
   /\ ~probed
@@ -193,10 +193,10 @@ InventoryRefresh ==
      >>
 
 \* ---------------------------------------------------------------------------
-\* 2. Bounded short-lived MCP connection calls (B04: connections.mjs:27-108)
+\* 2. Bounded short-lived MCP connection calls (B04: connections.mjs:27-109)
 \* ---------------------------------------------------------------------------
 
-\* L27-30 + L85-88: bounded(active < 2) admits call and snapshots unlocked config
+\* L27-31 + L86-90: bounded(active < 2) admits call and snapshots unlocked config
 ConnCallAdmit(k) ==
   /\ callPc[k] = "idle"
   /\ activeCount < 2
@@ -214,7 +214,7 @@ ConnCallAdmit(k) ==
        driftedToolKeptEnabled
      >>
 
-\* L31-38: connect() checks current.instance === snapInst and resolves token under withLock
+\* L32-39: connect() checks current.instance === snapInst and resolves token under withLock
 ConnCallConnect(k) ==
   /\ callPc[k] = "admitted"
   /\ IF ~connExists \/ connInst # callSnapInst[k] \/ ~connCredConfigured THEN
@@ -233,7 +233,7 @@ ConnCallConnect(k) ==
        removedWhileActiveOrCred, callRanInvalid, driftedToolKeptEnabled
      >>
 
-\* L93-101: listTools contract check + re-read instance & enabled before callTool
+\* L94-101: listTools contract check + re-read instance & enabled before callTool
 ConnCallVerifyAndRun(k) ==
   /\ callPc[k] = "connected"
   /\ IF ~connContractOk \/ ~connExists \/ connInst # callSnapInst[k] \/ ~connEnabled \/ ~connToolEnabled THEN
@@ -252,7 +252,7 @@ ConnCallVerifyAndRun(k) ==
        crossInstanceTokenRead, removedWhileActiveOrCred, driftedToolKeptEnabled
      >>
 
-\* L106 + L29: finally closes client and decrements active
+\* L108 + L30: finally closes client and decrements active
 ConnCallFinish(k) ==
   /\ callPc[k] = "running"
   /\ activeCount' = activeCount - 1

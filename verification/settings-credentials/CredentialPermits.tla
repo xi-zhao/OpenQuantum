@@ -6,19 +6,19 @@
  * (credential-window.mjs), sharing credential-requests.mjs and
  * credential-field-write.mjs (STATE_LIFECYCLES.md protocol B05 + B03 instance).
  *
- * Covered source code (sync commit d2c9eaf2):
+ * Covered source code (sync commit recorded in verify-settings-credentials):
  *   - src/settings/codex/credential-requests.mjs:9-44
  *       createCredentialRequests (issue, peek, consume, has, isClosed, close)
  *   - src/settings/codex/credential-channel.mjs:9-49
  *       createCredentialChannel (prepare, commit: sync consume -> decrypt ->
  *       if (isClosed()) -> writeCredentialField(..., { isClosed }))
- *   - src/settings/codex/credential-bridge.mjs:15-62
+ *   - src/settings/codex/credential-bridge.mjs:16-62
  *       createCredentialBridge (issue, handle: sync consume -> body stream ->
  *       if (isClosed()) -> writeCredentialField(..., { isClosed }))
  *   - src/settings/codex/credential-window.mjs:10-96
  *       createCredentialWindow (/credential: peek -> withLock -> re-check peek
  *       -> async read -> re-check connInst & consume -> write credential)
- *   - src/settings/codex/credential-field-write.mjs:8-42
+ *   - src/settings/codex/credential-field-write.mjs:9-42
  *       writeCredentialField (withLock -> check isClosed & expires -> async
  *       serviceValues -> re-check isClosed & expires -> saveServiceValues)
  *
@@ -103,8 +103,8 @@ ConnectionReplaceInstance ==
      >>
 
 \* Step 1: request arrives.
-\*   - channel (L27) and bridge (L44): synchronous requests.consume(nonce) BEFORE await.
-\*   - window (L33): reads body and calls requests.peek(nonce) before withLock.
+\*   - channel (L28) and bridge (L46): synchronous requests.consume(nonce) BEFORE await.
+\*   - window (L33-36): reads body and calls requests.peek(nonce) before withLock.
 SubmitStart(s) ==
   /\ subPc[s] = "idle"
   /\ IF permitKind \in {"channel", "bridge"} THEN
@@ -127,8 +127,8 @@ SubmitStart(s) ==
        writeAfterExpiry, writeAfterClose, crossInstanceTokenWrite
      >>
 
-\* Step 2 (channel & bridge only): async decrypt (channel L31) or body stream (bridge L49) finishes.
-\*   - Both channel (L40) and bridge (L51) check isClosed() before entering writeCredentialField.
+\* Step 2 (channel & bridge only): async decrypt (channel L32) or body stream (bridge L51) finishes.
+\*   - Both channel (L41) and bridge (L53) check isClosed() before entering writeCredentialField.
 SubmitEnterWriteLock(s) ==
   /\ subPc[s] = "async_work"
   /\ permitKind \in {"channel", "bridge"}
@@ -144,8 +144,8 @@ SubmitEnterWriteLock(s) ==
 
 \* Step 3: acquires withLock(settings.file) (mutually exclusive) and runs pre-read checks
 \*   before awaiting serviceValues() / settings.read().
-\*   - channel & bridge (credential-field-write.mjs:15-33): checks isClosed() and session.expires.
-\*   - window (credential-window.mjs:35-42): re-checks requests.peek() (inMap + not closed + not expired).
+\*   - channel & bridge (credential-field-write.mjs:14-33): checks isClosed() and session.expires.
+\*   - window (credential-window.mjs:37-43): re-checks requests.peek() (inMap + not closed + not expired).
 SubmitAcquireLockRead(s) ==
   /\ subPc[s] = "await_lock"
   /\ ~\E q \in Submitters : subPc[q] = "in_lock_read"
@@ -166,9 +166,9 @@ SubmitAcquireLockRead(s) ==
      >>
 
 \* Step 4: resumes inside withLock(settings.file) after async store/settings read and commits write.
-\*   - channel & bridge (credential-field-write.mjs:34-40): re-checks isClosed() and session.expires
+\*   - channel & bridge (credential-field-write.mjs:34-39): re-checks isClosed() and session.expires
 \*     immediately before saveServiceValues() (writeField fast path has no await after Step 3).
-\*   - window (credential-window.mjs:51-66): checks connInst = permitInst and calls requests.consume()
+\*   - window (credential-window.mjs:54-66): checks connInst = permitInst and calls requests.consume()
 \*     immediately before saving the credential.
 SubmitWriteUnderLock(s) ==
   /\ subPc[s] = "in_lock_read"

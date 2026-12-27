@@ -13,14 +13,14 @@ This skill exhaustively checks every reachable interleaving (within stated bound
 
 ## Sync Status and Coverage Record
 
-- **Last confirmed sync commit**: `1eff3ff5dfa54347be13959050e40388d18bc0c3`
+- **Last confirmed sync commit**: `a720a5f07a5fa0b3d9f31b8446083118e526ccd4`
 - **Model 1 (`PrepareLock`)**: [PrepareLock.tla](../../../verification/file-locks/PrepareLock.tla), [PrepareLock.cfg](../../../verification/file-locks/PrepareLock.cfg), [PrepareLock.view.mjs](../../../verification/file-locks/PrepareLock.view.mjs)
 - **Model 2 (`StorageLock`)**: [StorageLock.tla](../../../verification/file-locks/StorageLock.tla), [StorageLock.cfg](../../../verification/file-locks/StorageLock.cfg), [StorageLock.view.mjs](../../../verification/file-locks/StorageLock.view.mjs)
 - **Runner**: [check.mjs](../../../verification/file-locks/check.mjs) (pinned `tla2tools.jar` `v1.7.4` + Java 11+)
 
 ### Covered Files and Functions
 
-Run `git diff --name-only 1eff3ff5dfa54347be13959050e40388d18bc0c3..HEAD` (plus `git status --short`). This check applies whenever a change touches either file below or adds a new caller writing lock directories/files under the same paths:
+Run `git diff --name-only a720a5f07a5fa0b3d9f31b8446083118e526ccd4..HEAD` (plus `git status --short`). This check applies whenever a change touches either file below or adds a new caller writing lock directories/files under the same paths:
 
 - [src/skill-suite/runtime/env-store.mjs](../../../src/skill-suite/runtime/env-store.mjs)
   - `acquirePrepareLock` (lines 109-172: private `stageDir`, unique `owner-<token>.json`, atomic `rename(stageDir, lockDir)`, targeted dead-entry `unlink`, non-recursive `rmdir`)
@@ -52,9 +52,9 @@ Run `git diff --name-only 1eff3ff5dfa54347be13959050e40388d18bc0c3..HEAD` (plus 
    - *Guarantee*: No process unlinks a lock file inode currently held by another live process.
    - *Harm*: Removing a live lock file allows a third caller (or the evicting caller's next retry) to create a second lock and enter `action()` concurrently.
 
-## Baseline Result at Sync Commit `1eff3ff5`
+## Baseline Result at Sync Commit `a720a5f0`
 
-At commit `1eff3ff5` (unchanged covered files since `1b99c429`), **all checks pass on both models (`exit 0`)**:
+At commit `a720a5f0` (unchanged covered files since `1b99c429`), **all checks pass on both models (`exit 0`)**:
 
 - **`PrepareLock`**: all 5 checks pass (`TypeOK`, `MutualExclusion`, `LiveOwnerNotEvicted`, `OwnerFileIntegrity`, and `NoDeadlock`) across all **1,737 distinct reachable states** (4,007 generated, depth 21, ~0s), covering both POSIX and Windows `rename` semantics on empty directories.
 - **`StorageLock`**: all 4 checks pass (`TypeOK`, `MutualExclusion`, `LiveLockNeverUnlinkedByOther`, and `NoDeadlock`) across all **847 distinct reachable states** (2,142 generated, depth 18, ~0s), covering both the new directory lock and recovery from legacy flat lock files (`ENOTDIR`).
