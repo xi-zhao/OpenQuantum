@@ -444,13 +444,31 @@ async function importRepoModule(relPath) {
   return import(pathToFileURL(path.join(REPO_ROOT, relPath)).href);
 }
 
+async function isSkillSuiteBuiltCurrent() {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "package.json"), "utf8"));
+    const releasePath = path.join(REPO_ROOT, "dist/skills-suite/release.json");
+    const catalogPath = path.join(REPO_ROOT, "dist/skills-suite/skills/oq-mode/assets/catalog.json");
+    if (!fs.existsSync(releasePath) || !fs.existsSync(catalogPath)) return false;
+    const release = JSON.parse(fs.readFileSync(releasePath, "utf8"));
+    if (release.version !== pkg.version) return false;
+    const { SUITE_TOP_LEVEL_SKILLS } = await importRepoModule("src/skill-suite/runtime/installer.mjs");
+    for (const skill of SUITE_TOP_LEVEL_SKILLS) {
+      if (!fs.existsSync(path.join(REPO_ROOT, "dist/skills-suite/skills", skill, "SKILL.md"))) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function prepareDesktopWebHome(dshHome) {
   const desktopArtifacts = path.join(REPO_ROOT, "dist/desktop");
   if (!fs.existsSync(path.join(desktopArtifacts, "app.html")) || !fs.existsSync(path.join(desktopArtifacts, "capabilities.json"))) {
     const { buildChatgpt } = await importRepoModule("scripts/build-chatgpt.mjs");
     await buildChatgpt({ root: REPO_ROOT, output: desktopArtifacts, host: "desktop" });
   }
-  if (!fs.existsSync(path.join(REPO_ROOT, "dist/skills-suite/skills/oq-mode/SKILL.md"))) {
+  if (!(await isSkillSuiteBuiltCurrent())) {
     const { buildSkillSuite } = await importRepoModule("scripts/build-skill-suite.mjs");
     await buildSkillSuite({ root: REPO_ROOT, verify: false });
   }
@@ -470,7 +488,8 @@ async function prepareDesktopWebHome(dshHome) {
     "utf8",
   );
 
-  // Prune untouched placeholder routes so empty DSH_HOME boots with zero fake models.
+  // Prune untouched placeholder routes independently of any developer <repo>/.env
+  // so empty DSH_HOME always boots with zero pre-configured gateways.
   const routesPath = path.join(dshHome, "profiles/model-routes.cordis.yml");
   const routesSource = await fsp.readFile(routesPath, "utf8");
   const cleanedEnv = {
@@ -480,7 +499,7 @@ async function prepareDesktopWebHome(dshHome) {
     OPENQUANTUM_PUBLIC_BASE_URL: "",
     OPENQUANTUM_PRIVATE_BASE_URL: "",
   };
-  const pruned = await desktopModelRoutes(routesSource, REPO_ROOT, dshHome, cleanedEnv);
+  const pruned = await desktopModelRoutes(routesSource, dshHome, dshHome, cleanedEnv);
   await fsp.writeFile(routesPath, pruned.content, "utf8");
 
   const patchPath = path.join(dshHome, "cordis.patch.yml");
@@ -744,7 +763,7 @@ async function cmdDoctor(flags) {
     indexHealthy: false,
     readinessApiHealthy: false,
     browserReady: false,
-    cliSuiteBuilt: fs.existsSync(path.join(REPO_ROOT, "dist/skills-suite/skills/oq-mode/assets/catalog.json")),
+    cliSuiteBuilt: await isSkillSuiteBuiltCurrent(),
   };
   let readinessSummary = null;
   let browserInfo = null;
@@ -1058,19 +1077,21 @@ async function cmdCli(flags, passthrough) {
   const runDir = resolveCanonicalPath(requireFlag(flags, "run-dir"));
   const oqHome = path.join(runDir, "oq-home");
   fs.mkdirSync(oqHome, { recursive: true, mode: 0o700 });
+  const cliEnv = {
+    ...process.env,
+    HOME: oqHome,
+    USERPROFILE: oqHome,
+    OPENQUANTUM_HOME: oqHome,
+    OPENQUANTUM_CONFIG_PATH: path.join(oqHome, "config.json"),
+    OPENQUANTUM_CACHE_DIR: path.join(oqHome, "cache"),
+  };
+  delete cliEnv.OPENQUANTUM_SKILL_SUITE_ROOT;
   const result = spawnSync(
     process.execPath,
     [path.join(REPO_ROOT, "bin/oq.mjs"), ...passthrough],
     {
       cwd: REPO_ROOT,
-      env: {
-        ...process.env,
-        HOME: oqHome,
-        USERPROFILE: oqHome,
-        OPENQUANTUM_HOME: oqHome,
-        OPENQUANTUM_CONFIG_PATH: path.join(oqHome, "config.json"),
-        OPENQUANTUM_CACHE_DIR: path.join(oqHome, "cache"),
-      },
+      env: cliEnv,
       encoding: "utf8",
       maxBuffer: 16 * 1024 * 1024,
     },
