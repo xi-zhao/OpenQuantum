@@ -9,7 +9,7 @@ maturity:
     - id: independent-observations-2026-12-06
       kind: eval-report
       path: evals/evidence-2026-12-06.json
-      sha256: 981ed780678ba6a5fbe673dbfb725c2aff2526db39e5cef14627e8d433f96827
+      sha256: c204c14972921f31a9af9934be4b6bf44f45df7f9b6922a9dd92386f114d9ee5
 skill:
   name: pyzx-optimization
   entrypoint: SKILL.md

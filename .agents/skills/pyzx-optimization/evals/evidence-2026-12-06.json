@@ -16,7 +16,7 @@
       "exitCode": 0,
       "passed": 5,
       "failed": 0,
-      "logSha256": "b6aa95b400c5359b4e57935980cc1ec179b1abf5ce0004e5e06c608b672dc1c2",
+      "logSha256": "41dc2e96dbe4854667d9f3fa41649451c920268360c5764179531d47a3383c63",
       "environment": {
         "OPENQUANTUM_REAL_UNITARY_OBSERVATIONS": "1"
       }
@@ -32,7 +32,7 @@
       "exitCode": 0,
       "passed": 8,
       "failed": 0,
-      "logSha256": "06222004ffd766c9d0ef970153a6ae6b0f6b275a0722eadae3dc0d98af43b035"
+      "logSha256": "052383da2b4fdd5717764fdbdb07d4753e90ad199659c458c0379ea8c6cb17cf"
     },
     {
       "command": [
@@ -45,7 +45,7 @@
       "exitCode": 0,
       "passed": 1,
       "failed": 0,
-      "logSha256": "ebb46ff07448027add246f1ef36ccafb662581e522852ae5a037764355f474ad",
+      "logSha256": "4e3dbae9cf755420982d6c312ef059a907291b803b64841495b50511cdfe8306",
       "environment": {
         "OPENQUANTUM_REAL_UNITARY_DELIVERY": "1"
       }
@@ -59,7 +59,7 @@
       "exitCode": 0,
       "passed": 1,
       "failed": 0,
-      "logSha256": "207b111b96ac40ebf6af83b859d1f080a7fce17021eaa12419443f8bc43434b8"
+      "logSha256": "a1bb1879a726c2f2f83f1080ccc0d28d0cf3d3d643c3b9a9d9af31f8b8320fc1"
     }
   ],
   "files": {
@@ -83,7 +83,7 @@
     "mcp/server.mjs": "93dac4884a5af1266edd5438d823219d970c44385eef25199e88aa0c5e821ae5",
     "pyproject.toml": "2972bf9eee8b375f54d40b72cc014992825b99305339320aee85017cd2df3173",
     "test/validator.test.mjs": "a0410b945f9bbdcb977773ae77139346b4ff440060b54dcb67f28e3dcfa2fe2e",
-    "uv.lock": "9b67219be2a462e1ca0337b135b5a914d1561bfce585e1f5bf41e33949dcf3cd",
+    "uv.lock": "d825228039d4e2b56fc2a3dfa6b264c8ed5aae47645d305464f3c1dec53a06e3",
     "validators/validate-materialized.mjs": "d895910666d90caf2ed9bbc8185f72bf86740cc0ee011af927e13011b7a6bef5",
     "validators/validate-result.mjs": "fa0c9fabcb71d623e329db91983040a00860090a97cfb63514b890d928ba71ab"
   },
