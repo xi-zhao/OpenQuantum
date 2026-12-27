@@ -14,7 +14,7 @@ This skill exhaustively checks every reachable asynchronous interleaving (within
 
 ## Sync Status and Coverage Record
 
-- **Last confirmed sync commit**: `1eff3ff5dfa54347be13959050e40388d18bc0c3`
+- **Last confirmed sync commit**: `a720a5f07a5fa0b3d9f31b8446083118e526ccd4`
 - **Model**: [ToolBackend.tla](../../../verification/tool-backend/ToolBackend.tla)
 - **Config**: [ToolBackend.cfg](../../../verification/tool-backend/ToolBackend.cfg)
 - **Plain-language view**: [ToolBackend.view.mjs](../../../verification/tool-backend/ToolBackend.view.mjs)
@@ -22,7 +22,7 @@ This skill exhaustively checks every reachable asynchronous interleaving (within
 
 ### Covered Files and Functions
 
-Run `git diff --name-only 1eff3ff5dfa54347be13959050e40388d18bc0c3..HEAD` (plus `git status --short`). This check applies whenever a change touches either file below:
+Run `git diff --name-only a720a5f07a5fa0b3d9f31b8446083118e526ccd4..HEAD` (plus `git status --short`). This check applies whenever a change touches either file below:
 
 - [src/lib/tool-backend.mjs](../../../src/lib/tool-backend.mjs)
   - `createToolBackend` (`calls` capacity/drain Map, `closePromise`, `call()` lines 78-135, `reconcileExternal()` line 136, `close()` lines 137-158 invoking `external.close()` synchronously inside `try/catch` before `controller.abort()`)
@@ -46,9 +46,9 @@ Run `git diff --name-only 1eff3ff5dfa54347be13959050e40388d18bc0c3..HEAD` (plus 
 5. **`TypeOK` and `NoDeadlock`**
    - *Guarantee*: Every modeled state stays within its domain and every path can reach a clean terminal closed state without stalling.
 
-## Baseline Result at Sync Commit `1eff3ff5`
+## Baseline Result at Sync Commit `a720a5f0`
 
-At commit `1eff3ff5` (PR #116 merge of `9dad92bc` and `911716c4`), **all 6 checks pass (`exit 0`)** across all **3,362 distinct reachable states** (10,846 generated, depth 21, ~0s): `TypeOK`, `NoLeaseAcquiredAfterCloseOrAbort`, `ShutdownReportsAllCleanupFailures`, `LeaseNeverReleasedBeforeClientClose`, `ClosedBackendDrainsAllResources`, and `NoDeadlock`.
+At commit `a720a5f0` (covered files unchanged since PR #116 merge `1eff3ff5`), **all 6 checks pass (`exit 0`)** across all **3,362 distinct reachable states** (10,846 generated, depth 21, ~0s): `TypeOK`, `NoLeaseAcquiredAfterCloseOrAbort`, `ShutdownReportsAllCleanupFailures`, `LeaseNeverReleasedBeforeClientClose`, `ClosedBackendDrainsAllResources`, and `NoDeadlock`.
 
 Commit `9dad92bc` resolved both real concurrency bugs originally exposed by this model at `67bd1c26`:
 - `ExternalSessions.#call` (`runtime/chatgpt/external/client.mjs:183-186`) now checks `signal?.throwIfAborted()` right after `if (this.closed)` following `await readValues()`, preventing an aborted call from creating a session or calling `acquire()`.
@@ -86,7 +86,7 @@ Commit `9dad92bc` resolved both real concurrency bugs originally exposed by this
 
 ## Scope, Bounds, and What Is Not Covered
 
-- **Bounds**: 1 external persistent call (`ext`) with up to 1 `ExternalSessions` entry (`s`), 1 concurrent ordinary call (`ord`), and `limits.concurrentCalls = 2`. Complete state space at sync commit `1eff3ff5` is 3,362 distinct states (depth 21).
+- **Bounds**: 1 external persistent call (`ext`) with up to 1 `ExternalSessions` entry (`s`), 1 concurrent ordinary call (`ord`), and `limits.concurrentCalls = 2`. Complete state space at sync commit `a720a5f0` is 3,362 distinct states (depth 21).
 - **Assumptions**:
   - `ExternalSessions.reconcile()` observes policy revocation or idle status and triggers `drop(session)`.
   - `connectExternal` cleans up its own partial transport/run directory before rejecting if aborted during `connect()`.

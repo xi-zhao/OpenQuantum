@@ -15,7 +15,7 @@ This skill exhaustively checks every reachable crash, timeout, retry, recovery, 
 
 ## Sync Status and Coverage Record
 
-- **Last confirmed sync commit**: `3f0f0537813f4b10fc51ef82fa97346d959da0c3`
+- **Last confirmed sync commit**: `a720a5f07a5fa0b3d9f31b8446083118e526ccd4`
 - **Model**: [PasqalSubmission.tla](../../../verification/pasqal-submission/PasqalSubmission.tla)
 - **Config**: [PasqalSubmission.cfg](../../../verification/pasqal-submission/PasqalSubmission.cfg)
 - **Plain-language view**: [PasqalSubmission.view.mjs](../../../verification/pasqal-submission/PasqalSubmission.view.mjs)
@@ -23,13 +23,13 @@ This skill exhaustively checks every reachable crash, timeout, retry, recovery, 
 
 ### Covered Files and Functions
 
-Run `git diff --name-only 3f0f0537813f4b10fc51ef82fa97346d959da0c3..HEAD` (plus `git status --short`). This check applies whenever a change touches any of the functions below or adds a new caller writing under `OPENQUANTUM_PASQAL_STATE_ROOT` (`requests/`, `pending-batches/`, `locks/`):
+Run `git diff --name-only a720a5f07a5fa0b3d9f31b8446083118e526ccd4..HEAD` (plus `git status --short`). This check applies whenever a change touches any of the functions below or adds a new caller writing under `OPENQUANTUM_PASQAL_STATE_ROOT` (`requests/`, `pending-batches/`, `locks/`):
 
 - [.agents/skills/pasqal-experiments/scripts/workflow.py](../../../.agents/skills/pasqal-experiments/scripts/workflow.py)
-  - `state_path` (lines 66-72), `mutation_lock` (lines 75-82)
-  - `claim_for` (lines 296-299), `save_receipt` (lines 302-312), `load_receipt` (lines 315-322), `clear_pending` (lines 325-328)
-  - `submit` (`create_batch` and `add_jobs` append paths, lines 330-417)
-  - `recover` (lines 420-467), `control` (`close` / `cancel`, lines 470-489)
+  - `state_path` (lines 68-73), `mutation_lock` (lines 76-83)
+  - `claim_for` (lines 337-340), `save_receipt` (lines 343-352), `load_receipt` (lines 355-362), `clear_pending` (lines 365-368)
+  - `submit` (`create_batch` and `add_jobs` append paths, lines 371-451)
+  - `recover` (lines 454-496), `control` (`close` / `cancel`, lines 499-518)
 
 ## Properties Checked
 
@@ -54,9 +54,9 @@ Run `git diff --name-only 3f0f0537813f4b10fc51ef82fa97346d959da0c3..HEAD` (plus 
 7. **`TypeOK` and `NoDeadlock`**
    - *Guarantee*: Every modeled state stays within its domain and every path reaches a quiescent state without lock-ordering deadlock (`request_id` then `batch_id`).
 
-## Baseline Result at Sync Commit `3f0f0537`
+## Baseline Result at Sync Commit `a720a5f0`
 
-At commit `3f0f0537`, **all 8 checks pass (`exit 0`)** across all **333 distinct reachable states** (1,542 generated, depth 17, ~0s): `TypeOK`, `NoDuplicateCloudSubmission`, `ClaimDurableBeforeSend`, `NoConcurrentAppendWhilePending`, `RecoverNeverSubmitsAndPreservesClaim`, `SubmittedRequiresAuthoritativeMapping`, `ControlResponseRequiresCloudAck`, and `NoDeadlock`.
+At commit `a720a5f0` (covered file unchanged since `3f0f0537`; line citations refreshed in `PasqalSubmission.tla` and this skill), **all 8 checks pass (`exit 0`)** across all **333 distinct reachable states** (1,542 generated, depth 17, ~0s): `TypeOK`, `NoDuplicateCloudSubmission`, `ClaimDurableBeforeSend`, `NoConcurrentAppendWhilePending`, `RecoverNeverSubmitsAndPreservesClaim`, `SubmittedRequiresAuthoritativeMapping`, `ControlResponseRequiresCloudAck`, and `NoDeadlock`.
 
 ## How to Run
 
@@ -87,7 +87,7 @@ At commit `3f0f0537`, **all 8 checks pass (`exit 0`)** across all **333 distinct
 
 ## Scope, Bounds, and What Is Not Covered
 
-- **Bounds**: 1 initial `create_batch` request (`r1` creating batch `b1`), 2 competing `add_jobs` append requests (`r2`, `r3`) on `b1`, 1 `control` (`close`/`cancel`) command on `b1`, crash at any submit step, uncertain cloud timeouts (reached cloud vs not reached), retry attempts, and `recover()`. Complete state space at `3f0f0537` is 333 distinct states (depth 17).
+- **Bounds**: 1 initial `create_batch` request (`r1` creating batch `b1`), 2 competing `add_jobs` append requests (`r2`, `r3`) on `b1`, 1 `control` (`close`/`cancel`) command on `b1`, crash at any submit step, uncertain cloud timeouts (reached cloud vs not reached), retry attempts, and `recover()`. Complete state space at `a720a5f0` is 333 distinct states (depth 17).
 - **Assumptions**:
   - `write(..., new=True)` uses `os.link` + `fsync` to enforce atomic exclusive creation, and `mutation_lock` (`os.link`) provides mutual exclusion per identity (locks are conservative and never auto-reclaimed).
   - `match_jobs` uniquely matches serialized sequence digests and shot counts against `plan["rows"]`, and `create_batch` attaches tag `oq-request:<request_id>`.

@@ -4,10 +4,10 @@
  * claim persistence, unknown-outcome recovery, open-batch append reservation,
  * and close/cancel control acknowledgment (STATE_LIFECYCLES.md E01 + E02).
  *
- * Covered source code (sync commit 3f0f0537):
- *   - .agents/skills/pasqal-experiments/scripts/workflow.py:66-82, 296-489
- *       state_path, mutation_lock, save_receipt, load_receipt, clear_pending,
- *       submit (create_batch and add_jobs), recover, control
+ * Covered source code (sync commit recorded in verify-pasqal-submission):
+ *   - .agents/skills/pasqal-experiments/scripts/workflow.py:68-83, 337-518
+ *       state_path, mutation_lock, claim_for, save_receipt, load_receipt,
+ *       clear_pending, submit (create_batch and add_jobs), recover, control
  *
  * Roles & Bounds:
  *   - r1: create_batch request creating open cloud batch b1.
@@ -50,7 +50,7 @@ VARIABLES
   cloudJobsPresent,     \* [Reqs -> BOOLEAN]: jobs for r actually exist on Pasqal Cloud
   cloudSendCount,       \* [Reqs -> 0..2]: total create_batch/add_jobs calls sent to cloud for r
 
-  \* Control command state on parent batch b1 (E02: L470-489)
+  \* Control command state on parent batch b1 (E02: L499-518)
   ctrlPc,               \* CtrlPcs
   recControlState,      \* CtrlStates: durable record["control"]["state"] on r1
   cloudCtrlAcked,       \* BOOLEAN: cloud close_batch actually returned a response
@@ -95,10 +95,10 @@ Init ==
   /\ falseControlAck = FALSE
 
 \* ---------------------------------------------------------------------------
-\* 1. Initial create_batch submission for r1 (workflow.py:330-417)
+\* 1. Initial create_batch submission for r1 (workflow.py:371-451)
 \* ---------------------------------------------------------------------------
 
-\* L354-389: checks claim_file does not exist, then atomically writes claim & receipt (prepared)
+\* L389-421: checks claim_file does not exist, then atomically writes claim & receipt (prepared)
 CreateWriteClaim ==
   /\ submitPc["r1"] = "idle"
   /\ ~claimExists["r1"]
@@ -114,7 +114,7 @@ CreateWriteClaim ==
        recoverSubmittedToCloud, falseNotSubmitted, falseControlAck
      >>
 
-\* L394-395: durably mark state="submitting", send_attempted=TRUE BEFORE sdk.create_batch
+\* L425-426: durably mark state="submitting", send_attempted=TRUE BEFORE sdk.create_batch
 CreateMarkSubmitting ==
   /\ submitPc["r1"] = "claimed"
   /\ recState' = [recState EXCEPT !["r1"] = "submitting"]
@@ -128,7 +128,7 @@ CreateMarkSubmitting ==
        recoverSubmittedToCloud, falseNotSubmitted, falseControlAck
      >>
 
-\* L400-409: sdk.create_batch succeeds and returns batch b1; writes pending-batches/b1 and mapping_required
+\* L431-442: sdk.create_batch succeeds and returns batch b1; writes pending-batches/b1 and mapping_required
 CreateCloudSuccess ==
   /\ submitPc["r1"] = "submitting"
   /\ sentWithoutDurableClaim' =
@@ -148,7 +148,7 @@ CreateCloudSuccess ==
        recoverSubmittedToCloud, falseNotSubmitted, falseControlAck
      >>
 
-\* L400-415: sdk.create_batch raises/times out (reachedCloud TRUE or FALSE);
+\* L431-450: sdk.create_batch raises/times out (reachedCloud TRUE or FALSE);
 \* except block saves state="outcome_unknown" while preserving permanent claim.
 CreateCloudUncertain(reachedCloud) ==
   /\ submitPc["r1"] = "submitting"
@@ -168,7 +168,7 @@ CreateCloudUncertain(reachedCloud) ==
        recoverSubmittedToCloud, falseNotSubmitted, falseControlAck
      >>
 
-\* L410-413: match_jobs succeeds, saves state="submitted", clears pending-batches/b1
+\* L443-446: match_jobs succeeds, saves state="submitted", clears pending-batches/b1
 CreateMapJobsOk ==
   /\ submitPc["r1"] = "mapping"
   /\ cloudJobsPresent["r1"]
@@ -184,7 +184,7 @@ CreateMapJobsOk ==
        recoverSubmittedToCloud, falseNotSubmitted, falseControlAck
      >>
 
-\* L410-415: match_jobs raises (e.g. network drop during lazy job fetch);
+\* L443-450: match_jobs raises (e.g. network drop during lazy job fetch);
 \* batch_id is set and not parent -> remains "mapping_required" with pendingOwner="r1".
 CreateMapJobsFail ==
   /\ submitPc["r1"] = "mapping"
@@ -199,10 +199,10 @@ CreateMapJobsFail ==
      >>
 
 \* ---------------------------------------------------------------------------
-\* 2. Open-batch append (add_jobs) for r2 and competing r3 (workflow.py:354-417)
+\* 2. Open-batch append (add_jobs) for r2 and competing r3 (workflow.py:387-451)
 \* ---------------------------------------------------------------------------
 
-\* L354-387: acquires request lock + b1 lock, verifies claim absent, pending-batches/b1
+\* L388-419: acquires request lock + b1 lock, verifies claim absent, pending-batches/b1
 \* absent, parent r1 submitted, cloud batch open, then writes pending-batches/b1 FIRST.
 AppendReservePending(r) ==
   /\ r \in Appends
@@ -223,7 +223,7 @@ AppendReservePending(r) ==
        recoverSubmittedToCloud, falseNotSubmitted, falseControlAck
      >>
 
-\* L388-389: writes durable requests/<r> claim and receipt (prepared, batch_id=b1)
+\* L420-421: writes durable requests/<r> claim and receipt (prepared, batch_id=b1)
 AppendWriteClaim(r) ==
   /\ r \in Appends
   /\ submitPc[r] = "reserved_pending"
@@ -240,7 +240,7 @@ AppendWriteClaim(r) ==
        recoverSubmittedToCloud, falseNotSubmitted, falseControlAck
      >>
 
-\* L394-395: durably mark state="submitting", send_attempted=TRUE BEFORE sdk.add_jobs
+\* L425-426: durably mark state="submitting", send_attempted=TRUE BEFORE sdk.add_jobs
 AppendMarkSubmitting(r) ==
   /\ r \in Appends
   /\ submitPc[r] = "claimed"
@@ -255,7 +255,7 @@ AppendMarkSubmitting(r) ==
        recoverSubmittedToCloud, falseNotSubmitted, falseControlAck
      >>
 
-\* L397-413: sdk.add_jobs succeeds -> mapping_required -> match_jobs -> submitted -> clear_pending
+\* L429-442: sdk.add_jobs succeeds -> mapping_required -> match_jobs -> submitted -> clear_pending
 AppendCloudSuccess(r) ==
   /\ r \in Appends
   /\ submitPc[r] = "submitting"
@@ -275,7 +275,7 @@ AppendCloudSuccess(r) ==
        claimDeleted, recoverSubmittedToCloud, falseNotSubmitted, falseControlAck
      >>
 
-\* L397 + L413-415: sdk.add_jobs times out or raises (reachedCloud TRUE or FALSE);
+\* L429 + L447-450: sdk.add_jobs times out or raises (reachedCloud TRUE or FALSE);
 \* saves outcome_unknown and preserves BOTH requests/<r> AND pending-batches/b1.
 AppendCloudUncertain(r, reachedCloud) ==
   /\ r \in Appends
@@ -313,7 +313,7 @@ AppendMapJobsOk(r) ==
        recoverSubmittedToCloud, falseNotSubmitted, falseControlAck
      >>
 
-\* L413: for parent (add_jobs), except sets state="outcome_unknown" and keeps pending-batches/b1
+\* L448: for parent (add_jobs), except sets state="outcome_unknown" and keeps pending-batches/b1
 AppendMapJobsFail(r) ==
   /\ r \in Appends
   /\ submitPc[r] = "mapping"
@@ -343,7 +343,7 @@ SubmitCrash(r) ==
        recoverSubmittedToCloud, falseNotSubmitted, falseControlAck
      >>
 
-\* L354-356: caller retries submit(r) (even with a copied plan or new receipt pathname);
+\* L389-391: caller retries submit(r) (even with a copied plan or new receipt pathname);
 \* durable requests/<r> claim blocks duplicate cloud submission (FileExistsError).
 RetrySubmitAttempt(r) ==
   /\ claimExists[r]
@@ -351,10 +351,10 @@ RetrySubmitAttempt(r) ==
   /\ UNCHANGED vars
 
 \* ---------------------------------------------------------------------------
-\* 4. Read-only recovery: recover(receipt_file, batch_id) (workflow.py:420-467)
+\* 4. Read-only recovery: recover(receipt_file, batch_id) (workflow.py:454-496)
 \* ---------------------------------------------------------------------------
 
-\* Case A (L425-446): r crashed before send_attempted=TRUE (either in reserved_pending
+\* Case A (L458-481): r crashed before send_attempted=TRUE (either in reserved_pending
 \* before claim was written, or in prepared). Reconstructs claim if needed, marks
 \* not_submitted, clears pending-batches/b1 if owned by r, never touches cloud.
 RecoverNotSubmitted(r) ==
@@ -374,7 +374,7 @@ RecoverNotSubmitted(r) ==
        recoverSubmittedToCloud, falseControlAck
      >>
 
-\* Case B (L447-466): r has send_attempted=TRUE and cloud actually holds r's batch & jobs.
+\* Case B (L482-495): r has send_attempted=TRUE and cloud actually holds r's batch & jobs.
 \* Read-only sdk.get_batch + match_jobs verifies identity, marks submitted, clears pending.
 RecoverConfirmedOnCloud(r) ==
   /\ submitPc[r] = "done"
@@ -396,10 +396,10 @@ RecoverConfirmedOnCloud(r) ==
      >>
 
 \* ---------------------------------------------------------------------------
-\* 5. Close/cancel batch control (E02: workflow.py:470-489)
+\* 5. Close/cancel batch control (E02: workflow.py:499-518)
 \* ---------------------------------------------------------------------------
 
-\* L477-484: under mutation_lock(b1), persists control.state="requested" BEFORE sdk call
+\* L506-513: under mutation_lock(b1), persists control.state="requested" BEFORE sdk call
 ControlMarkRequested ==
   /\ ctrlPc = "idle"
   /\ recHasBatchId["r1"]
@@ -416,7 +416,7 @@ ControlMarkRequested ==
        recoverSubmittedToCloud, falseNotSubmitted, falseControlAck
      >>
 
-\* L485-488: cloud close_batch/cancel_batch responds -> persists control.state="response_received"
+\* L514-517: cloud close_batch/cancel_batch responds -> persists control.state="response_received"
 ControlCloudRespond ==
   /\ ctrlPc = "requested"
   /\ cloudBatchOpen' = FALSE
@@ -431,7 +431,7 @@ ControlCloudRespond ==
        recoverSubmittedToCloud, falseNotSubmitted, falseControlAck
      >>
 
-\* L485 fails or crashes before response: control.state stays "requested" (never response_received)
+\* L514 fails or crashes before response: control.state stays "requested" (never response_received)
 ControlCloudFail ==
   /\ ctrlPc = "requested"
   /\ ctrlPc' = "done"

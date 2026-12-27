@@ -146,7 +146,10 @@ function main() {
     throw new Error(`Pinned tla2tools.jar not found at ${jar}`);
   }
   if (spec) {
-    const cfg = config ?? MODELS.prepare.config;
+    if (model !== "all" && !MODELS[model]) {
+      throw new Error(`Unknown --model "${model}". Use "prepare", "storage", or "all".`);
+    }
+    const cfg = config ?? (model !== "all" ? MODELS[model].config : MODELS.prepare.config);
     process.exitCode = runTlc({ java, jar, spec, config: cfg, invariants });
     return;
   }
