@@ -67,10 +67,17 @@ export const step = (action, _from, to) => {
       return to.pc.e1 === "done_denied"
         ? "allowInstall() rejects install after mode/state change"
         : "prepareSkill completes or starts approved install";
-    case "CallBuiltinBackendDispatch":
+    case "CallBuiltinBackendDispatch": {
+      const rejected =
+        (_from.pc.e1 === "write_call_builtin" && to.pc.e1 === "done_denied") ||
+        (_from.pc.e2 === "write_call_builtin" && to.pc.e2 === "done_denied");
+      if (rejected) {
+        return "callBuiltin rechecks hostAuthorize() and rejects before callTool()";
+      }
       return to.standingWriteStaleDispatch
         ? "callBuiltin dispatches backend callTool AFTER danger-full-access dropped"
         : "callBuiltin dispatches backend callTool";
+    }
     case "Done":
       return "quiescent state";
     default:

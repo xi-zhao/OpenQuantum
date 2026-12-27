@@ -59,16 +59,11 @@ export const step = (action, _from, to) => {
         ? `${to.mode} timeout rejects WITHOUT deleting pending Map entry!`
         : `${to.mode} timeout deletes pending entry and rejects`;
     case "ProbeHostDisconnect":
-      if (to.mode === "g01_verify_host") {
-        return to.disconnectLeftInFlight
-          ? "g01_verify_host host disconnects -> NO exit/error listener, pending hangs!"
-          : "g01_verify_host host disconnects (no exit/error listener installed)";
-      }
-      return to.mode === "g01_probe_host"
-        ? "g01_probe_host host disconnects -> fail() latches hostError and rejects all pending"
-        : "g01_settings_smoke socket closes -> fail() clears current pending (no disconnected latch)";
+      return to.disconnectLeftInFlight
+        ? `${to.mode} host disconnects -> pending request left hanging!`
+        : `${to.mode} host disconnects -> latches error, clears timers, rejects all pending`;
     case "SiteCopyClick":
-      return `copy click #${to.copyClicks} sets state=${to.copyDomState} and schedules 2400ms timer`;
+      return `copy click #${to.copyClicks} clears prior timer, sets state=${to.copyDomState}, arms 2400ms timer`;
     case "SiteCopyTimerFire":
       return to.copyTruncatedByStaleTimer
         ? "stale timer #1 fires and clears click #2 feedback prematurely!"
@@ -79,7 +74,9 @@ export const step = (action, _from, to) => {
       return "animation.finished settles -> removes animation from moving Set";
     case "SiteReduceMotionToggle":
       return to.rmMatches
-        ? "reduceMotion -> true: cancels moving animations (observer stays connected!)"
+        ? to.obsConnected
+          ? "reduceMotion -> true: observer stayed connected!"
+          : "reduceMotion -> true: disconnects observer and cancels moving animations"
         : "reduceMotion -> false: returns without rebuilding observer";
     case "Done":
       return "quiescent state";

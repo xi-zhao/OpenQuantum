@@ -16,7 +16,7 @@ This skill bundles three focused TLA+ models checking `STATE_LIFECYCLES.md` prot
 
 ## Sync Status and Coverage Record
 
-- **Last confirmed sync commit**: `a720a5f07a5fa0b3d9f31b8446083118e526ccd4`
+- **Last confirmed sync commit**: `9967eb9f985beedbb0009c79ab261b9307f5e1a7`
 - **Model 1 (`SettingsRecovery`, B01)**: [SettingsRecovery.tla](../../../verification/settings-credentials/SettingsRecovery.tla), [SettingsRecovery.cfg](../../../verification/settings-credentials/SettingsRecovery.cfg), [SettingsRecovery.view.mjs](../../../verification/settings-credentials/SettingsRecovery.view.mjs)
 - **Model 2 (`CustomConnections`, B03 + B04)**: [CustomConnections.tla](../../../verification/settings-credentials/CustomConnections.tla), [CustomConnections.cfg](../../../verification/settings-credentials/CustomConnections.cfg), [CustomConnections.view.mjs](../../../verification/settings-credentials/CustomConnections.view.mjs)
 - **Model 3 (`CredentialPermits`, B05 + B03 instance)**: [CredentialPermits.tla](../../../verification/settings-credentials/CredentialPermits.tla), [CredentialPermits.cfg](../../../verification/settings-credentials/CredentialPermits.cfg), [CredentialPermits.view.mjs](../../../verification/settings-credentials/CredentialPermits.view.mjs)
@@ -24,12 +24,12 @@ This skill bundles three focused TLA+ models checking `STATE_LIFECYCLES.md` prot
 
 ### Covered Files and Functions
 
-Run `git diff --name-only a720a5f07a5fa0b3d9f31b8446083118e526ccd4..HEAD` (plus `git status --short`). This check applies whenever a change touches any file below:
+Run `git diff --name-only 9967eb9f985beedbb0009c79ab261b9307f5e1a7..HEAD` (plus `git status --short`). This check applies whenever a change touches any file below:
 
 - [runtime/chatgpt/ui/settings-recovery.mjs](../../../runtime/chatgpt/ui/settings-recovery.mjs)
   - `isSettingsSave`, `sameConnectionDestination`, `settingsSaveMatches`, `SettingsSession` (`update`, `refresh`, `perform`, lines 1-81)
 - [src/settings/codex/application.mjs](../../../src/settings/codex/application.mjs)
-  - `Settings.command` (`revision` / `connectionInstance` / `connection.add` / `connection.update` / `connection.set` / `connection.tool.set` / `connection.remove` / `savedConnection` receipt, lines 292-382) and `Settings.inventory` (lines 384-395)
+  - `Settings.command` (`revision` / `connectionInstance` / `connection.add` / `connection.update` / `connection.set` / `connection.tool.set` / `connection.remove` / `savedConnection` receipt, lines 295-385) and `Settings.inventory` (lines 387-398)
 - [src/settings/codex/connections.mjs](../../../src/settings/codex/connections.mjs)
   - `Connections` (`bounded` `active <= 2`, `connect` under `withLock`, `closeClient`, `probeConnection`, `callConnection`, `close`, lines 25-111)
 - [src/settings/codex/credential-requests.mjs](../../../src/settings/codex/credential-requests.mjs)
@@ -68,12 +68,12 @@ Run `git diff --name-only a720a5f07a5fa0b3d9f31b8446083118e526ccd4..HEAD` (plus 
 3. **`NoWriteAfterClose`**: Once `window.close()` or `channel.close()` closes `requests`, in-flight submissions never write a credential to the OS store. (*Harm*: closing the Desktop app or credential window reports shutdown complete while an in-flight write still mutates the OS keychain afterward.)
 4. **`NoCrossInstanceTokenWrite`**: A standalone window permit never writes a token onto a replaced `connection.instance`. (*Harm*: an old credential window saves a token onto a newly edited connection destination.)
 
-## Baseline Result at Sync Commit `a720a5f0`
+## Baseline Result at Sync Commit `9967eb9f`
 
 - **`SettingsRecovery`**: **all 7 checks pass (`exit 0`)** across **373 distinct reachable states** (842 generated, depth 8, ~0s; `/statechart` draws an 8-state chart).
 - **`CustomConnections`**: **all 7 checks pass (`exit 0`)** across **10,690 distinct reachable states** (38,368 generated, depth 17, ~0s).
 - **`CredentialPermits`**: **all 6 checks pass (`exit 0`)** across **481 distinct reachable states** (1,461 generated, depth 9, ~0s; `/statechart` draws a 21-state, 32-arrow chart covering `TypeOK`, `NonceUsedAtMostOnce`, `NoExpiredWrite`, `NoWriteAfterClose`, `NoCrossInstanceTokenWrite`, and `NoDeadlock`).
-  - Commit `4af27d71` (PR #120) resolved the two `NoWriteAfterClose` races previously exposed at `3f0f0537` by exposing `requests.isClosed()`, checking `isClosed()` before entering `writeCredentialField()` in both `credential-channel.mjs` and `credential-bridge.mjs`, and re-checking `isClosed()` and `session.expires` inside `withLock(settings.file)` both on lock entry and immediately before `saveServiceValues()`. Covered files are unchanged from `4af27d71` through `a720a5f0`.
+  - Commit `4af27d71` (PR #120) resolved the two `NoWriteAfterClose` races previously exposed at `3f0f0537` by exposing `requests.isClosed()`, checking `isClosed()` before entering `writeCredentialField()` in both `credential-channel.mjs` and `credential-bridge.mjs`, and re-checking `isClosed()` and `session.expires` inside `withLock(settings.file)` both on lock entry and immediately before `saveServiceValues()`. Covered files are unchanged from `4af27d71` through `9967eb9f`.
 
 ## How to Run
 

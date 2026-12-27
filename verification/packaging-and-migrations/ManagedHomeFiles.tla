@@ -69,6 +69,7 @@ VARIABLES
   stateFileExists,
   diskF1,
   recF1,
+  recDefF1,
   legacyF1,
   diskF2,
   candF1,
@@ -97,7 +98,7 @@ VARIABLES
 
 vars == <<
   mode, runs, userOps, crashes,
-  hPc, stateFileExists, diskF1, recF1, legacyF1, diskF2, candF1,
+  hPc, stateFileExists, diskF1, recF1, recDefF1, legacyF1, diskF2, candF1,
   targetVer, planF1, planNextRecF1, planMigrateF2,
   userDeletedF1, userEditOverwritten, userDeletionResurrected,
   claimedUserFile, partialWriteOnReject,
@@ -107,7 +108,7 @@ vars == <<
 >>
 
 HomeVars == <<
-  hPc, stateFileExists, diskF1, recF1, legacyF1, diskF2, candF1,
+  hPc, stateFileExists, diskF1, recF1, recDefF1, legacyF1, diskF2, candF1,
   targetVer, planF1, planNextRecF1, planMigrateF2,
   userDeletedF1, userEditOverwritten, userDeletionResurrected,
   claimedUserFile, partialWriteOnReject
@@ -142,6 +143,7 @@ InitHome ==
        \* Track whether initial state already represents an intentional deletion of a previously managed file
        /\ userDeletedF1 = (d1 = "absent" /\ ((sf /\ r1 # "none") \/ (~sf /\ leg # "none")))
   /\ candF1 = "none"
+  /\ recDefF1 = IF stateFileExists THEN recF1 ELSE "none"
   /\ targetVer = "v1"
   /\ planF1 = "none"
   /\ planNextRecF1 = "none"
@@ -185,9 +187,11 @@ InitOverlay ==
   /\ stateFileExists = FALSE
   /\ diskF1 = "absent"
   /\ recF1 = "none"
+  /\ recDefF1 = "none"
   /\ legacyF1 = "none"
   /\ diskF2 = "v1"
   /\ candF1 = "none"
+  /\ recDefF1 = IF stateFileExists THEN recF1 ELSE "none"
   /\ targetVer = "v1"
   /\ planF1 = "none"
   /\ planNextRecF1 = "none"
@@ -228,9 +232,9 @@ HomeValidateAndPlan(ver) ==
             \* L32-35: current exists and matches new default -> record ownership, no write
             /\ planF1' = "adopt_match"
             /\ planNextRecF1' = ver
-          ELSE IF (diskF1 # "absent" /\ diskF1 # effectivePrev /\ diskF1 # legacyF1)
+          ELSE IF (diskF1 # "absent" /\ diskF1 # effectivePrev /\ diskF1 # (IF stateFileExists THEN recDefF1 ELSE "none") /\ diskF1 # legacyF1)
                   \/ (diskF1 = "absent" /\ effectivePrev # "none") THEN
-            \* L36-42: user-modified OR user-deleted managed file -> preserve & emit candidate default
+            \* L36-42: user-modified (not matching files, defaults, or legacy) OR user-deleted managed file -> preserve & emit candidate default
             /\ planF1' = "preserve_candidate"
             /\ planNextRecF1' = effectivePrev
           ELSE
@@ -241,7 +245,7 @@ HomeValidateAndPlan(ver) ==
        /\ UNCHANGED runs
   /\ UNCHANGED <<
        mode, userOps, crashes,
-       stateFileExists, diskF1, recF1, legacyF1, diskF2, candF1,
+       stateFileExists, diskF1, recF1, recDefF1, legacyF1, diskF2, candF1,
        userDeletedF1, userEditOverwritten, userDeletionResurrected,
        claimedUserFile, partialWriteOnReject,
        OverlayVars
@@ -266,7 +270,7 @@ HomeWriteTargets ==
   /\ hPc' = "writing_state"
   /\ UNCHANGED <<
        mode, runs, userOps, crashes,
-       stateFileExists, recF1, legacyF1,
+       stateFileExists, recF1, recDefF1, legacyF1,
        targetVer, planF1, planNextRecF1, planMigrateF2,
        userDeletedF1, claimedUserFile,
        OverlayVars
@@ -282,7 +286,7 @@ HomeCrashBeforeState ==
   /\ hPc' = "idle"
   /\ UNCHANGED <<
        mode, userOps,
-       stateFileExists, diskF1, recF1, legacyF1, diskF2, candF1,
+       stateFileExists, diskF1, recF1, recDefF1, legacyF1, diskF2, candF1,
        targetVer, planF1, planNextRecF1, planMigrateF2,
        userDeletedF1, userEditOverwritten, userDeletionResurrected,
        claimedUserFile, partialWriteOnReject,
@@ -295,6 +299,7 @@ HomeWriteStateFile ==
   /\ hPc = "writing_state"
   /\ claimedUserFile' = (claimedUserFile \/ (diskF1 = "user_custom" /\ planNextRecF1 = "user_custom"))
   /\ recF1' = planNextRecF1
+  /\ recDefF1' = targetVer
   /\ stateFileExists' = TRUE
   /\ runs' = runs + 1
   /\ hPc' = "idle"
@@ -318,7 +323,7 @@ HomeUserEditF1 ==
   /\ userOps' = userOps + 1
   /\ UNCHANGED <<
        mode, runs, crashes,
-       hPc, stateFileExists, recF1, legacyF1, diskF2, candF1,
+       hPc, stateFileExists, recF1, recDefF1, legacyF1, diskF2, candF1,
        targetVer, planF1, planNextRecF1, planMigrateF2,
        userEditOverwritten, userDeletionResurrected,
        claimedUserFile, partialWriteOnReject,
@@ -337,7 +342,27 @@ HomeUserDeleteF1 ==
   /\ userOps' = userOps + 1
   /\ UNCHANGED <<
        mode, runs, crashes,
-       hPc, stateFileExists, recF1, legacyF1, diskF2, candF1,
+       hPc, stateFileExists, recF1, recDefF1, legacyF1, diskF2, candF1,
+       targetVer, planF1, planNextRecF1, planMigrateF2,
+       userEditOverwritten, userDeletionResurrected,
+       claimedUserFile, partialWriteOnReject,
+       OverlayVars
+     >>
+
+\* User explicitly reconciles a preserved file by copying the staged .openquantum-defaults candidate
+HomeUserReconcileF1 ==
+  /\ mode = "managed_home"
+  /\ hPc = "idle"
+  /\ userOps < MaxUserOps
+  /\ candF1 # "none"
+  /\ diskF1 # candF1
+  /\ diskF1 # "symlink"
+  /\ diskF1' = candF1
+  /\ userDeletedF1' = FALSE
+  /\ userOps' = userOps + 1
+  /\ UNCHANGED <<
+       mode, runs, crashes,
+       hPc, stateFileExists, recF1, recDefF1, legacyF1, diskF2, candF1,
        targetVer, planF1, planNextRecF1, planMigrateF2,
        userEditOverwritten, userDeletionResurrected,
        claimedUserFile, partialWriteOnReject,
@@ -479,6 +504,7 @@ Next ==
   \/ HomeWriteStateFile
   \/ HomeUserEditF1
   \/ HomeUserDeleteF1
+  \/ HomeUserReconcileF1
   \/ \E v \in OvVers : OverlayPrecheck(v)
   \/ OverlayWriteU1
   \/ OverlayWriteA1
@@ -503,6 +529,7 @@ TypeOK ==
   /\ stateFileExists \in BOOLEAN
   /\ diskF1 \in DiskF1Vals
   /\ recF1 \in RecF1Vals
+  /\ recDefF1 \in RecF1Vals
   /\ legacyF1 \in {"none", "v0_legacy"}
   /\ diskF2 \in DiskF2Vals
   /\ candF1 \in CandF1Vals

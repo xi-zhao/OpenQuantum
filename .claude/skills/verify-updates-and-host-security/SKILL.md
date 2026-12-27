@@ -19,7 +19,7 @@ This skill bundles three focused TLA+ models checking `STATE_LIFECYCLES.md` prot
 
 ## Sync Status and Coverage Record
 
-- **Last confirmed sync commit**: `33949d264ad35eed83dc4aa8ce2999a71a91add7` (`33949d26`)
+- **Last confirmed sync commit**: `9967eb9f985beedbb0009c79ab261b9307f5e1a7`
 - **Model 1 (`ReleaseUpdates`, D01 + D02 + D03)**: [ReleaseUpdates.tla](../../../verification/updates-and-host-security/ReleaseUpdates.tla), [ReleaseUpdates.cfg](../../../verification/updates-and-host-security/ReleaseUpdates.cfg), [ReleaseUpdates.view.mjs](../../../verification/updates-and-host-security/ReleaseUpdates.view.mjs)
 - **Model 2 (`BrowserAuth`, L08)**: [BrowserAuth.tla](../../../verification/updates-and-host-security/BrowserAuth.tla), [BrowserAuth.cfg](../../../verification/updates-and-host-security/BrowserAuth.cfg), [BrowserAuth.view.mjs](../../../verification/updates-and-host-security/BrowserAuth.view.mjs)
 - **Model 3 (`HostExtensionOwnership`, L09 + L10)**: [HostExtensionOwnership.tla](../../../verification/updates-and-host-security/HostExtensionOwnership.tla), [HostExtensionOwnership.cfg](../../../verification/updates-and-host-security/HostExtensionOwnership.cfg), [HostExtensionOwnership.view.mjs](../../../verification/updates-and-host-security/HostExtensionOwnership.view.mjs)
@@ -27,12 +27,12 @@ This skill bundles three focused TLA+ models checking `STATE_LIFECYCLES.md` prot
 
 ### Covered Files and Functions
 
-Run `git diff --name-only 33949d264ad35eed83dc4aa8ce2999a71a91add7..HEAD` (plus `git status --short`). This check applies whenever a change touches any file below:
+Run `git diff --name-only 9967eb9f985beedbb0009c79ab261b9307f5e1a7..HEAD` (plus `git status --short`). This check applies whenever a change touches any file below:
 
 - [src/updates/service.mjs](../../../src/updates/service.mjs)
-  - `releaseStatus` (lines 10-13), `createUpdateService` state/`enqueue`/`publish`/`persist`/`snapshot` (lines 16-71), `check` (lines 73-99), `dispatch` (lines 101-139), `checkFromDesktop`/`start`/`dispose` (lines 141-158)
+  - `releaseStatus` (lines 11-14), `createUpdateService` state/`claimOnComplete`/`enqueue`/`publish`/`persist`/`snapshot` (lines 17-73), `runCheck`/`check` (lines 75-114), `dispatch` (lines 116-158), `checkFromDesktop`/`start`/`dispose` (lines 160-177)
 - [runtime/openquantum/web-updates/client.js](../../../runtime/openquantum/web-updates/client.js)
-  - `apply` (`emit`, `accept`, `request`, `action`, `poll`, effect cleanup, lines 19-60 and 109-120)
+  - `apply` (`emit`, `accept` with `retiredInstances` + `acceptedSeq`, `request`, `action`, `poll`, effect cleanup, lines 19-79 and 128-139)
 - [packages/openquantum-web-security/browser-auth.mjs](../../../packages/openquantum-web-security/browser-auth.mjs)
   - `PROCESS_LAUNCH_TOKENS` / `processLaunchToken` (lines 12, 24-30), `requestAuthority`, `tokenMatches`, `cookieName`, `cookieValue`, `sessionCookie`, `encodeCookie`, `decodeCookie`, `cleanRoot` (lines 37-104), `BrowserAuth` (`constructor`, `authenticatedUrl`, `authorizeIndex`, `isAuthenticated`, `writeUnauthorized`, lines 106-200)
 - [packages/openquantum-web-security/index.mjs](../../../packages/openquantum-web-security/index.mjs)
@@ -77,19 +77,13 @@ Run `git diff --name-only 33949d264ad35eed83dc4aa8ce2999a71a91add7..HEAD` (plus 
 6. **`HintNoMountAfterDispose`**: `showModelSetupHint` (`web-branding/client.js:123-189`) unmounts any hint on scope disposal and ignores late async `models`/`providers` responses arriving after disposal. (*Harm*: a late RPC remounts the empty-model hint into a disposed conversation slot.)
 7. **`HintGenerationAndCatalogIntegrity`**: Stale generation responses (`request !== generation`) never overwrite newer state or post-`connection/reset` state; `removeHint ??= ...` keeps at most one slot registration; non-empty catalogs, active providers, catalog failures, or RPC errors always hide the hint so the native selector remains visible. (*Harm*: an older empty response hides a newly configured model selector, or duplicate hints stack in the composer.)
 
-## Baseline Result at Sync Commit `33949d26`
+## Baseline Result at Sync Commit `9967eb9f`
 
-- **`ReleaseUpdates`**: **2 real product bugs exposed (`exit 1`)**; all other **8 invariants + `NoDeadlock` pass (`exit 0`)** across **26,384 distinct reachable states** (110,174 generated, depth 27, ~0s; `/statechart` draws both shortest bug paths in a 10-state, 11-arrow chart).
-  1. **Bug 1 (`ManualCheckSuppressesAutoReminder`, D02 — `src/updates/service.mjs:88-97, 106-110`)**:
-     - *TLC*: violated at depth 7 (497 distinct states, 1,090 generated, ~0s; `/statechart` 6-step path).
-     - *Root cause*: `dispatch({ action: "check" })` runs `check({ manual: true }).then(async () => { await dispatch({ action: "claim" }); return snapshot(); })`. Inside `check()`, `enqueue()` updates `state.release` and `status = "available"` and awaits `persist()` (`mkdir` + `writeFileAtomic`) *before* `pending` settles and before the trailing `dispatch({ action: "claim" })` is even enqueued. Meanwhile `snapshot().notify` is already `true` (even while `checking: true`). A concurrent background poll (`web-updates/client.js:51-56`) observing `notify: true` enqueues `dispatch({ action: "claim" })` ahead of the manual check's trailing `.then(...)` and wins `claimed: true`.
-     - *Verified on real JS*: replayed directly on `createUpdateService` (`src/updates/service.mjs`): mid-persist snapshot returned `{ status: "available", checking: true, notify: true }`, and concurrent `service.dispatch({ action: "claim" })` resolved with `{ claimed: true }` before `dispatch({ action: "check" })` ran its trailing claim.
-     - *Harm*: pops a duplicate automatic update banner while the user is already viewing the manual check result.
-  2. **Bug 2 (`ClientRejectsStaleRetiredInstance`, D03 — `runtime/openquantum/web-updates/client.js:29-32, 42-59`)**:
-     - *TLC*: violated at depth 6 (388 distinct states, 825 generated, ~0s; `/statechart` 5-step path).
-     - *Root cause*: `poll()` (`polling` guard only) and `action()` (`busy` guard only) run concurrently, and `accept(snapshot)` checks `if (!state.snapshot || state.snapshot.instanceId !== snapshot.instanceId || snapshot.revision >= state.snapshot.revision) emit({ snapshot })`. Because `instanceId` is an unordered UUID and `accept` accepts *any* `instanceId` different from `state.snapshot.instanceId` without tracking retired instances or request order, a delayed `poll()` response from a retired Host `inst-1` arriving after an `action()` response from restarted Host `inst-2` passes `inst-2 !== inst-1` and overwrites `state.snapshot` back to `inst-1`.
-     - *Verified on real JS*: replayed directly on `runtime/openquantum/web-updates/client.js`: after `action({ action: "check" })` updated the UI to `OpenQuantum 0.5.0 / current` (`inst-2`), delivering the earlier in-flight `poll()` response (`inst-1`) reverted the rendered panel back to `OpenQuantum 0.4.0 / available`.
-     - *Harm*: reverts the update panel to dead-process version/status metadata after a Host restart or upgrade, causing UI flicker and stale-version command errors until the next poll.
+All **3 models** pass (`exit 0`) with **zero invariant violations** and **`NoDeadlock`**:
+
+- **`ReleaseUpdates`**: **all 10 invariants (`TypeOK` + 9 safety invariants) + `NoDeadlock` pass (`exit 0`)** across **16,814 distinct reachable states** (71,632 generated, depth 23, ~0s; `/statechart` verifies all rules and exits `0`).
+  - *Resolved Bug 1 (`ManualCheckSuppressesAutoReminder`, D02 — `src/updates/service.mjs:46, 75-130`)*: `runCheck({ manual, claim })` tracks `claimOnComplete` (upgraded even when `dispatch({ action: "check" })` coalesces onto an in-flight automatic `pending` fetch). Inside `enqueue()`, `state.notifiedVersion = state.release.version` is committed atomically BEFORE `await persist()` (and re-checked after `await persist()` inside the same `enqueue()` turn for mid-persist coalescing), so `snapshot().notify` is never exposed as `true` to a racing background poll. `dispatch({ action: "check" })` returns the `pending` promise directly when a fetch ran/joined and keeps the trailing `dispatch({ action: "claim" })` fallback only for cooldown/non-fetch calls.
+  - *Resolved Bug 2 (`ClientRejectsStaleRetiredInstance`, D03 — `runtime/openquantum/web-updates/client.js:27-79`)*: tracks `retiredInstances`, `nextRequestSeq`, and `acceptedSeq`. `accept(snapshot, seq)` rejects responses from retired instances and cross-instance responses with `seq < acceptedSeq` (retiring the older instance, including when `inst-2` arrives before an initial delayed `inst-1` poll), while still allowing same-instance higher-revision responses. `request()` returns `null` on rejected snapshots and `poll()` exits early without updating `desktopCheck`, opening the panel, or sending `claim`.
 - **`BrowserAuth`**: **all 7 invariants + `NoDeadlock` pass (`exit 0`)** across **418 distinct reachable states** (69,672 generated, depth 7, ~0s; `/statechart` draws a 78-state, 402-arrow chart).
 - **`HostExtensionOwnership`**: **all 8 invariants + `NoDeadlock` pass (`exit 0`)** across **95 distinct reachable states** (407 generated, depth 7, ~0s; `/statechart` draws a 41-state, 89-arrow chart).
 
@@ -104,7 +98,7 @@ Run `git diff --name-only 33949d264ad35eed83dc4aa8ce2999a71a91add7..HEAD` (plus 
    node verification/updates-and-host-security/check.mjs --model host
    node verification/updates-and-host-security/check.mjs --model all
    ```
-   Check specific invariants (for example, checking the 8 passing invariants of `ReleaseUpdates` or isolating one failing invariant):
+   Check specific invariants (for example, isolating a single invariant during mutation checks):
    ```sh
    node verification/updates-and-host-security/check.mjs --model updates --invariant ManualCheckSuppressesAutoReminder
    node verification/updates-and-host-security/check.mjs --model updates --invariant ClientRejectsStaleRetiredInstance
@@ -122,12 +116,12 @@ Run `git diff --name-only 33949d264ad35eed83dc4aa8ce2999a71a91add7..HEAD` (plus 
 2. **Rerun TLC and inspect with `/statechart`.**
 3. **Tell a real bug from a modeling error:** Replay every trace step on real `createUpdateService`, `web-updates/client.js`, `BrowserAuth`/`protectWebServer`, `installDesktopPresentation`, `cc-connect/ready.mjs`, or `showModelSetupHint` in a scratch script before treating a failure as a product bug. Never weaken an honest invariant to mask a real code race.
 4. **Confirm every passing invariant can still fail:** Temporarily break a guarded step in a scratch copy (such as dropping `cookieSecret = activeSecret` in `BrowserAuth`, removing `currentFn = "w1"` or `g # hintGen` in `HostExtensionOwnership`, or removing `~pending` coalescing / `ver # release` checks in `ReleaseUpdates`) via `check.mjs --model <key> --spec <tmp> --invariant <inv>` and confirm TLC catches it (`exit 1`), then clean up the scratch copy.
-5. **Advance the sync commit only after verification matches the updated code.** When both `ReleaseUpdates` bugs are fixed in product code, update `ReleaseUpdates.tla` from the fixed implementation, confirm `--model all` exits `0`, and record the new sync commit.
+5. **Advance the sync commit only after verification matches the updated code.** Confirm `--model all` exits `0`, then record the new sync commit.
 
 ## Scope, Bounds, and What Is Not Covered
 
 - **Bounds**:
-  - `ReleaseUpdates`: mode-split into `"service"` (D01+D02: `MaxChecks = 2`, installed `"v0"`, feed outcomes `{"v0", "v1", "v2", "not_found", "error"}`, coalescing, read-only persist rollback, manual check vs background poll claim, `dispose()` drain) and `"client"` (D03: `MaxRev = 2`, `MaxClientSends = 3`, Host restart `1 -> 2`, concurrent `poll()` + `action()` delivery, client disposal) — 26,384 distinct reachable states.
+  - `ReleaseUpdates`: mode-split into `"service"` (D01+D02: `MaxChecks = 2`, installed `"v0"`, feed outcomes `{"v0", "v1", "v2", "not_found", "error"}`, coalescing including manual upgrade onto automatic fetch, atomic `claimOnComplete` before/after persist, cooldown fallback claim, read-only persist rollback, manual check vs background poll claim, `dispose()` drain) and `"client"` (D03: `MaxRev = 2`, `MaxClientSends = 3`, Host restart `1 -> 2`, `retiredInstances` + request sequence ordering, concurrent `poll()` + `action()` delivery, client disposal) — 16,814 distinct reachable states.
   - `BrowserAuth`: 2 authorities (`"a1"`, `"a2"`), activation secret rotation `1 -> 2`, process restart `1 -> 2`, discrete clock `now \in 0..2` (`MaxAge = 1`, expiry advance + backward skew), cookie tampering, and full HTTP/WS request matrix — 418 distinct reachable states.
   - `HostExtensionOwnership`: subsystem-split into `"wrapper"` (base + 2 wrappers `w1`/`w2` in LIFO and out-of-order disposal + `setImmediate`/`loader.await()` readiness log), `"acp"` (Stage 1 model adapter wait + Stage 2 Tool subtree poll/await + timeouts/failures), and `"hint"` (up to 3 concurrent generations + `connection/reset` + scope disposal) — 95 distinct reachable states.
 - **Assumptions**:

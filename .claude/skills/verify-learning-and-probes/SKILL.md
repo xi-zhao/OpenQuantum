@@ -19,7 +19,7 @@ This skill bundles four focused TLA+ models checking `STATE_LIFECYCLES.md` proto
 
 ## Sync Status and Coverage Record
 
-- **Last confirmed sync commit**: `33949d264ad35eed83dc4aa8ce2999a71a91add7` (`33949d26`)
+- **Last confirmed sync commit**: `9967eb9f985beedbb0009c79ab261b9307f5e1a7`
 - **Model 1 (`LearningGenerationAndGateway`, L01 + L05)**: [LearningGenerationAndGateway.tla](../../../verification/learning-and-probes/LearningGenerationAndGateway.tla), [LearningGenerationAndGateway.cfg](../../../verification/learning-and-probes/LearningGenerationAndGateway.cfg), [LearningGenerationAndGateway.view.mjs](../../../verification/learning-and-probes/LearningGenerationAndGateway.view.mjs)
 - **Model 2 (`LearningLibraryMigration`, L02)**: [LearningLibraryMigration.tla](../../../verification/learning-and-probes/LearningLibraryMigration.tla), [LearningLibraryMigration.cfg](../../../verification/learning-and-probes/LearningLibraryMigration.cfg), [LearningLibraryMigration.view.mjs](../../../verification/learning-and-probes/LearningLibraryMigration.view.mjs)
 - **Model 3 (`LearningServiceAndBridge`, L03 + L04 + L07 + L11)**: [LearningServiceAndBridge.tla](../../../verification/learning-and-probes/LearningServiceAndBridge.tla), [LearningServiceAndBridge.cfg](../../../verification/learning-and-probes/LearningServiceAndBridge.cfg), [LearningServiceAndBridge.view.mjs](../../../verification/learning-and-probes/LearningServiceAndBridge.view.mjs)
@@ -28,7 +28,7 @@ This skill bundles four focused TLA+ models checking `STATE_LIFECYCLES.md` proto
 
 ### Covered Files and Functions
 
-Run `git diff --name-only 33949d264ad35eed83dc4aa8ce2999a71a91add7..HEAD` (plus `git status --short`). This check applies whenever a change touches any file below:
+Run `git diff --name-only 9967eb9f985beedbb0009c79ab261b9307f5e1a7..HEAD` (plus `git status --short`). This check applies whenever a change touches any file below:
 
 - **L01 + L05 (`LearningGenerationAndGateway`)**
   - [src/learning/application.mjs](../../../src/learning/application.mjs)
@@ -43,10 +43,10 @@ Run `git diff --name-only 33949d264ad35eed83dc4aa8ce2999a71a91add7..HEAD` (plus 
   - [src/learning/library-migration.mjs](../../../src/learning/library-migration.mjs)
     - `migrateLearningLibrary` (resumable `copying`/`done` session markers, record prefix verification, sequential `expectedLastSeq`, completed `migrated` Set marker, lines 5-35) and `migrateLearningFolders` (recovery snapshot with `targetId`, partial/full delete anti-resurrection, user-moved membership preservation, lines 41-61)
   - [runtime/openquantum/openmaic-ui/bridge.tsx](../../../runtime/openquantum/openmaic-ui/bridge.tsx)
-    - `importCourse` (`loadStageData`, `saveStageData(..., stageDeletionEpoch(course.id))`, lines 41-49) and `syncQuantumLibrary` (`navigator.locks` around `migrateBrowserLibrary` followed outside the lock by `request('library')` and `importedKey` loop, lines 50-77)
+    - `importCourse` (`loadStageData`, `saveStageData(..., stageDeletionEpoch(course.id))`, lines 41-49) and `syncBrowserAndHarnessLibrary` / `syncQuantumLibrary` (`navigator.locks` wrapping both `migrateBrowserLibrary` and the Harness `request('library')` + per-course fresh `localStorage[importedKey]` `readImportedIds()` / `recordImportedId()` loop, with fallback when `navigator.locks` is unavailable, lines 50-92)
 - **L03 + L04 + L07 + L11 (`LearningServiceAndBridge`)**
   - [src/learning/ui-service.mjs](../../../src/learning/ui-service.mjs)
-    - `createLearningUiService` (`reapAppGroup`, `stopApp`, `closeServices`, read-only `status`, `dispose`, `open`, lines 83-238)
+    - `createLearningUiService` (`reapAppGroup`, `stopApp`, `closeServices`, read-only `status`, `dispose`, `open` with post-status / post-`prepareLearningData` / post-`waitForLearningUi` `if (stopped)` guards preventing async resurrection, lines 83-246)
   - [src/learning/ui-worker.mjs](../../../src/learning/ui-worker.mjs)
     - supervisor `terminate`, `report`, `stop`, `app-started`/`app-stopped` IPC, exit SIGKILL escalation, and stdio close (lines 6-60)
   - [src/learning/database-service.mjs](../../../src/learning/database-service.mjs)
@@ -69,11 +69,11 @@ Run `git diff --name-only 33949d264ad35eed83dc4aa8ce2999a71a91add7..HEAD` (plus 
   - [scripts/probe-codex-host.mjs](../../../scripts/probe-codex-host.mjs)
     - `probeHostPlugin` (`pending` Map, `hostError` latch, `fail`, `call`, timeout cleanup, lines 8-52)
   - [scripts/verify-codex-plugin-host.mjs](../../../scripts/verify-codex-plugin-host.mjs)
-    - `skills` (`pending` Map, response handler, `call` timeout and disconnect handling, lines 20-77)
+    - `createHostRpcClient` (`pending` Map, `hostError` latch, `failAll` wired to child `error`/`exit` and `stdin` `error`, response handler, timeout `pending.delete(id)` cleanup, post-disconnect immediate rejection, lines 13-66)
   - [scripts/lib/desktop-settings-smoke.mjs](../../../scripts/lib/desktop-settings-smoke.mjs)
-    - `verifyDesktopSettingsScrolling` (`pending` Map, `fail`, `command`, WebSocket close cleanup, lines 9-30, 89-94)
+    - `createCdpClient` / `verifyDesktopSettingsScrolling` (`pending` Map, `closedError` latch in `fail`, `command` immediate rejection after disconnect or non-OPEN `readyState`, WebSocket close/error cleanup, lines 4-46, 110-120)
   - [site/main.mjs](../../../site/main.mjs)
-    - copy feedback timer (lines 39-59), `moving` Set animation cleanup (lines 72-79), `IntersectionObserver` setup (lines 81-101), and `reduceMotion` `change` listener (lines 123-128)
+    - copy feedback `copyTimers` WeakMap clearing prior 2400ms timer (lines 39-67), `moving` Set animation cleanup (lines 80-87), hoisted `let observer = null` `IntersectionObserver` setup (lines 89-110), and `reduceMotion` `change` listener calling `observer?.disconnect(); observer = null;` (lines 131-139)
 
 ## Properties Checked
 
@@ -128,23 +128,20 @@ Run `git diff --name-only 33949d264ad35eed83dc4aa8ce2999a71a91add7..HEAD` (plus 
 8. **`CopyFeedbackNotTruncatedByStaleTimer`** (G02): Clicking a `[data-copy]` button again within 2400ms does not let the earlier click's timer prematurely clear the active feedback state. (*Harm*: second click's "Copied" feedback flashes and disappears early.)
 9. **`ReduceMotionDisconnectsObserver`** (G02): Toggling `prefers-reduced-motion` to `true` disconnects the `IntersectionObserver` (while intentionally not rebuilding it on `true -> false` if initially loaded with `reduceMotion = true`). (*Harm*: observer keeps firing on scroll and unobserving targets during reduced motion; also drifts from `STATE_LIFECYCLES.md` G02.)
 
-## Baseline Result at Sync Commit `33949d26`
+## Baseline Result at Sync Commit `9967eb9f`
+
+All 7 real bugs previously exposed at baseline commit `33949d26` (L02 `DeletedCourseNeverResurrected`, L03 `DisposePreventsAsyncResurrection`, G01 `HostDisconnectRejectsPending` / `TimeoutClearsPendingAndTimer` / `PostDisconnectCallRejectsImmediately`, G02 `CopyFeedbackNotTruncatedByStaleTimer` / `ReduceMotionDisconnectsObserver`) have been fixed in product code, covered by deterministic regression tests, and verified with TLC + `/statechart` + mutation checks:
 
 - **`LearningGenerationAndGateway` (L01 + L05)**: **all 12 checks pass (`exit 0`)** across **2,901 distinct reachable states** (8,502 generated, depth 14, ~0s; `/statechart` exit 0, exceeds 500-state chart budget so prints full passing rule summary).
-- **`LearningLibraryMigration` (L02)**: **1 real bug exposed (`exit 1`)** across **104 distinct reachable states** (195 generated, depth 11, ~0s; `/statechart` draws 52 states and 86 arrows). All 8 other invariants + `NoDeadlock` pass; **`DeletedCourseNeverResurrected` fails** (9-step trace):
-  - **Code**: `runtime/openquantum/openmaic-ui/bridge.tsx:68-76` runs the Harness course import loop (`request('library')` -> `localStorage.getItem(importedKey)` -> `await importCourse(course)` -> `localStorage.setItem(importedKey)`) **outside** `navigator.locks.request('openquantum-library-migration', migrateBrowserLibrary)`, while `let syncing` (L50) is per-tab.
-  - **Trace (reproduced on real `bridge.tsx` with esbuild + Node 24)**: Tab 1 and Tab 2 both finish `navigator.locks`, fetch `[c1]`, and read `importedKey = []` -> Tab 1 imports `c1` and writes `importedKey = ["c1"]` -> User deletes `c1` (bumping `stageDeletionEpoch('c1')`) -> Tab 2 checks its stale in-memory `imported` Set (`false`), sees `loadStageData('c1') === null` (L43), reads current `stageDeletionEpoch('c1')` (L46, after deletion), and calls `saveStageData(...)` -> **resurrects deleted course `c1`**!
-  - **Harm**: A user-deleted classroom silently reappears when two embedded tabs overlap on startup sync.
-- **`LearningServiceAndBridge` (L03 + L04 + L07 + L11)**: **1 real bug exposed (`exit 1`)** across **606 distinct reachable states** (2,041 generated, depth 22, ~0s; `/statechart` draws 8-state, 7-arrow bug path). All 12 other invariants + `NoDeadlock` pass; **`DisposePreventsAsyncResurrection` fails** (7-step trace):
-  - **Code**: `src/learning/ui-service.mjs:229-231` has no `if (stopped)` check after `await waitForLearningUi(...)` (unlike L161, L169, L171).
-  - **Trace (reproduced on real `createLearningUiService` with esbuild + Node 24)**: `open()` reaches `await waitForLearningUi(...)` (L229) -> readiness resolves and queues L230 -> `dispose()` runs synchronously (`stopped = true`, aborts `startup`, sends `SIGTERM` to worker, disposes both `database` and `gateway`) -> L230 resumes without checking `if (stopped)` -> sets `descriptor` and resolves `open()` with `{ url: "http://localhost:3037/" }` on an already-disposed service! (Note: L162-167 also awaits `verifyUiInstallation` / `mkdir` / `prepareLearningData` before `createLearningDatabase` without re-checking `if (stopped)`, causing a wasted Postgres start that L169 then disposes.)
-  - **Harm**: `open-ui` returns HTTP 200 with a dead service URL while shutdown has already torn down the database, gateway, and worker.
-- **`ProbeAndSiteLifecycle` (G01 + G02)**: **5 real findings exposed (`exit 1`)** across **794 distinct reachable states** (2,584 generated, depth 11, ~0s; `/statechart` draws 11-state, 9-arrow bug paths). `scripts/probe-codex-host.mjs` passes all 4 G01 invariants, and `ResponseClearsPendingAndTimer`, `AnimationSetDrainsAfterFinishOrCancel`, `NoAnimationStartedWhileReducedMotion`, `ReduceMotionCancelsActiveAnimations`, and `NoDeadlock` all pass. Failing invariants:
-  - **`HostDisconnectRejectsPending` (2-step trace)** — `scripts/verify-codex-plugin-host.mjs:20-34`: no `child.on("exit")` / `child.on("error")` / `child.stdin.on("error")` handler rejects `pending` on child crash, hanging active calls until 20-60s timeout.
-  - **`TimeoutClearsPendingAndTimer` (2-step trace)** — `scripts/verify-codex-plugin-host.mjs:32`: timeout callback `setTimeout(() => reject(...), timeoutMs)` omits `pending.delete(id)`, leaking timed-out entries in `pending`.
-  - **`PostDisconnectCallRejectsImmediately` (2-step trace)** — `scripts/lib/desktop-settings-smoke.mjs:19-28` (and `scripts/verify-codex-plugin-host.mjs:30-34`): `fail()` clears currently pending entries on WebSocket `error`/`close` without latching a `disconnected` flag; calling `command()` afterward invokes `socket.send()` on a `CLOSED` Node 24 WebSocket (which does NOT throw), inserting a hanging entry into `pending` for 15s.
-  - **`CopyFeedbackNotTruncatedByStaleTimer` (3-step trace)** — `site/main.mjs:57`: `setTimeout(...)` handle is discarded without `clearTimeout`, so a second click within 2400ms has its feedback cleared early when click 1's timer fires.
-  - **`ReduceMotionDisconnectsObserver` (1-step trace)** — `site/main.mjs:81-101, 123-128`: `const observer` is block-scoped inside `if (!reduceMotion.matches)` and is never disconnected in `reduceMotion`'s `change` listener (contrary to `STATE_LIFECYCLES.md` G02's description; `move()` still prevents animations while `reduceMotion.matches === true`, and `true -> false` non-rebuild when initially `true` is intentionally preserved).
+- **`LearningLibraryMigration` (L02)**: **all 10 checks pass (`exit 0`)** across **78 distinct reachable states** (150 generated, depth 10, ~0s; `/statechart` exit 0, draws 41 states and 60 arrows).
+  - **Fix**: `runtime/openquantum/openmaic-ui/bridge.tsx` now runs both `migrateBrowserLibrary()` and the Harness course import loop inside `navigator.locks.request('openquantum-library-migration', syncBrowserAndHarnessLibrary)` (with lockless fallback), freshly re-reading `localStorage[importedKey]` before each course and merging/persisting immediately via `recordImportedId(course.id)`.
+- **`LearningServiceAndBridge` (L03 + L04 + L07 + L11)**: **all 14 checks pass (`exit 0`)** across **409 distinct reachable states** (1,362 generated, depth 22, ~0s; `/statechart` exit 0, draws 108 states and 211 arrows).
+  - **Fix**: `src/learning/ui-service.mjs` now checks `if (stopped || readiness.signal.aborted)` right after `await waitForLearningUi(...)` (stopping the app, awaiting `closeServices(owned)`, and throwing without publishing `descriptor`), plus `if (stopped)` after `prepareLearningData(...)` and `!stopped` after `await status(parentOrigin)`.
+- **`ProbeAndSiteLifecycle` (G01 + G02)**: **all 11 checks pass (`exit 0`)** across **497 distinct reachable states** (1,694 generated, depth 10, ~0s; `/statechart` exit 0, draws 81 states and 204 arrows).
+  - **Fixes**:
+    - `scripts/verify-codex-plugin-host.mjs`: extracted `createHostRpcClient` latching `hostError` via `failAll` wired to child `error`/`exit` and `child.stdin` `error`, deleting `pending` entries in the timeout callback before rejecting, and immediately rejecting post-disconnect / unwritable calls.
+    - `scripts/lib/desktop-settings-smoke.mjs`: extracted `createCdpClient` latching `closedError` in `fail()` (wired to WebSocket `error`/`close`) and checking `closedError` + `socket.readyState !== openState` at the start of `command()`.
+    - `site/main.mjs`: tracks copy reset handles in `const copyTimers = new WeakMap()` and calls `clearTimeout` before re-arming; hoists `let observer = null` and calls `observer?.disconnect(); observer = null;` in `reduceMotion`'s `change` listener when `event.matches` is `true` (preserving intentional non-rebuild on `true -> false`).
 
 ## How to Run
 
@@ -164,7 +161,7 @@ Run `git diff --name-only 33949d264ad35eed83dc4aa8ce2999a71a91add7..HEAD` (plus 
    ```
 3. **Companion real-code tests**:
    ```sh
-   node --test tests/quantum-learning.test.mjs tests/learning-model-gateway.test.mjs tests/learning-openmaic-model.test.mjs tests/learning-library-migration.test.mjs tests/learning-ui-service-lifecycle.test.mjs tests/learning-ui-supervision.test.mjs tests/learning-ui-bridge.test.mjs tests/learning-ui-runtime.test.mjs tests/learning-pptx-import.test.mjs
+   node --test tests/quantum-learning.test.mjs tests/learning-model-gateway.test.mjs tests/learning-openmaic-model.test.mjs tests/learning-library-migration.test.mjs tests/learning-ui-service-lifecycle.test.mjs tests/learning-ui-supervision.test.mjs tests/learning-ui-bridge.test.mjs tests/learning-ui-runtime.test.mjs tests/learning-pptx-import.test.mjs tests/probes-and-site-lifecycle.test.mjs tests/homepage.test.mjs
    ```
 
 ## Workflow When Changing Covered Code
@@ -179,14 +176,14 @@ Run `git diff --name-only 33949d264ad35eed83dc4aa8ce2999a71a91add7..HEAD` (plus 
 
 - **Bounds**:
   - `LearningGenerationAndGateway`: 2 concurrent L01 callers on 1 course across 2 turns with scaled `BridgeBudget = 2` (production `15`); 3 concurrent L05 requests (`r1` = outline consumer with `MaxOutlineAttempts = 2`, production `3`; `r2` streamed, `r3` non-streamed) competing for scaled `GatewayCap = 2` (production `6`) (2,901 states).
-  - `LearningLibraryMigration`: 1 document + 1 session with 2 records (`MaxRuns = 2`); 1 folder + 1 stage (`MaxRuns = 2`); 2 concurrent browser tabs sharing `localStorage[importedKey]` and remote DB for 1 Harness course (104 states).
-  - `LearningServiceAndBridge`: up to 2 L03 service instances (initial open + 1 reopen) with concurrent `status()` and `dispose()`; 2 L04 attempts (initial + Retry) with 3-strike monitor and bridge effect; 1 L07 Pro session; 1 L11 PPTX import across 2 folders (606 states).
-  - `ProbeAndSiteLifecycle`: 2 request IDs across all 3 G01 probes; 2 copy clicks, 2 animations, 1 `IntersectionObserver`, and `MaxRmFlips = 2` in G02 (794 states).
+  - `LearningLibraryMigration`: 1 document + 1 session with 2 records (`MaxRuns = 2`); 1 folder + 1 stage (`MaxRuns = 2`); 2 concurrent browser tabs sharing `localStorage[importedKey]` and remote DB for 1 Harness course under `navigator.locks` (78 states).
+  - `LearningServiceAndBridge`: up to 2 L03 service instances (initial open + 1 reopen) with concurrent `status()` and `dispose()`; 2 L04 attempts (initial + Retry) with 3-strike monitor and bridge effect; 1 L07 Pro session; 1 L11 PPTX import across 2 folders (409 states).
+  - `ProbeAndSiteLifecycle`: 2 request IDs across all 3 G01 probes; 2 copy clicks, 2 animations, 1 `IntersectionObserver`, and `MaxRmFlips = 2` in G02 (497 states).
 - **Assumptions**:
-  - `navigator.locks` provides cross-tab mutual exclusion for `migrateBrowserLibrary` (`bridge.tsx:68`).
+  - `navigator.locks` provides cross-tab mutual exclusion for `syncBrowserAndHarnessLibrary` (`bridge.tsx:86-88`; lockless fallback still re-reads and merges `localStorage[importedKey]` per course).
   - L01 `failedAttempts` (`WeakMap<agent, string>`) tracks only the most recent failed attempt per agent (as documented in `STATE_LIFECYCLES.md` L01, not a per-turn set across multiple distinct courses).
   - G02 `reduceMotion: true -> false` does not rebuild `IntersectionObserver` when the page initially loaded with `reduceMotion = true` (explicitly documented as intentional in `STATE_LIFECYCLES.md` G02).
 - **Not covered by these models**:
   - `src/learning/generation.mjs` JSON schema/KaTeX sanitization, `prepareLearningData` symlink/directory conflicts (protocol F05), or Windows `taskkill` timeout behavior beyond POSIX process-group reaping.
-  - Multi-course `localStorage.setItem(importedKey, ...)` clobbering across tabs in `bridge.tsx:75` (though caused by the same missing cross-tab lock already exposed by `DeletedCourseNeverResurrected`).
+  - Lockless fallback interleaving across tabs in non-secure contexts without `navigator.locks` (covered by unit test verifying per-course `readImportedIds()` / `recordImportedId()` merge behavior in `tests/learning-library-migration.test.mjs`).
   - `site/main.mjs` mobile menu `Escape`/link toggles, benchmark case switching, or pointer parallax math.

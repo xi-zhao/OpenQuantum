@@ -12,9 +12,12 @@ export const state = (v) => {
   if (v.recursiveLoop) return "Recursive tools/change refresh loop";
   if (v.registeredAfterClose) return "Tool registered after provider closed";
   if (v.refreshSkippedAfterErr) return "Policy refresh permanently starved by poisoned queue";
-  if (v.providerTeardown === "closed_err") return "Provider teardown aborted with leaked registrations";
+  if (v.providerTeardown === "closed_err" && (v.registered.length > 0 || v.hasOwner)) {
+    return "Provider teardown aborted with leaked registrations";
+  }
   if (v.subsystem === "provider") {
     if (v.providerTeardown === "closed_ok") return "Provider closed cleanly";
+    if (v.providerTeardown === "closed_err") return "Provider closed after closeAgent error (0 leaks)";
     if (v.providerTeardown === "waiting_refreshes") return `Provider closing (refreshes=${v.refreshState})`;
     if (v.refreshState === "poisoned") return "Provider refresh chain poisoned";
     if (v.refreshState === "reading") return "Provider reading settings.listTools()";
@@ -27,17 +30,18 @@ export const state = (v) => {
 };
 
 export const group = (v) => {
+  const leakedOnClose = v.providerTeardown === "closed_err" && (v.registered.length > 0 || v.hasOwner);
   if (
     v.firstPromptViolated ||
     v.recursiveLoop ||
     v.registeredAfterClose ||
     v.refreshSkippedAfterErr ||
-    v.providerTeardown === "closed_err"
+    leakedOnClose
   ) {
     return "error";
   }
   if (v.providerTeardown === "waiting_refreshes" || v.refreshState === "poisoned") return "closing";
-  if (v.providerTeardown === "closed_ok" || v.profileDisposed) return "idle";
+  if (v.providerTeardown === "closed_ok" || v.providerTeardown === "closed_err" || v.profileDisposed) return "idle";
   return "active";
 };
 
@@ -56,12 +60,17 @@ export const step = (action, _from, to) => {
         ? "listTools() finishes after close -> skipped without registering"
         : "listTools() finishes -> syncs registered tools";
     case "ProviderRefreshFailRead":
-      return "settings.listTools() rejects -> refreshes Promise poisoned";
+      return to.refreshState === "poisoned"
+        ? "settings.listTools() rejects -> refreshes Promise poisoned"
+        : "settings.listTools() rejects -> run.catch() keeps refreshes chain healthy";
     case "ProviderCloseStart":
       return "provider teardown sets closed=true and awaits refreshes";
     case "ProviderCloseAfterRefreshes":
+      if (to.providerTeardown === "closed_err" && (to.registered.length > 0 || to.hasOwner)) {
+        return "teardown throws before cleanup -> skips closeAgent() and registered cleanup";
+      }
       return to.providerTeardown === "closed_err"
-        ? "await refreshes throws -> skips closeAgent() and registered cleanup"
+        ? "closeAgent() rejects -> finally still closes remaining owners and clears registered tools"
         : "refreshes settled -> closes owners and clears registered tools";
     case "ProfileAgentCreated":
       return "agent created -> registers in masks and triggers refresh()";

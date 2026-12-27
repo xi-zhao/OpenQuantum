@@ -13,16 +13,18 @@
  *       DesktopPresetConflictError(projectSaved), desktopPresetProjection:
  *       Phase 1 digest check against [state.files[rel], state.defaults?.[rel]] (L27),
  *       Phase 2 closure calling writeManagedHomeFiles (L28-34)
- *   - scripts/lib/managed-home-files.mjs:17-69
- *       writeManagedHomeFiles: checks [previous.files[rel], legacyFiles[rel]]
- *       (L36, omitting previous.defaults?.[rel]), preserves conflicts, stages
- *       .openquantum-defaults review file, updates .openquantum-home.json
+ *   - scripts/lib/managed-home-files.mjs:17-71
+ *       writeManagedHomeFiles: checks [previous.files[rel], previous.defaults?.[rel],
+ *       legacyFiles[rel]] (L36), preserves conflicts, stages .openquantum-defaults
+ *       review file, updates .openquantum-home.json
  *   - runtime/openquantum/web-capabilities/index.mjs:134-154
  *       HTTP 409 mapping with { code: "DESKTOP_PRESET_CONFLICT", projectSaved }
- *   - runtime/openquantum/web-capabilities/client.js:51-65, 265-292, 308-326
- *       projectRequest (error.projectSaved), loadCredentials (L265-272),
- *       reload (L274-278), initial snapshot useEffect with `let current = true`
- *       and deps [loadCredentials, snapshot, tab] (L280-292), runProject (L308-326)
+ *   - runtime/openquantum/web-capabilities/client.js:51-65, 249-354
+ *       projectRequest (error.projectSaved), mountedRef / credGenRef /
+ *       snapshotLoadedRef, loadCredentials guarded by mountedRef && credGenRef
+ *       (L284-293), reload (L295-301), initial snapshot useEffect with
+ *       deps [loadCredentials, tab] and mountedRef-guarded credential error
+ *       handling (L303-318), runProject (L334-354)
  *
  * Roles & Bounds:
  *   - Mode chosen at Init from {"save_projection", "async_load"}:
@@ -31,8 +33,8 @@
  *       manual Desktop preset edit, and user reconciliation from staged
  *       .openquantum-defaults.
  *     - "async_load" (B08 CapabilitySettingsSection initial load): up to 2
- *       useEffect load generations across tab switches, unmount, passive
- *       [snapshot] cleanup, explicit reload(), and async describe() settlement.
+ *       useEffect load generations across tab switches, unmount, explicit
+ *       reload(), credGenRef generation tracking, and async describe() settlement.
  *
  * Every action maps to one indivisible synchronous block, lock-protected step,
  * React effect commit/cleanup, or await boundary in the source code.
@@ -85,6 +87,8 @@ VARIABLES
   effGen,                      \* 0..2: total useEffect loads initiated
   effPc,                       \* [Effects -> EffPcs]
   effCurrent,                  \* [Effects -> BOOLEAN]: closure `let current = true`
+  credGen,                     \* 0..3: credGenRef.current generation counter
+  effCredGen,                  \* [Effects -> 0..3]: gen captured when loadCredentials starts
   credsReloaded,               \* BOOLEAN: newer reload() published credentials
 
   \* --- Ghost safety latches ---
@@ -102,7 +106,8 @@ vars == <<
   lockHolder, extEditsUsed, reconciledFromDefaults,
   wPc, wReqRev, wProjSavedFlag, wClientReloaded, wClientNotice, wClientError,
   wSawConcurrentHomeEdit,
-  mounted, uiTab, uiSnap, uiCreds, uiLoadError, effGen, effPc, effCurrent, credsReloaded,
+  mounted, uiTab, uiSnap, uiCreds, uiLoadError, effGen, effPc, effCurrent,
+  credGen, effCredGen, credsReloaded,
   doubleCommitSameRev, earlyConflictMutatedProject, lateConflictHidSave,
   falseConflictAfterReconcile, staleSnapPublished, staleCredsPublished,
   mountedCredsErrorSwallowed
@@ -135,6 +140,8 @@ Init ==
   /\ effGen = 0
   /\ effPc = [e \in Effects |-> "unused"]
   /\ effCurrent = [e \in Effects |-> FALSE]
+  /\ credGen = 0
+  /\ effCredGen = [e \in Effects |-> 0]
   /\ credsReloaded = FALSE
   /\ doubleCommitSameRev = FALSE
   /\ earlyConflictMutatedProject = FALSE
@@ -162,7 +169,8 @@ ExternalManualHomeEdit ==
   /\ UNCHANGED <<
        mode, projectRev, stateFiles, stateDefaults, reviewStaged, lockHolder,
        wPc, wReqRev, wProjSavedFlag, wClientReloaded, wClientNotice, wClientError,
-       mounted, uiTab, uiSnap, uiCreds, uiLoadError, effGen, effPc, effCurrent, credsReloaded,
+       mounted, uiTab, uiSnap, uiCreds, uiLoadError, effGen, effPc, effCurrent,
+       credGen, effCredGen, credsReloaded,
        doubleCommitSameRev, earlyConflictMutatedProject, lateConflictHidSave,
        falseConflictAfterReconcile, staleSnapPublished, staleCredsPublished,
        mountedCredsErrorSwallowed
@@ -182,7 +190,8 @@ UserReconcileFromDefaults ==
        extEditsUsed,
        wPc, wReqRev, wProjSavedFlag, wClientReloaded, wClientNotice, wClientError,
        wSawConcurrentHomeEdit,
-       mounted, uiTab, uiSnap, uiCreds, uiLoadError, effGen, effPc, effCurrent, credsReloaded,
+       mounted, uiTab, uiSnap, uiCreds, uiLoadError, effGen, effPc, effCurrent,
+       credGen, effCredGen, credsReloaded,
        doubleCommitSameRev, earlyConflictMutatedProject, lateConflictHidSave,
        falseConflictAfterReconcile, staleSnapPublished, staleCredsPublished,
        mountedCredsErrorSwallowed
@@ -200,7 +209,8 @@ WriterRefreshRev(w) ==
        lockHolder, extEditsUsed, reconciledFromDefaults,
        wPc, wProjSavedFlag, wClientReloaded, wClientNotice, wClientError,
        wSawConcurrentHomeEdit,
-       mounted, uiTab, uiSnap, uiCreds, uiLoadError, effGen, effPc, effCurrent, credsReloaded,
+       mounted, uiTab, uiSnap, uiCreds, uiLoadError, effGen, effPc, effCurrent,
+       credGen, effCredGen, credsReloaded,
        doubleCommitSameRev, earlyConflictMutatedProject, lateConflictHidSave,
        falseConflictAfterReconcile, staleSnapPublished, staleCredsPublished,
        mountedCredsErrorSwallowed
@@ -235,7 +245,8 @@ WriterAcquireAndPhase1(w) ==
   /\ UNCHANGED <<
        mode, projectRev, homeFile, stateFiles, stateDefaults, reviewStaged,
        extEditsUsed, reconciledFromDefaults, wReqRev,
-       mounted, uiTab, uiSnap, uiCreds, uiLoadError, effGen, effPc, effCurrent, credsReloaded,
+       mounted, uiTab, uiSnap, uiCreds, uiLoadError, effGen, effPc, effCurrent,
+       credGen, effCredGen, credsReloaded,
        doubleCommitSameRev, earlyConflictMutatedProject, lateConflictHidSave,
        falseConflictAfterReconcile, staleSnapPublished, staleCredsPublished,
        mountedCredsErrorSwallowed
@@ -268,17 +279,18 @@ WriterMutateProject(w) ==
        mode, homeFile, stateFiles, stateDefaults, reviewStaged,
        extEditsUsed, reconciledFromDefaults, wReqRev,
        wProjSavedFlag, wClientReloaded, wClientNotice, wSawConcurrentHomeEdit,
-       mounted, uiTab, uiSnap, uiCreds, uiLoadError, effGen, effPc, effCurrent, credsReloaded,
+       mounted, uiTab, uiSnap, uiCreds, uiLoadError, effGen, effPc, effCurrent,
+       credGen, effCredGen, credsReloaded,
        earlyConflictMutatedProject, lateConflictHidSave,
        falseConflictAfterReconcile, staleSnapPublished, staleCredsPublished,
        mountedCredsErrorSwallowed
      >>
 
 \* Step 3 under withFileLock: synchronize() -> writeManagedHomeFiles()
-\*   project-settings.mjs:794 + desktop-preset.mjs:28-34 + managed-home-files.mjs:30-68
-\*   + index.mjs:142-145 + client.js:58-63, 316-322
-\*   NOTE: managed-home-files.mjs:36 checks ONLY [previous.files[rel], legacyFiles[rel]]
-\*   (NOT previous.defaults?.[rel]), whereas desktop-preset.mjs:27 accepted state.defaults?.[rel].
+\*   project-settings.mjs:794 + desktop-preset.mjs:28-34 + managed-home-files.mjs:30-70
+\*   + index.mjs:142-145 + client.js:58-63, 334-354
+\*   managed-home-files.mjs:36 accepts [previous.files[rel], previous.defaults?.[rel],
+\*   legacyFiles[rel]], matching desktop-preset.mjs:27.
 WriterPhase2Synchronize(w) ==
   /\ mode = "save_projection"
   /\ lockHolder = w
@@ -298,11 +310,11 @@ WriterPhase2Synchronize(w) ==
             homeFile, wProjSavedFlag, wClientReloaded,
             lateConflictHidSave, falseConflictAfterReconcile
           >>
-     ELSE IF homeFile # stateFiles THEN
+     ELSE IF homeFile \notin {stateFiles, stateDefaults} THEN
        \* managed-home-files.mjs:36-41: preserves homeFile, writes review file,
        \* updates state.defaults[rel] = nextContent (state.files[rel] unchanged),
        \* desktop-preset.mjs:31-33 throws DesktopPresetConflictError(projectSaved = TRUE),
-       \* client.js:318-322 calls reload() and sets error (no success notice).
+       \* client.js:346-350 calls reload() and sets error (no success notice).
        /\ stateDefaults' = nextContent
        /\ reviewStaged' = nextContent
        /\ lockHolder' = "none"
@@ -312,15 +324,14 @@ WriterPhase2Synchronize(w) ==
        /\ wClientNotice' = [wClientNotice EXCEPT ![w] = FALSE]
        /\ wClientError' = [wClientError EXCEPT ![w] = TRUE]
        \* Honest check: if NO external Desktop edit occurred after Phase 1 passed,
-       \* Phase 2 must not throw a spurious conflict (catches desktop-preset.mjs:27
-       \* vs managed-home-files.mjs:36 digest mismatch after defaults reconciliation).
+       \* Phase 2 must not throw a spurious conflict.
        /\ falseConflictAfterReconcile' =
             (falseConflictAfterReconcile \/ ~wSawConcurrentHomeEdit[w])
        /\ UNCHANGED <<
             homeFile, stateFiles, reconciledFromDefaults, lateConflictHidSave
           >>
      ELSE
-       \* managed-home-files.mjs:42-43: homeFile matched state.files[rel] -> overwrite cleanly
+       \* managed-home-files.mjs:42-43: homeFile matched state.files[rel] or state.defaults[rel] -> overwrite cleanly
        /\ homeFile' = nextContent
        /\ stateFiles' = nextContent
        /\ stateDefaults' = nextContent
@@ -336,18 +347,19 @@ WriterPhase2Synchronize(w) ==
           >>
   /\ UNCHANGED <<
        mode, projectRev, extEditsUsed, wReqRev, wSawConcurrentHomeEdit,
-       mounted, uiTab, uiSnap, uiCreds, uiLoadError, effGen, effPc, effCurrent, credsReloaded,
+       mounted, uiTab, uiSnap, uiCreds, uiLoadError, effGen, effPc, effCurrent,
+       credGen, effCredGen, credsReloaded,
        doubleCommitSameRev, earlyConflictMutatedProject,
        staleSnapPublished, staleCredsPublished, mountedCredsErrorSwallowed
      >>
 
 \* ===========================================================================
 \* Mode B: CapabilitySettingsSection Async Load & Revocation (B08)
-\*   runtime/openquantum/web-capabilities/client.js:265-292
+\*   runtime/openquantum/web-capabilities/client.js:249-318
 \* ===========================================================================
 
-\* User switches tab (L437) -> runs cleanup on prior effect (L291);
-\* if nextTab # "runtime" and snapshot === null, launches new initial load effect (L280-284)
+\* User switches tab -> runs cleanup on prior effect (L317);
+\* if nextTab # "runtime" and snapshotLoadedRef.current = FALSE, launches new initial load effect (L303-307)
 SwitchTab(nextTab) ==
   /\ mode = "async_load"
   /\ mounted
@@ -369,34 +381,38 @@ SwitchTab(nextTab) ==
        lockHolder, extEditsUsed, reconciledFromDefaults,
        wPc, wReqRev, wProjSavedFlag, wClientReloaded, wClientNotice, wClientError,
        wSawConcurrentHomeEdit,
-       mounted, uiSnap, uiCreds, credsReloaded,
+       mounted, uiSnap, uiCreds, credGen, effCredGen, credsReloaded,
        doubleCommitSameRev, earlyConflictMutatedProject, lateConflictHidSave,
        falseConflictAfterReconcile, staleSnapPublished, staleCredsPublished,
        mountedCredsErrorSwallowed
      >>
 
-\* Component unmounts -> React runs effect cleanup `current = false` (L291)
+\* Component unmounts -> React runs mount cleanup (mountedRef=false, credGenRef+=1, L279-281)
+\* and initial-load effect cleanup (current=false, L317)
 UnmountPanel ==
   /\ mode = "async_load"
   /\ mounted
   /\ mounted' = FALSE
   /\ effCurrent' = [e \in Effects |-> FALSE]
+  /\ credGen' = credGen + 1
   /\ UNCHANGED <<
        mode,
        projectRev, homeFile, stateFiles, stateDefaults, reviewStaged,
        lockHolder, extEditsUsed, reconciledFromDefaults,
        wPc, wReqRev, wProjSavedFlag, wClientReloaded, wClientNotice, wClientError,
        wSawConcurrentHomeEdit,
-       uiTab, uiSnap, uiCreds, uiLoadError, effGen, effPc, credsReloaded,
+       uiTab, uiSnap, uiCreds, uiLoadError, effGen, effPc, effCredGen, credsReloaded,
        doubleCommitSameRev, earlyConflictMutatedProject, lateConflictHidSave,
        falseConflictAfterReconcile, staleSnapPublished, staleCredsPublished,
        mountedCredsErrorSwallowed
      >>
 
-\* Initial load projectRequest({ action: "snapshot" }) resolves (client.js:284-287)
-\*   L285: if (!current) return;
-\*   L286: setSnapshot(next);
-\*   L287: await loadCredentials(next);
+\* Initial load projectRequest({ action: "snapshot" }) resolves (client.js:307-313)
+\*   L308: if (!current) return;
+\*   L309-310: snapshotLoadedRef.current = true; setSnapshot(next);
+\*   L311 -> L285: loadCredentials(next) synchronously increments credGenRef and awaits describe(refs)
+\*   NOTE: snapshot is NOT in deps [loadCredentials, tab] (L318), so committing setSnapshot(next)
+\*   does NOT trigger an effect cleanup while describe(refs) is in flight.
 EffectSnapshotResolve(e) ==
   /\ mode = "async_load"
   /\ e \in Effects
@@ -404,10 +420,12 @@ EffectSnapshotResolve(e) ==
   /\ IF ~effCurrent[e] THEN
        \* Revoked before snapshot resolved -> safely drops without publishing
        /\ effPc' = [effPc EXCEPT ![e] = "done"]
-       /\ UNCHANGED <<uiSnap, staleSnapPublished>>
+       /\ UNCHANGED <<uiSnap, credGen, effCredGen, staleSnapPublished>>
      ELSE
        /\ uiSnap' = "loaded"
        /\ effPc' = [effPc EXCEPT ![e] = "fetching_creds"]
+       /\ credGen' = credGen + 1
+       /\ effCredGen' = [effCredGen EXCEPT ![e] = credGen + 1]
        /\ staleSnapPublished' = (staleSnapPublished \/ ~mounted \/ ~effCurrent[e])
   /\ UNCHANGED <<
        mode,
@@ -420,32 +438,8 @@ EffectSnapshotResolve(e) ==
        falseConflictAfterReconcile, staleCredsPublished, mountedCredsErrorSwallowed
      >>
 
-\* React commits the re-render triggered by setSnapshot(next) (L286) while
-\* await loadCredentials(next) (L287) is suspended: because `snapshot` is in
-\* the useEffect dependency array [loadCredentials, snapshot, tab] (L292),
-\* React executes the effect cleanup `() => { current = false; }` (L291).
-ReactCommitSnapshotCleanup(e) ==
-  /\ mode = "async_load"
-  /\ mounted
-  /\ e \in Effects
-  /\ effPc[e] = "fetching_creds"
-  /\ effCurrent[e]
-  /\ uiSnap = "loaded"
-  /\ effCurrent' = [effCurrent EXCEPT ![e] = FALSE]
-  /\ UNCHANGED <<
-       mode,
-       projectRev, homeFile, stateFiles, stateDefaults, reviewStaged,
-       lockHolder, extEditsUsed, reconciledFromDefaults,
-       wPc, wReqRev, wProjSavedFlag, wClientReloaded, wClientNotice, wClientError,
-       wSawConcurrentHomeEdit,
-       mounted, uiTab, uiSnap, uiCreds, uiLoadError, effGen, effPc, credsReloaded,
-       doubleCommitSameRev, earlyConflictMutatedProject, lateConflictHidSave,
-       falseConflictAfterReconcile, staleSnapPublished, staleCredsPublished,
-       mountedCredsErrorSwallowed
-     >>
-
-\* Initial load projectRequest({ action: "snapshot" }) rejects (client.js:288-290)
-\*   L289: if (current) setError(...)
+\* Initial load projectRequest({ action: "snapshot" }) rejects (client.js:314-316)
+\*   L315: if (current) setError(...)
 EffectSnapshotReject(e) ==
   /\ mode = "async_load"
   /\ e \in Effects
@@ -462,18 +456,19 @@ EffectSnapshotReject(e) ==
        lockHolder, extEditsUsed, reconciledFromDefaults,
        wPc, wReqRev, wProjSavedFlag, wClientReloaded, wClientNotice, wClientError,
        wSawConcurrentHomeEdit,
-       mounted, uiTab, uiSnap, uiCreds, effGen, effCurrent, credsReloaded,
+       mounted, uiTab, uiSnap, uiCreds, effGen, effCurrent, credGen, effCredGen, credsReloaded,
        doubleCommitSameRev, earlyConflictMutatedProject, lateConflictHidSave,
        falseConflictAfterReconcile, staleCredsPublished, mountedCredsErrorSwallowed
      >>
 
-\* Mounted user triggers reload() / credential save (client.js:274-278),
-\* publishing fresh credentials while an initial load's describe() is in flight
+\* Mounted user triggers reload() / credential save (client.js:295-301),
+\* incrementing credGenRef (L285) and publishing fresh credentials while an initial load's describe() is in flight
 ExplicitReloadCreds ==
   /\ mode = "async_load"
   /\ mounted
   /\ uiSnap = "loaded"
   /\ ~credsReloaded
+  /\ credGen' = credGen + 1
   /\ uiCreds' = "reloaded"
   /\ credsReloaded' = TRUE
   /\ UNCHANGED <<
@@ -482,43 +477,43 @@ ExplicitReloadCreds ==
        lockHolder, extEditsUsed, reconciledFromDefaults,
        wPc, wReqRev, wProjSavedFlag, wClientReloaded, wClientNotice, wClientError,
        wSawConcurrentHomeEdit,
-       mounted, uiTab, uiSnap, uiLoadError, effGen, effPc, effCurrent,
+       mounted, uiTab, uiSnap, uiLoadError, effGen, effPc, effCurrent, effCredGen,
        doubleCommitSameRev, earlyConflictMutatedProject, lateConflictHidSave,
        falseConflictAfterReconcile, staleSnapPublished, staleCredsPublished,
        mountedCredsErrorSwallowed
      >>
 
-\* loadCredentials(next) resolves credentialOperations.describe(refs) (client.js:271)
-\*   L271: setCredentials(await credentialOperations.describe(refs));
-\*   NOTE: No `if (!current)` or mounted check after await!
+\* loadCredentials(next) resolves credentialOperations.describe(refs) (client.js:291-292)
+\*   L292: if (mountedRef.current && credGenRef.current === gen) setCredentials(nextCredentials);
 EffectCredsResolve(e) ==
   /\ mode = "async_load"
   /\ e \in Effects
   /\ effPc[e] = "fetching_creds"
-  /\ uiCreds' = IF e = 1 THEN "eff1" ELSE "eff2"
   /\ effPc' = [effPc EXCEPT ![e] = "done"]
-  /\ staleCredsPublished' = (staleCredsPublished \/ ~mounted \/ credsReloaded)
+  /\ IF mounted /\ credGen = effCredGen[e] THEN
+       /\ uiCreds' = IF e = 1 THEN "eff1" ELSE "eff2"
+       /\ staleCredsPublished' = (staleCredsPublished \/ ~mounted \/ credsReloaded)
+     ELSE
+       /\ UNCHANGED <<uiCreds, staleCredsPublished>>
   /\ UNCHANGED <<
        mode,
        projectRev, homeFile, stateFiles, stateDefaults, reviewStaged,
        lockHolder, extEditsUsed, reconciledFromDefaults,
        wPc, wReqRev, wProjSavedFlag, wClientReloaded, wClientNotice, wClientError,
        wSawConcurrentHomeEdit,
-       mounted, uiTab, uiSnap, uiLoadError, effGen, effCurrent, credsReloaded,
+       mounted, uiTab, uiSnap, uiLoadError, effGen, effCurrent, credGen, effCredGen, credsReloaded,
        doubleCommitSameRev, earlyConflictMutatedProject, lateConflictHidSave,
        falseConflictAfterReconcile, staleSnapPublished, mountedCredsErrorSwallowed
      >>
 
-\* loadCredentials(next) rejects -> enters .catch at client.js:288-290
-\*   L289: if (current) setError(...);
-\*   NOTE: If ReactCommitSnapshotCleanup already set current=FALSE while still
-\*   mounted, the error is silently dropped!
+\* loadCredentials(next) rejects -> enters loadCredentials(next).catch at client.js:311-313
+\*   L312: if (mountedRef.current) setError(...);
 EffectCredsReject(e) ==
   /\ mode = "async_load"
   /\ e \in Effects
   /\ effPc[e] = "fetching_creds"
   /\ effPc' = [effPc EXCEPT ![e] = "done"]
-  /\ IF effCurrent[e] THEN
+  /\ IF mounted THEN
        /\ uiLoadError' = TRUE
        /\ UNCHANGED mountedCredsErrorSwallowed
      ELSE
@@ -530,7 +525,7 @@ EffectCredsReject(e) ==
        lockHolder, extEditsUsed, reconciledFromDefaults,
        wPc, wReqRev, wProjSavedFlag, wClientReloaded, wClientNotice, wClientError,
        wSawConcurrentHomeEdit,
-       mounted, uiTab, uiSnap, uiCreds, effGen, effCurrent, credsReloaded,
+       mounted, uiTab, uiSnap, uiCreds, effGen, effCurrent, credGen, effCredGen, credsReloaded,
        doubleCommitSameRev, earlyConflictMutatedProject, lateConflictHidSave,
        falseConflictAfterReconcile, staleSnapPublished, staleCredsPublished
      >>
@@ -551,7 +546,6 @@ Next ==
        \/ WriterMutateProject(w)
        \/ WriterPhase2Synchronize(w)
   \/ \E e \in Effects :
-       \/ ReactCommitSnapshotCleanup(e)
        \/ EffectSnapshotResolve(e)
        \/ EffectSnapshotReject(e)
        \/ EffectCredsResolve(e)
@@ -592,6 +586,8 @@ TypeOK ==
   /\ effGen \in 0..2
   /\ \A e \in Effects : effPc[e] \in EffPcs
   /\ \A e \in Effects : effCurrent[e] \in BOOLEAN
+  /\ credGen \in 0..3
+  /\ \A e \in Effects : effCredGen[e] \in 0..3
   /\ credsReloaded \in BOOLEAN
   /\ doubleCommitSameRev \in BOOLEAN
   /\ earlyConflictMutatedProject \in BOOLEAN
@@ -621,8 +617,6 @@ LateConflictReportsProjectSaved ==
 \* Property 4 (B07): After reconciling Desktop preset from .openquantum-defaults,
 \* a subsequent save accepted by Phase 1 with zero concurrent Desktop edits must not
 \* fail Phase 2 with a spurious DesktopPresetConflictError(projectSaved=TRUE).
-\* (Honest invariant: exposes real digest mismatch between desktop-preset.mjs:27
-\* and managed-home-files.mjs:36!)
 ReconciledDefaultsCommitWithoutFalseConflict ==
   ~falseConflictAfterReconcile
 
@@ -632,13 +626,11 @@ RevokedEffectNeverPublishesSnapshot ==
 
 \* Property 6 (B08): Once an initial-load effect is unmounted or superseded by a fresh reload(),
 \* its in-flight loadCredentials() never calls setCredentials() with stale data.
-\* (Honest invariant: exposes missing guard in client.js:211!)
 RevokedEffectNeverPublishesCredentials ==
   ~staleCredsPublished
 
 \* Property 7 (B08): While the panel remains mounted, a credential-describe failure during
-\* initial load is surfaced via setError() rather than silently dropped by [snapshot] cleanup.
-\* (Honest invariant: exposes [snapshot] dependency cleanup race in client.js:224-230!)
+\* initial load is surfaced via setError() rather than silently dropped.
 MountedCredsErrorNotSwallowed ==
   ~mountedCredsErrorSwallowed
 

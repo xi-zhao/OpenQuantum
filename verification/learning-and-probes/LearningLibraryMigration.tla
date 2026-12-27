@@ -14,14 +14,16 @@
  *       lookup & partial-delete anti-resurrection (L48-52), recovery snapshot
  *       written right after remote.create (L53-55), membership resume that
  *       preserves user-moved courses (L56-59).
- *   - runtime/openquantum/openmaic-ui/bridge.tsx:18-78
+ *   - runtime/openquantum/openmaic-ui/bridge.tsx:18-93
  *       importCourse (L41-49): loadStageData preserve-edits check (L43),
  *       saveStageData(..., stageDeletionEpoch(course.id)) (L46-47).
- *       syncQuantumLibrary (L65-77): navigator.locks.request wrapping
- *       migrateBrowserLibrary (L68), followed OUTSIDE navigator.locks by
- *       request('library') (L69), reading localStorage[importedKey] (L70),
- *       looping await importCourse(course) (L71-73), and writing
- *       localStorage[importedKey] (L74-75).
+ *       syncBrowserAndHarnessLibrary / syncQuantumLibrary (L65-92): wraps BOTH
+ *       migrateBrowserLibrary and the Harness library import loop
+ *       (request('library'), fresh per-course localStorage[importedKey] read via
+ *       readImportedIds(), await importCourse(course), immediate merge/persist
+ *       via recordImportedId()) inside navigator.locks.request(
+ *       'openquantum-library-migration', ...) (with fallback when
+ *       navigator.locks is unavailable).
  *
  * Roles & Bounds:
  *   - Branching at Init via `mode \in {"doc_session", "folders", "bridge_import"}`:
@@ -32,8 +34,9 @@
  *       serialized runs, concurrent user deletion of destination folder and
  *       user moving course to another folder.
  *     - bridge_import: 2 browser tabs (t1, t2) sharing origin localStorage and
- *       remote OpenMAIC DB; navigator.locks serializes migrateBrowserLibrary
- *       (L68) while the Harness import loop (L69-76) runs outside the lock,
+ *       remote OpenMAIC DB; navigator.locks serializes both
+ *       migrateBrowserLibrary and the Harness import loop, re-reading
+ *       localStorage[importedKey] freshly inside the lock before each course,
  *       with concurrent user deletion bumping stageDeletionEpoch.
  *
  * Every action maps to one indivisible synchronous block between await points
@@ -83,7 +86,7 @@ VARIABLES
   deletionEpoch,           \* 0..2: stageDeletionEpoch(c1)
   bridgeUserDeleted,       \* BOOLEAN: user deleted c1 after it had been imported
   tabPc,                   \* [Tabs -> TabPcs]
-  tabLocalImported,        \* [Tabs -> BOOLEAN]: stale in-memory imported.has(c1) read at L70
+  tabLocalImported,        \* [Tabs -> BOOLEAN]: fresh readImportedIds().has(c1) inside lock
   tabCapturedEpoch,        \* [Tabs -> 0..2]: stageDeletionEpoch(c1) captured at L46
 
   \* Ghost safety latches
@@ -437,10 +440,11 @@ FldUserMoveStage ==
      >>
 
 \* ===========================================================================
-\* PART 3: bridge.tsx syncQuantumLibrary (runtime/openquantum/openmaic-ui/bridge.tsx:41-77)
+\* PART 3: bridge.tsx syncQuantumLibrary (runtime/openquantum/openmaic-ui/bridge.tsx:41-92)
 \* ===========================================================================
 
-\* L68: acquire navigator.locks('openquantum-library-migration')
+\* L86-88: acquire navigator.locks('openquantum-library-migration') for both
+\* migrateBrowserLibrary() and the Harness import loop.
 BridgeAcquireMigrationLock(t) ==
   /\ mode = "bridge_import"
   /\ tabPc[t] = "idle"
@@ -459,13 +463,12 @@ BridgeAcquireMigrationLock(t) ==
        savedAcrossEpochChange, resurrectedDeletedCourse
      >>
 
-\* L68-70: release navigator.locks, fetch courses from parent, read localStorage[importedKey]
-\* OUTSIDE navigator.locks into a tab-local Set `imported`.
-BridgeReleaseLockAndReadImported(t) ==
+\* L75-79: while STILL holding navigator.locks, complete migrateBrowserLibrary(),
+\* fetch courses from parent, and freshly read localStorage[importedKey] via readImportedIds().
+BridgeFetchAndReadImported(t) ==
   /\ mode = "bridge_import"
   /\ tabPc[t] = "in_lock"
   /\ lockHolder = t
-  /\ lockHolder' = "none"
   /\ tabLocalImported' = [tabLocalImported EXCEPT ![t] = storageImportedKey]
   /\ tabPc' = [tabPc EXCEPT ![t] = "fetched"]
   /\ UNCHANGED <<
@@ -473,50 +476,55 @@ BridgeReleaseLockAndReadImported(t) ==
        sessMarker, sessRemoteExists, sessRemoteStatus, sessRemoteRecs, sessRemoteDiverged,
        fldRuns, fldPc, fldSavedTarget, fldSavedDone, fldRemoteExists, fldUserDeleted,
        fldStageFolder, fldUserMoved,
-       storageImportedKey, bridgeRemoteExists, deletionEpoch, bridgeUserDeleted,
+       lockHolder, storageImportedKey, bridgeRemoteExists, deletionEpoch, bridgeUserDeleted,
        tabCapturedEpoch,
        replayedOntoDivergedSession, seqMismatch, resurrectedCompletedDoc,
        resurrectedDeletedFolder, overwroteUserFolderMove,
        savedAcrossEpochChange, resurrectedDeletedCourse
      >>
 
-\* L71-73 + L43 + L46: check tab-local `imported.has(c1)` (never re-reads localStorage);
-\* if false, await loadStageData(c1); if absent, capture stageDeletionEpoch(c1) at L46
-\* and invoke saveStageData(c1, ..., capturedEpoch).
+\* L78-81 + L43 + L46: inside navigator.locks, check freshly read importedIds.has(c1);
+\* if true, skip importCourse and release lock; if loadStageData(c1) finds existing stage,
+\* recordImportedId(c1) and release lock; else capture stageDeletionEpoch(c1) and start save.
 BridgeCheckAndStartSave(t) ==
   /\ mode = "bridge_import"
   /\ tabPc[t] = "fetched"
+  /\ lockHolder = t
   /\ IF tabLocalImported[t] THEN
+       /\ lockHolder' = "none"
        /\ tabPc' = [tabPc EXCEPT ![t] = "done"]
        /\ UNCHANGED <<storageImportedKey, tabCapturedEpoch>>
      ELSE IF bridgeRemoteExists THEN
-       \* L43: existing stage preserved -> returns early, then L74-75 marks importedKey
+       \* L43: existing stage preserved -> returns early, then L80 recordImportedId marks importedKey
        /\ storageImportedKey' = TRUE
+       /\ lockHolder' = "none"
        /\ tabPc' = [tabPc EXCEPT ![t] = "done"]
        /\ UNCHANGED tabCapturedEpoch
      ELSE
-       \* L46: captures CURRENT stageDeletionEpoch(c1) right before saveStageData
+       \* L46: captures CURRENT stageDeletionEpoch(c1) right before saveStageData (still holds lock)
        /\ tabCapturedEpoch' = [tabCapturedEpoch EXCEPT ![t] = deletionEpoch]
        /\ tabPc' = [tabPc EXCEPT ![t] = "saving"]
-       /\ UNCHANGED storageImportedKey
+       /\ UNCHANGED <<lockHolder, storageImportedKey>>
   /\ UNCHANGED <<
        mode, docRuns, docPc, docMigratedMarker, docRemoteExists, docUserDeletedAfterDone,
        sessMarker, sessRemoteExists, sessRemoteStatus, sessRemoteRecs, sessRemoteDiverged,
        fldRuns, fldPc, fldSavedTarget, fldSavedDone, fldRemoteExists, fldUserDeleted,
        fldStageFolder, fldUserMoved,
-       lockHolder, bridgeRemoteExists, deletionEpoch, bridgeUserDeleted,
+       bridgeRemoteExists, deletionEpoch, bridgeUserDeleted,
        tabLocalImported,
        replayedOntoDivergedSession, seqMismatch, resurrectedCompletedDoc,
        resurrectedDeletedFolder, overwroteUserFolderMove,
        savedAcrossEpochChange, resurrectedDeletedCourse
      >>
 
-\* L46-48 + L74-75: saveStageData checks expectedDeletionEpoch === deletionEpoch;
-\* if stale, returns non-null outcome -> throws without marking importedKey;
-\* if matching, persists course c1 to DB and writes localStorage[importedKey].
+\* L46-48 + L80: inside navigator.locks, saveStageData checks expectedDeletionEpoch === deletionEpoch;
+\* if stale, throws without marking importedKey and releases lock;
+\* if matching, persists course c1, calls recordImportedId(c1), and releases lock.
 BridgeCompleteSave(t) ==
   /\ mode = "bridge_import"
   /\ tabPc[t] = "saving"
+  /\ lockHolder = t
+  /\ lockHolder' = "none"
   /\ IF deletionEpoch # tabCapturedEpoch[t] THEN
        /\ tabPc' = [tabPc EXCEPT ![t] = "failed"]
        /\ UNCHANGED <<
@@ -534,7 +542,7 @@ BridgeCompleteSave(t) ==
        sessMarker, sessRemoteExists, sessRemoteStatus, sessRemoteRecs, sessRemoteDiverged,
        fldRuns, fldPc, fldSavedTarget, fldSavedDone, fldRemoteExists, fldUserDeleted,
        fldStageFolder, fldUserMoved,
-       lockHolder, deletionEpoch, bridgeUserDeleted,
+       deletionEpoch, bridgeUserDeleted,
        tabLocalImported, tabCapturedEpoch,
        replayedOntoDivergedSession, seqMismatch, resurrectedCompletedDoc,
        resurrectedDeletedFolder, overwroteUserFolderMove
@@ -581,7 +589,7 @@ Next ==
   \/ FldUserMoveStage
   \/ \E t \in Tabs :
        \/ BridgeAcquireMigrationLock(t)
-       \/ BridgeReleaseLockAndReadImported(t)
+       \/ BridgeFetchAndReadImported(t)
        \/ BridgeCheckAndStartSave(t)
        \/ BridgeCompleteSave(t)
   \/ BridgeUserDeleteCourse
@@ -659,8 +667,6 @@ StageDeletionEpochGuardsInFlightSave ==
   ~savedAcrossEpochChange
 
 \* Property 8 (L02): A deleted imported course is never re-created by a stale sync/import.
-\* (EXPOSES REAL BUG in runtime/openquantum/openmaic-ui/bridge.tsx:68-76: two concurrent
-\*  tabs run the Harness import loop outside navigator.locks with stale in-memory imported Set.)
 DeletedCourseNeverResurrected ==
   ~resurrectedDeletedCourse
 

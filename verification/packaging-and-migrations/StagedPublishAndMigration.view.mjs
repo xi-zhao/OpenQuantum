@@ -98,19 +98,23 @@ export const step = (action, _from, to) => {
     case "PubRenameToTarget":
       return "atomic rename(staging, target) with EEXIST identity re-check";
     case "DesktopInstCheckExisting":
-      return "desktop/install.mjs lstat(payloadRoot) initial check (L27-31)";
+      return "desktop/install.mjs lstat + verifyExistingPayload initial check (L53-55)";
     case "DesktopInstCopy":
-      return "desktop/install.mjs cp(source, staging) (L33)";
+      return "desktop/install.mjs cp(source, staging) (L57)";
     case "DesktopInstConcurrentTarget":
       return `concurrent actor creates payloadRoot (${to.targetState})`;
     case "DesktopInstRename":
-      return to.targetState === "unknown_or_damaged"
-        ? "rename hits EEXIST/ENOTEMPTY -> swallows error WITHOUT re-verifying payloadRoot (L36-37)"
-        : "rename(staging, payloadRoot) (L34-38)";
+      return to.pc === "dinst_verify_existing"
+        ? "rename hits EEXIST/ENOTEMPTY -> removes staging & invokes verifyExistingPayload (L60-62)"
+        : "rename(staging, payloadRoot) (L58-63)";
+    case "DesktopInstVerifyExisting":
+      return to.pc === "done_failed"
+        ? "verifyExistingPayload rejects foreign/tampered/symlink payloadRoot (L23-47, L62)"
+        : "verifyExistingPayload confirms matching identity on payloadRoot (L23-47, L62)";
     case "DesktopInstExecPayload":
       return to.acceptedUnverifiedTarget
-        ? "execFile(payloadRoot/runtimes/bin/node, ...) runs UNVERIFIED payload (L40-41)"
-        : "execFile(payloadRoot/runtimes/bin/node, prepare-installed-desktop.mjs) (L40-41)";
+        ? "execFile(payloadRoot/runtimes/bin/node, ...) runs UNVERIFIED payload (L65-66)"
+        : "execFile(payloadRoot/runtimes/bin/node, prepare-installed-desktop.mjs) (L65-66)";
     case "SdkCheckExists":
       return "prepareSdkSource fs.access(directory) (existing dir skips clone)";
     case "SdkCloneAndRename":

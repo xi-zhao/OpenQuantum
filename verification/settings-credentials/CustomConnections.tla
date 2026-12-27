@@ -5,7 +5,7 @@
  * (B04).
  *
  * Covered source code (sync commit recorded in verify-settings-credentials):
- *   - src/settings/codex/application.mjs:332-395
+ *   - src/settings/codex/application.mjs:335-398
  *       Settings.command (connection.add/update/set/tool.set/remove),
  *       Settings.inventory (contract-change auto-disable under withLock)
  *   - src/settings/codex/connections.mjs:25-111
@@ -83,10 +83,10 @@ Init ==
   /\ driftedToolKeptEnabled = FALSE
 
 \* ---------------------------------------------------------------------------
-\* 1. Custom MCP connection lifecycle (B03: application.mjs:332-395)
+\* 1. Custom MCP connection lifecycle (B03: application.mjs:335-398)
 \* ---------------------------------------------------------------------------
 
-\* L337-351: connection.update changes destination under withLock -> removes old token,
+\* L340-355: connection.update changes destination under withLock -> removes old token,
 \* bumps instance to 2, resets enabled=FALSE and tools=[] (connToolEnabled=FALSE).
 ConnectionUpdateDestination ==
   /\ connExists
@@ -132,7 +132,7 @@ ConnectionRemoveToken ==
        driftedToolKeptEnabled
      >>
 
-\* L352-357: connection.set(enabled) requires token configured to enable
+\* L356-361: connection.set(enabled) requires token configured to enable
 ConnectionToggleEnabled ==
   /\ connExists
   /\ toggles < MaxToggles
@@ -150,7 +150,7 @@ ConnectionToggleEnabled ==
        driftedToolKeptEnabled
      >>
 
-\* L364-369: connection.remove requires disabled AND token removed
+\* L368-373: connection.remove requires disabled AND token removed
 ConnectionRemove ==
   /\ connExists
   /\ ~connEnabled
@@ -177,7 +177,7 @@ RemoteContractDrift ==
        driftedToolKeptEnabled
      >>
 
-\* L384-395: Settings.inventory updates tool list under withLock; drifted contracts auto-disable tool
+\* L387-398: Settings.inventory updates tool list under withLock; drifted contracts auto-disable tool
 InventoryRefresh ==
   /\ connExists
   /\ ~probed

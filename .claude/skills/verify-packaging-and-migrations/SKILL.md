@@ -21,7 +21,7 @@ This skill bundles three focused TLA+ models checking `STATE_LIFECYCLES.md` prot
 
 ## Sync Status and Coverage Record
 
-- **Last confirmed sync commit**: `33949d264ad35eed83dc4aa8ce2999a71a91add7`
+- **Last confirmed sync commit**: `9967eb9f985beedbb0009c79ab261b9307f5e1a7`
 - **Model 1 (`PluginInstaller`, F03 + skill-suite installer)**: [PluginInstaller.tla](../../../verification/packaging-and-migrations/PluginInstaller.tla), [PluginInstaller.cfg](../../../verification/packaging-and-migrations/PluginInstaller.cfg), [PluginInstaller.view.mjs](../../../verification/packaging-and-migrations/PluginInstaller.view.mjs)
 - **Model 2 (`ManagedHomeFiles`, F04)**: [ManagedHomeFiles.tla](../../../verification/packaging-and-migrations/ManagedHomeFiles.tla), [ManagedHomeFiles.cfg](../../../verification/packaging-and-migrations/ManagedHomeFiles.cfg), [ManagedHomeFiles.view.mjs](../../../verification/packaging-and-migrations/ManagedHomeFiles.view.mjs)
 - **Model 3 (`StagedPublishAndMigration`, F05 + F06)**: [StagedPublishAndMigration.tla](../../../verification/packaging-and-migrations/StagedPublishAndMigration.tla), [StagedPublishAndMigration.cfg](../../../verification/packaging-and-migrations/StagedPublishAndMigration.cfg), [StagedPublishAndMigration.view.mjs](../../../verification/packaging-and-migrations/StagedPublishAndMigration.view.mjs)
@@ -29,11 +29,11 @@ This skill bundles three focused TLA+ models checking `STATE_LIFECYCLES.md` prot
 
 ### Covered Files and Functions
 
-Run `git diff --name-only 33949d264ad35eed83dc4aa8ce2999a71a91add7..HEAD` (plus `git status --short`). This check applies whenever a change touches any file below:
+Run `git diff --name-only 9967eb9f985beedbb0009c79ab261b9307f5e1a7..HEAD` (plus `git status --short`). This check applies whenever a change touches any file below:
 
 - **F03 + standalone skill-suite installer (`PluginInstaller`)**
   - [scripts/install-codex-plugin.mjs](../../../scripts/install-codex-plugin.mjs)
-    - `unpackPlugin` (lines 29-51), `updateMarketplace` (lines 53-69), `installPlugin` (lines 78-147: marker check & exclusive `fs.mkdir(destination)` L92-98, unpack/npm/mcp.json/probe -> `installed.json` L99-117, catch cleanup of newly created dir only L118-121, marketplace read/stage -> check -> rename L125-135, host probe/enable & rollback L136-146)
+    - `withMarketplaceLock` (lines 88-119), `atomicWriteFile` (lines 121-130), `unpackPlugin` (lines 132-154), `updateMarketplace` (lines 156-172), `installPlugin` (lines 181-253: marker check & exclusive `fs.mkdir(destination)` L195-201, unpack/npm/mcp.json/probe -> `installed.json` L202-220, catch cleanup of newly created dir only L221-224, locked marketplace read/update/atomic-rename L228-235, host probe/enable & locked atomic rollback L236-251)
   - [src/skill-suite/runtime/installer.mjs](../../../src/skill-suite/runtime/installer.mjs)
     - `isManagedOpenQuantumSkillDir` (lines 155-167), `isRetiredOpenQuantumSkillDir` (lines 169-176), `validateSourceSkillsRoot` (lines 233-257), `installSkillSuite` (lines 259-361: Pass 1 fail-closed pre-flight across all targets L269-305, Pass 2 retire + staged rename L307-351), `uninstallSkillSuite` (lines 363-429: Pass 1 pre-flight L371-407, Pass 2 managed/retired removal L409-424)
 - **F04 (`ManagedHomeFiles`)**
@@ -59,7 +59,7 @@ Run `git diff --name-only 33949d264ad35eed83dc4aa8ce2999a71a91add7..HEAD` (plus 
   - [scripts/lib/desktop-payload.mjs](../../../scripts/lib/desktop-payload.mjs)
     - `stageDesktopPayload` (lines 8-44: `assertNoLinks`, `existingPayload()`, verify source and temp staging before `rename`, re-verify via `existingPayload()` on `EEXIST`/`ENOTEMPTY`)
   - [desktop/install.mjs](../../../desktop/install.mjs)
-    - Standalone payload staging and execution (lines 23-41: `lstat` check, `cp` to staging, `rename`, `EEXIST`/`ENOTEMPTY` catch, `execFile(node, prepare-installed-desktop.mjs)`)
+    - `verifyExistingPayload` (lines 23-47: real-directory/non-symlink and `openquantum/distribution.json` identity verification) and standalone payload staging/execution (lines 49-66: `lstat` + `verifyExistingPayload`, `cp` to staging, `rename`, `EEXIST`/`ENOTEMPTY` catch removes staging and re-verifies via `verifyExistingPayload`, `execFile(node, prepare-installed-desktop.mjs)`)
   - [src/lib/sdk-source.mjs](../../../src/lib/sdk-source.mjs)
     - `prepareSdkSource` (lines 38-90: skip clone if target exists, clone to `pending` -> `rename` -> verify origin/HEAD/cleanliness/submodules/snapshot -> `openquantum-source.json` written last)
 
@@ -92,17 +92,18 @@ Run `git diff --name-only 33949d264ad35eed83dc4aa8ce2999a71a91add7..HEAD` (plus 
 5. **`AcceptedTargetAlwaysVerified`** (F06): Any target accepted or executed after staged publish—including after a concurrent `EEXIST`/`ENOTEMPTY` rename collision—must be identity-verified. (*Harm*: a racing unknown or tampered directory at `<dataRoot>/versions/<identity>` is executed without verification.)
 6. **`SdkRenameAloneNeverCertified`** (F06): In `src/lib/sdk-source.mjs`, `rename(pending, directory)` alone never creates `openquantum-source.json`; certification occurs only after origin, `HEAD`, cleanliness, submodules, and snapshot checks pass, and unknown/dirty existing directories are never overwritten. (*Harm*: an unverified or dirty checkout is treated as an attested SDK source.)
 
-## Baseline Result at Sync Commit `33949d26`
+## Baseline Result at Sync Commit `9967eb9f`
 
-- **`ManagedHomeFiles` (F04)**: **all 7 checks pass (`exit 0`)** across **1,509 distinct reachable states** (2,916 generated, depth 10, `00s`; `/statechart` exits `0` — 1,509 states exceeds the 500-state chart budget, all rules confirmed holding).
-- **`PluginInstaller` (F03 + `installer.mjs`)**: **7 of 8 checks pass (`exit 0` individually across 1,446 distinct states, 2,041 generated, depth 11, `00s`); 1 invariant (`ConcurrentMarketplaceEditNeverClobbered`) FAILS (`exit 1`)** in 6 steps (1,398 distinct states explored; `/statechart` exits `1` and draws the 7-state, 6-arrow bug path).
-  - **Confirmed real bug (`scripts/install-codex-plugin.mjs:133-134` and `141-143`)**: `installPlugin` performs lockless two-syscall `await readOptional(marketplacePath)` checks followed by separate `await fs.rename(temporary, marketplacePath)` (`L134`) and `await fs.rm(marketplacePath)` / non-atomic `await fs.writeFile(marketplacePath, previous)` (`L142-143`). Replayed live on Node 24 against untouched `scripts/install-codex-plugin.mjs`:
-    1. **Publish TOCTOU (`L133 -> L134`)**: a concurrent edit arriving between `L133` and `L134` is unconditionally overwritten by `fs.rename`.
-    2. **Rollback TOCTOU (`L141 -> L142-143`)**: after host probe/enable failure, a concurrent edit arriving between `L141` and `L142-143` is deleted (`fs.rm` when `previous === null`) or non-atomically overwritten with `previous` (`fs.writeFile`).
-  - *Harm*: Two concurrent `installPlugin` runs or a concurrent marketplace update silently lose plugin registrations or have `marketplace.json` deleted/corrupted during rollback. Fix requires a shared cross-process lock (e.g., `withLock` / `withFileLock` around read-check-write and rollback) plus atomic temp+rename on rollback restore.
-- **`StagedPublishAndMigration` (F05 + F06)**: **6 of 7 checks pass (`exit 0` individually across 178 distinct states, 263 generated, depth 7, `00s`); 1 invariant (`AcceptedTargetAlwaysVerified`) FAILS (`exit 1`)** in 5 steps (172 distinct states explored; `/statechart` exits `1` and draws a 53-state, 66-arrow chart highlighting the bug path).
-  - **Confirmed real bug (`desktop/install.mjs:34-41`)**: when `payloadRoot` is initially absent (`L27`) and a foreign/mismatched directory appears at `payloadRoot` during `cp(source, staging)` (`L33`), `rename(staging, payloadRoot)` (`L34`) throws `EEXIST`/`ENOTEMPTY`; `L36-37` swallows the error, deletes `staging`, and proceeds directly to `execFile(payloadRoot/runtimes/bin/node, [payloadRoot/openquantum/scripts/prepare-installed-desktop.mjs, ...])` (`L40-41`) **without re-verifying `payloadRoot`** (unlike `scripts/lib/desktop-payload.mjs:39`, which calls `existingPayload()`). Replayed live on Node 24 against untouched `desktop/install.mjs`: the foreign directory's `runtimes/bin/node` executed despite a tampered `distribution.json`.
-  - *Harm*: A racing unknown, damaged, or foreign directory at `<dataRoot>/versions/<identity>` bypasses identity verification and executes arbitrary code as the Desktop installer.
+All three models pass (`node verification/packaging-and-migrations/check.mjs --model all` exits `0` and `/statechart` exits `0` on every model):
+
+- **`PluginInstaller` (F03 + `installer.mjs`)**: **all 8 checks pass (`exit 0`)** (`TypeOK`, `PartialDirNeverAdoptedOrDeleted`, `EnabledRequiresVerifiedRuntimeAndMarker`, `UnownedMarketplaceNeverOverwritten`, `ConcurrentMarketplaceEditNeverClobbered`, `ThirdPartySkillsPreserved`, `PreflightAtomicAcrossTargets`, `RetiredPrunedOnInstallSuccess`, plus `NoDeadlock`) across **1,460 distinct reachable states** (2,047 generated, depth 12, `00s`; `/statechart` exits `0` — 1,460 states exceeds the 500-state chart budget, all rules confirmed holding).
+- **`ManagedHomeFiles` (F04)**: **all 7 checks pass (`exit 0`)** (`TypeOK`, `UserDeletionNeverResurrected`, `UserEditPreservedWithCandidate`, `PreflightBlocksPartialHomeWrites`, `OverlayRejectsUnrecognizedEditsAtomically`, `OverlayManifestWrittenLast`, plus `NoDeadlock`) across **1,833 distinct reachable states** (3,484 generated, depth 10, `00s`; includes `previous.defaults?.[relative]` acceptance after `.openquantum-defaults` reconciliation; `/statechart` exits `0` — 1,833 states exceeds the 500-state chart budget, all rules confirmed holding).
+- **`StagedPublishAndMigration` (F05 + F06)**: **all 7 checks pass (`exit 0`)** (`TypeOK`, `MarkerNeverWrittenPrematurely`, `BackupBeforeMigrationRewrite`, `DualDirAndSymlinkConflictsFailClosed`, `StagedPublishVerifiedAndNonDestructive`, `AcceptedTargetAlwaysVerified`, `SdkRenameAloneNeverCertified`, plus `NoDeadlock`) across **179 distinct reachable states** (264 generated, depth 7, `00s`; `/statechart` exits `0` and draws 53 states and 67 arrows).
+
+### Resolved Baseline Bugs (Originally Exposed at `33949d26`)
+
+1. **F03 (`ConcurrentMarketplaceEditNeverClobbered` in `scripts/install-codex-plugin.mjs`)**: Previously performed lockless two-syscall `readOptional` checks before `fs.rename` (publish TOCTOU) and before `fs.rm` / non-atomic `fs.writeFile` (rollback TOCTOU), allowing concurrent marketplace edits to be silently overwritten, deleted, or corrupted. Fixed by adding a standalone cross-process directory mutex `withMarketplaceLock` (matching `src/settings/codex/storage.mjs`'s verified `StorageLock` protocol on `${file}.openquantum.lock`) and `atomicWriteFile` (temp `wx` + `rename`), wrapping both marketplace publish and registration-failure rollback under the lock.
+2. **F06 (`AcceptedTargetAlwaysVerified` in `desktop/install.mjs`)**: Previously caught `EEXIST`/`ENOTEMPTY` on `rename(staging, payloadRoot)`, removed `staging`, and fell straight through to `execFile(payloadRoot/runtimes/bin/node, ...)` without verifying `payloadRoot`. Fixed by extracting `verifyExistingPayload(payloadRoot, manifest)` (checking real non-symlink directory, real `openquantum` dir, real `distribution.json` file, and exact manifest identity match) and invoking it on both the initial `if (existing)` branch and the `EEXIST`/`ENOTEMPTY` rename-collision catch branch.
 
 ## How to Run
 
@@ -124,6 +125,7 @@ Run `git diff --name-only 33949d264ad35eed83dc4aa8ce2999a71a91add7..HEAD` (plus 
 3. **Companion real-code tests**:
    ```sh
    node --test \
+     tests/packaging-concurrency.test.mjs \
      tests/codex-plugin-package.test.mjs \
      tests/skill-suite-runtime.test.mjs \
      tests/desktop-home.test.mjs \
@@ -146,19 +148,19 @@ Run `git diff --name-only 33949d264ad35eed83dc4aa8ce2999a71a91add7..HEAD` (plus 
 2. **Rerun TLC and inspect with `/statechart`.**
 3. **Tell a real bug from a modeling error:** Replay every failing trace step against real product code in a scratch script before treating a failure as a product bug (or before weakening an invariant).
 4. **Confirm every passing invariant can still fail:** Temporarily break a guarded step in a scratch copy in `/tmp` via `check.mjs --model <key> --spec <tmp> --invariant <inv>` (e.g., removing user-deletion preservation in `ManagedHomeFiles`, adopting `partial_unmarked` in `PluginInstaller`, or marking `sdkMarker = TRUE` on rename in `StagedPublishAndMigration`) and confirm TLC returns `exit 1`, then clean up `/tmp`.
-5. **Advance the sync commit only after verification matches the new code.** Once the two baseline bugs in `scripts/install-codex-plugin.mjs` and `desktop/install.mjs` are fixed, update those actions in `PluginInstaller.tla` and `StagedPublishAndMigration.tla` to reflect the new locks/re-checks and confirm `--model all` exits `0`.
+5. **Advance the sync commit only after verification matches the new code.** Confirm `node verification/packaging-and-migrations/check.mjs --model all` and `/statechart` exit `0` after any future edits to covered files.
 
 ## Scope, Bounds, and What Is Not Covered
 
 - **Bounds**:
-  - `PluginInstaller`: 1 `installPlugin` run over all 4 initial destination states and 3 initial marketplace states with 1 concurrent marketplace writer; 2 host targets (`t1`, `t2`) in `skill_suite` mode across `install`, `install_dry`, `uninstall`, and `uninstall_dry` (1,446 distinct states).
-  - `ManagedHomeFiles`: 2 batched Home files (`f1`, `f2` with `cordis.patch.yml` semantics) and 2 protected OpenMAIC overlay files (`u1` upstream patched, `a1` added), `MaxRuns = 2`, `MaxUserOps = 1`, `MaxCrashes = 1` (1,509 distinct states).
-  - `StagedPublishAndMigration`: 6 protocol modes covering all F05 migrations and F06 staged publish/SDK certification paths, `MaxCrashes = 1` (178 distinct states).
+  - `PluginInstaller`: 1 `installPlugin` run over all 4 initial destination states and 3 initial marketplace states with 1 cooperative concurrent marketplace writer serialized by `withMarketplaceLock`; 2 host targets (`t1`, `t2`) in `skill_suite` mode across `install`, `install_dry`, `uninstall`, and `uninstall_dry` (1,460 distinct states).
+  - `ManagedHomeFiles`: 2 batched Home files (`f1`, `f2` with `cordis.patch.yml` semantics, including `.openquantum-defaults` reconciliation via `recDefF1`) and 2 protected OpenMAIC overlay files (`u1` upstream patched, `a1` added), `MaxRuns = 2`, `MaxUserOps = 1`, `MaxCrashes = 1` (1,833 distinct states).
+  - `StagedPublishAndMigration`: 6 protocol modes covering all F05 migrations and F06 staged publish/SDK certification paths, `MaxCrashes = 1` (179 distinct states).
 - **Assumptions**:
-  - `withLock` (`src/settings/codex/storage.mjs`) and `withFileLock` (`@deepseek-ai/dsh-atomic-write`) provide mutual exclusion among OpenQuantum processes (verified separately in [verify-file-locks](../verify-file-locks/SKILL.md)).
+  - `withLock` (`src/settings/codex/storage.mjs`), `withMarketplaceLock` (`scripts/install-codex-plugin.mjs`), and `withFileLock` (`@deepseek-ai/dsh-atomic-write`) provide mutual exclusion among OpenQuantum processes (verified separately in [verify-file-locks](../verify-file-locks/SKILL.md)).
   - POSIX atomic `mkdir` (`EEXIST`), `open("wx")` (`EEXIST`), and `rename(dir, nonEmptyDir)` (`ENOTEMPTY`/`EEXIST`) semantics hold on local filesystems; Windows empty-directory vs non-empty-directory differences and broken NFS mounts are outside scope.
   - SHA-256 / SHA-1 collision resistance and `fflate` ZIP path-traversal checks (`unpackPlugin`) are covered by unit tests rather than modeled symbolically.
 - **Not covered by these models**:
   - Multi-process races during `writeManagedHomeFiles` or `applyOpenMaicUiOverlay` (assumed serialized by F01 `withDesktopInstall` or single-operator setup; F01/F02 are verified separately in [verify-install-transaction](../verify-install-transaction/SKILL.md)).
   - Concurrent modifications to `src/skill-suite/runtime/installer.mjs` targets between Pass 1 and Pass 2 (no cross-process lock in `installer.mjs`).
-  - `desktop/install.mjs` macOS `~/Applications/OpenQuantum.app` symlink check (L49-58), `desktop/install.mjs` missing file-SHA check on the non-racing `if (existing)` branch (L28-31), or `git` network retry backoff in `src/lib/sdk-source.mjs`.
+  - `desktop/install.mjs` macOS `~/Applications/OpenQuantum.app` symlink check (L76-85), `desktop/install.mjs` per-file SHA check inside `verifyExistingPayload` (L23-47), or `git` network retry backoff in `src/lib/sdk-source.mjs`.
