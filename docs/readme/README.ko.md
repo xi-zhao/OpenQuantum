@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/xi-zhao/OpenQuantum/stargazers"><img src="https://img.shields.io/github/stars/xi-zhao/OpenQuantum?style=flat-square&logo=github&color=187a91" alt="GitHub Stars" /></a>
-  <a href="https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11"><img src="https://img.shields.io/badge/release-v0.8.11-187a91?style=flat-square" alt="Release v0.8.11" /></a>
+  <a href="https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.9.0"><img src="https://img.shields.io/badge/release-v0.9.0-187a91?style=flat-square" alt="Release v0.9.0" /></a>
   <a href="https://github.com/xi-zhao/OpenQuantum/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/xi-zhao/OpenQuantum/ci.yml?style=flat-square&label=CI" alt="CI 상태" /></a>
   <a href="../../THIRD_PARTY_NOTICES.md"><img src="https://img.shields.io/badge/license-MIT%20%2B%20component%20licenses-18232e?style=flat-square" alt="MIT 및 구성 요소별 라이선스" /></a>
   <img src="https://img.shields.io/badge/Node.js-24%2B-3c873a?style=flat-square&logo=node.js&logoColor=white" alt="Node.js 24 이상" />
@@ -82,7 +82,7 @@ npm run skill-suite:install -- --host all   # Codex / Claude Code / OpenCode 연
 
 ### 방법 2: OpenQuantum Desktop (데스크톱 클라이언트)
 
-**[OpenQuantum 0.8.11 DMG](https://github.com/xi-zhao/OpenQuantum/releases/download/v0.8.11/OpenQuantum-0.8.11-macOS-arm64.dmg)**(macOS Apple Silicon, Node/uv 내장)를 다운로드해 [SHA256SUMS](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11)를 확인한 뒤 `OpenQuantum.app`을 응용 프로그램에 넣고 **Settings → Models**에서 Tool Calling 지원 모델 또는 로컬 Ollama를 설정하세요([설치 가이드](../DESKTOP_INSTALLERS.md)).
+**[OpenQuantum 0.9.0 DMG](https://github.com/xi-zhao/OpenQuantum/releases/download/v0.9.0/OpenQuantum-0.9.0-macOS-arm64.dmg)**(macOS Apple Silicon, Node/uv 내장)를 다운로드해 [SHA256SUMS](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.9.0)를 확인한 뒤 `OpenQuantum.app`을 응용 프로그램에 넣고 **Settings → Models**에서 Tool Calling 지원 모델 또는 로컬 Ollama를 설정하세요([설치 가이드](../DESKTOP_INSTALLERS.md)).
 
 <a id="install-from-source"></a>
 
@@ -235,7 +235,7 @@ flowchart TB
 
 ## 로드맵 · <a id="extend-the-platform"></a><a id="documentation-and-support"></a>참여 및 인용
 
-- **제공된 기준선**: 내장 Skill 194개, MCP 91개, 고정 SDK 122개, Desktop & Codex `v0.8.11`, DSH 재현 가능 L3 과학적 승인 11개.
+- **제공된 기준선**: 내장 Skill 194개, MCP 91개, 고정 SDK 122개, Desktop & Codex `v0.9.0`, DSH 재현 가능 L3 과학적 승인 11개.
 - **장기 비전(RSI)**: 독립 검증과 권한 경계에 기반한 재귀적 자기 개선을 탐색 중이며, **전체 RSI 루프는 아직 구현되지 않았습니다**([장기 계획](../roadmap/VISION.md)).
 - **기여하기**: [기여 가이드](../../CONTRIBUTING.md) · [Issues](https://github.com/xi-zhao/OpenQuantum/issues) · [행동 강령](../../CODE_OF_CONDUCT.md) · [보안 정책](../../SECURITY.md) (오프라인 전체 점검: `npm run check`).
 
@@ -244,7 +244,7 @@ flowchart TB
   author  = {Zhao, Xi and {OpenQuantum contributors}},
   title   = {OpenQuantum: Building Trustworthy AI for Quantum Research},
   year    = {2026},
-  version = {0.8.11},
+  version = {0.9.0},
   url     = {https://github.com/xi-zhao/OpenQuantum}
 }
 ```

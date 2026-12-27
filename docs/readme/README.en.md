@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/xi-zhao/OpenQuantum/stargazers"><img src="https://img.shields.io/github/stars/xi-zhao/OpenQuantum?style=flat-square&logo=github&color=187a91" alt="GitHub Stars" /></a>
-  <a href="https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11"><img src="https://img.shields.io/badge/release-v0.8.11-187a91?style=flat-square" alt="Release v0.8.11" /></a>
+  <a href="https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.9.0"><img src="https://img.shields.io/badge/release-v0.9.0-187a91?style=flat-square" alt="Release v0.9.0" /></a>
   <a href="https://github.com/xi-zhao/OpenQuantum/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/xi-zhao/OpenQuantum/ci.yml?style=flat-square&label=CI" alt="CI status" /></a>
   <a href="../../THIRD_PARTY_NOTICES.md"><img src="https://img.shields.io/badge/license-MIT%20%2B%20component%20licenses-18232e?style=flat-square" alt="MIT and component licenses" /></a>
   <img src="https://img.shields.io/badge/Node.js-24%2B-3c873a?style=flat-square&logo=node.js&logoColor=white" alt="Node.js 24+" />
@@ -78,7 +78,7 @@ One OpenQuantum research core, **two clean ways to install**. All scientific dep
 | **OpenQuantum Desktop** | Ready-to-use personal visual workbench with 11 replayable L3 checks | macOS Apple Silicon DMG (or build/run from source on Linux / Windows) | [Install Desktop ↓](#desktop-installer) |
 
 > [!NOTE]
-> **`main` vs. `v0.8.11` Desktop DMG**: `main` is 210+ commits ahead of the `v0.8.11` macOS bundle. Install the December **9-switch OQ Plugin Edition, `oq.mjs` CLI, 10 bounded TLA+ models, 11 replayable L3 checks**, and **MWPF / PPVM / erasure-recovery / tropidist / ST-GRAPE** via Option 1 below, or expand the developer source launch under Option 2 to run the latest Desktop / Web workbench until the next bundled DMG release.
+> **[OpenQuantum 0.9.0](../releases/v0.9.0.md)** adds `scooped` for prior work, `oldschool` for writing and figures, and `reviewer2` for multi-round review. [Install](../integrations/SKILL_SUITE_AND_CLI.md) the standalone Skill Suite and CLI from the [release](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.9.0) or build from source below.
 
 <a id="standalone-skill-suite-and-cli"></a>
 
@@ -106,7 +106,7 @@ node "$OQ" inspect --search "quantum error correction"
 
 ### Option 2: OpenQuantum Desktop
 
-1. Download **[OpenQuantum 0.8.11 DMG](https://github.com/xi-zhao/OpenQuantum/releases/download/v0.8.11/OpenQuantum-0.8.11-macOS-arm64.dmg)** (macOS Apple Silicon, bundles Node & uv) and verify against [SHA256SUMS](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11).
+1. Download **[OpenQuantum 0.9.0 DMG](https://github.com/xi-zhao/OpenQuantum/releases/download/v0.9.0/OpenQuantum-0.9.0-macOS-arm64.dmg)** (macOS Apple Silicon, bundles Node & uv) and verify against [SHA256SUMS](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.9.0).
 2. Open the DMG and drag `OpenQuantum.app` into Applications.
 3. Configure an OpenAI-compatible API provider or keyless local Ollama under **Settings → Models** (models must support **Tool Calling** to invoke scientific Tools; model and quantum-cloud keys are stored separately).
 
@@ -461,7 +461,7 @@ OpenQuantum aims for every investigation to leave both verifiable answers and st
 
 | Stage | Focus | Current Status |
 | --- | --- | --- |
-| **Delivered Baseline** | Shared core & dual-form delivery | 202 capabilities (194 Skills, 91 MCP connections, 122 pinned SDKs); OQ Plugin Edition (9-switch Skill Suite & `oq.mjs` CLI); OpenQuantum Desktop `v0.8.11`; 11 replayable L3 features with full-sandbox reference confinement |
+| **Delivered Baseline** | Shared core & dual-form delivery | 202 capabilities (194 Skills, 91 MCP connections, 122 pinned SDKs); OQ Plugin Edition (9-switch Skill Suite & `oq.mjs` CLI); OpenQuantum Desktop `v0.9.0`; 11 replayable L3 features with full-sandbox reference confinement |
 | **Active Development** | Ecosystem depth & HPC/QPU workflows | Expanding L2/L3 verification coverage, local CPU/GPU/HPC/QPU orchestration, laboratory instrument interfaces, and next bundled Desktop release sync |
 | **Long-Term Vision (RSI)** | Verified recursive self-improvement | Exploring `real task → candidate improvement → independent checks & new-task comparisons → authorized update`; **the full RSI loop is not implemented** · [Vision & boundaries](../roadmap/VISION.md) |
 
@@ -512,7 +512,7 @@ If OpenQuantum supports your quantum research, benchmarking, or teaching, please
   author  = {Zhao, Xi and {OpenQuantum contributors}},
   title   = {OpenQuantum: Building Trustworthy AI for Quantum Research},
   year    = {2026},
-  version = {0.8.11},
+  version = {0.9.0},
   url     = {https://github.com/xi-zhao/OpenQuantum}
 }
 ```

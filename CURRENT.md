@@ -1,11 +1,16 @@
 # OpenQuantum 当前交接
 
-核验日期：2026-12-12。此页只记录当前交接状态；架构以[文档总入口](docs/README.md)为准，执行事实以 Harness
+核验日期：2026-12-27。此页只记录当前交接状态；架构以[文档总入口](docs/README.md)为准，执行事实以 Harness
 Session event log 为准，科学状态以 Acceptance Report 为准。2026-09 至 2026-10-30 的日期化记录（含 Harness 0.2.1 迁移、
 0.8.5–0.8.8 独立安装包及 scalable 增量迁移）已迁至[交接历史](docs/handoff/HISTORY.md)，内容未删改。
 接手时先重新查询 Git、PR 与 CI，不把本页当作实时状态。
 
 ## 当前基线
+
+- **0.9.0 发行入口**。基于 [PR #127](https://github.com/xi-zhao/OpenQuantum/pull/127) 合入的 `0f34276e` 准备发行。见[独立 Skill 套件与 Desktop](docs/releases/v0.9.0.md)和 [Codex 插件](docs/releases/codex-v0.9.0.md)。
+  下载状态、最终提交和验收记录以对应 GitHub Release 及附件为准。下方 0.8.x 记录仅供历史对照。
+
+### 0.8.x 历史基线
 
 - **主线源码状态（`origin/main` @ `feb11c75`，2026-11-29；源码版本 `0.8.11`）**：
   - 在 `v0.8.11` 之后陆续合入 [PR #75](https://github.com/xi-zhao/OpenQuantum/pull/75)（IBM Runtime RZZ 兼容补丁）、

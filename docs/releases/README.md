@@ -8,6 +8,7 @@
 
 | 版本 | Desktop / 统一发行 | Codex 插件 | 主题 |
 | --- | --- | --- | --- |
+| `0.9.0` | [v0.9.0.md](v0.9.0.md) | [codex-v0.9.0.md](codex-v0.9.0.md) | 九入口 Skill 套件、独立 CLI、桌面研究模式与五项新增 SDK 工作流 |
 | `0.8.11` | [v0.8.11.md](v0.8.11.md) | [codex-v0.8.11.md](codex-v0.8.11.md) | 共享有界 Tool 生命周期、准备进度、SlowQuant / TNQS / RcmpsCore |
 | `0.8.10` | [v0.8.10.md](v0.8.10.md) | [codex-v0.8.10.md](codex-v0.8.10.md) | 扩大共享设置工作区并修复滚动与底部空白溢出 |
 | `0.8.9` | [v0.8.9.md](v0.8.9.md) | [codex-v0.8.9.md](codex-v0.8.9.md) | 凭据保护、共享 Home 所有权记录与可恢复安装升级 |
