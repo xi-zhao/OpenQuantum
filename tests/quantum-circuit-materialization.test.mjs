@@ -10,9 +10,10 @@ import { LocalFileSystem } from "@deepseek-ai/dsh-fs-local";
 import { SandboxedFileSystem } from "@deepseek-ai/dsh-fs-sandbox";
 import { SandboxPolicyService } from "@deepseek-ai/dsh-sandbox-policy";
 import LocalSandbox from "@deepseek-ai/dsh-sandbox-local";
-import { loadCapability, loadResultPackage, loadAcceptanceReport, validateResultCommitValue } from "../.agents/skill-contracts/index.mjs";
+import { loadCapability, loadResultPackage, loadAcceptanceReport, buildAcceptanceReport, validateResultCommitValue } from "../.agents/skill-contracts/index.mjs";
 import { normalizeVerificationRequest, normalizeAuditRequest } from "../.agents/skills/quantum-circuit-verification/core/request-contract.mjs";
 import { independentReference } from "../.agents/skills/quantum-circuit-verification/validators/independent-reference.mjs";
+import { prepareQcecAnalysis, validateMaterializedQcec } from "../.agents/skills/quantum-circuit-verification/validators/validate-qcec-analysis.mjs";
 import { scientificResultAdapter } from "../runtime/openquantum/agent-presets/openquantum/scientific-result-adapters.mjs";
 import { parseScientificToolResult, QUANTUM_CIRCUIT_VERIFICATION_TOOL } from "../runtime/openquantum/agent-presets/openquantum/scientific-result-projection.mjs";
 
@@ -86,6 +87,11 @@ test("QCEC materializes exact input and analysis, then derives central Acceptanc
   const acceptance = loadAcceptanceReport(path.join(fixture.workspace, commit.acceptanceReport.path), capability, result);
   assert.deepEqual(validateResultCommitValue(commit, { capability, resultPackage: result, acceptanceReport: acceptance, artifactRoot: fixture.workspace }), []);
   assert.deepEqual(result.value.executionRef, { sessionId: fixture.session.id, eventRange: { from: 7, to: 8 } });
+  assert.ok(result.value.provenance.tools.some(tool => tool.id === "qcec-readable-report"));
+  assert.equal(
+    result.value.provenance.tools.find(tool => tool.id === "qcec-validator")?.version,
+    capability.manifest.validators.find(v => v.id === "qcec-classification-validator").version,
+  );
   assert.equal(acceptance.value.checks.length, 6);
   assert.equal(acceptance.value.checks.find(check => check.id === "classification.replayed").observed.mode, "input-identity");
   const reportPath = presentation.details.find(detail => detail.label === "可读验收报告").value;
@@ -326,6 +332,59 @@ test("QCEC Host reference process inherits full confinement and cannot write out
   assert.equal(policies.length, 1, "The Host must confine its independent QCEC reference child");
   assert.deepEqual(policies[0], { mode: "workspace-write", workspaceRoot: fs.realpathSync.native(os.tmpdir()) });
   assert.equal(fs.readFileSync(canary, "utf8"), "unchanged");
+});
+
+test("QCEC provenance failure includes nextAction and builds a valid failed Acceptance Report", async () => {
+  const capability = await loadCapability(".agents/skills/quantum-circuit-verification");
+  const profile = capability.acceptanceProfileDefinitions.get("unitary-classification-audit");
+  const request = pair(1);
+  const analysis = prepareQcecAnalysis(request, canonical(request).structuredContent);
+  const fakePackage = {
+    kind: "openquantum-result-package-v1.1",
+    sourceDigest: "a".repeat(64),
+    value: {
+      schemaVersion: "1.1",
+      packageId: "qcec-provenance-fail-test",
+      capability: { id: capability.manifest.id, version: capability.manifest.version },
+      createdAt: "2026-08-14T00:00:00.000Z",
+      executionRef: { sessionId: "fixture-session", eventRange: { from: 5, to: 5 } },
+      acceptanceProfile: { id: profile.id, version: profile.version, sha256: profile.sha256 },
+      inputs: [{ id: "circuit-equivalence-request", type: "circuit-equivalence-request" }],
+      artifacts: [{ id: "qcec-analysis", type: "qcec-analysis" }],
+    },
+  };
+  const validation = await validateMaterializedQcec({
+    request,
+    analysis,
+    resultPackage: fakePackage,
+    profile,
+    referenceImplementation: async () => ({
+      schemaVersion: "1.0",
+      engine: { name: "qiskit", version: "2.5.2" },
+      inputDigests: analysis.result.inputDigests,
+      maxDenseQubits: 8,
+      mode: "input-identity",
+      qubits: 1,
+      unitaryDomainChecked: true,
+      strictResidual: 0,
+      globalPhaseResidual: 0,
+      phase: { real: 1, imag: 0 },
+    }),
+  });
+  const provenance = validation.observations.find(item => item.id === "provenance.complete");
+  assert.equal(provenance.status, "fail");
+  assert.equal(provenance.observed.executionBound, false);
+  assert.ok(typeof provenance.nextAction === "string" && provenance.nextAction.length > 0);
+  const report = buildAcceptanceReport({
+    capability,
+    resultPackage: fakePackage,
+    validatorId: "qcec-classification-validator",
+    profileId: profile.id,
+    reportId: "qcec-provenance-fail-report",
+    generatedAt: "2026-08-14T00:00:01.000Z",
+    ...validation,
+  });
+  assert.equal(report.status, "failed");
 });
 
 test("QCEC unavailable or partial confinement never executes the Host reference and degrades to conditional", async t => {

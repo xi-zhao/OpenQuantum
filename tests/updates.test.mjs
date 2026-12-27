@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { runInNewContext } from "node:vm";
 import { parse } from "yaml";
 import { buildUpdateManifest } from "../scripts/build-update-manifest.mjs";
 import { compareVersions, DEFAULT_UPDATE_FEED, fetchRelease, MAX_MANIFEST_BYTES, parseVersion, validateRelease } from "../src/updates/release.mjs";
@@ -128,6 +129,224 @@ test("a manual result consumes its automatic reminder without hiding the availab
   assert.equal(result.status, "available");
   assert.equal(result.notify, false);
   assert.equal((await f.service.dispatch({ action: "claim" })).claimed, false);
+});
+
+test("concurrent background snapshot and claim during manual check never steal claimed=true", async (t) => {
+  const f = await fixture(t);
+  let resolveFetch;
+  f.setRequest(() => new Promise((resolve) => { resolveFetch = resolve; }));
+
+  const manual = f.service.dispatch({ action: "check" });
+  assert.equal(f.service.snapshot().checking, true);
+  resolveFetch(response());
+
+  // Stop inside check()'s enqueue() right after status/release update while persist() is in flight.
+  for (let i = 0; i < 64 && f.service.snapshot().status !== "available"; i++) await Promise.resolve();
+  const midPersist = f.service.snapshot();
+  assert.equal(midPersist.status, "available");
+  assert.equal(midPersist.checking, true);
+  assert.equal(midPersist.notify, false, "manual check must atomically suppress notify before persist()");
+
+  const bgClaim = f.service.dispatch({ action: "claim" });
+  const [manualResult, bgClaimResult] = await Promise.all([manual, bgClaim]);
+  assert.equal(bgClaimResult.claimed, false, "background poll claim must never steal a manual check reminder");
+  assert.equal(manualResult.status, "available");
+  assert.equal(manualResult.notify, false);
+});
+
+test("manual check coalescing onto an in-flight automatic check still suppresses background claim", async (t) => {
+  const f = await fixture(t);
+  let resolveFetch;
+  f.setRequest(() => new Promise((resolve) => { resolveFetch = resolve; }));
+
+  const auto = f.service.check();
+  const manual = f.service.dispatch({ action: "check" });
+  assert.equal(f.calls(), 1);
+  resolveFetch(response());
+
+  for (let i = 0; i < 64 && f.service.snapshot().status !== "available"; i++) await Promise.resolve();
+  const midPersist = f.service.snapshot();
+  assert.equal(midPersist.status, "available");
+  assert.equal(midPersist.checking, true);
+  assert.equal(midPersist.notify, false);
+
+  const bgClaim = f.service.dispatch({ action: "claim" });
+  const [, manualResult, bgClaimResult] = await Promise.all([auto, manual, bgClaim]);
+  assert.equal(bgClaimResult.claimed, false);
+  assert.equal(manualResult.notify, false);
+
+  // Coalescing during an automatic check's in-flight persist() still preempts a queued background claim.
+  const f3 = await fixture(t);
+  let resolveAutoPersistFetch;
+  f3.setRequest(() => new Promise((resolve) => { resolveAutoPersistFetch = resolve; }));
+  const autoMid = f3.service.check();
+  resolveAutoPersistFetch(response());
+  for (let i = 0; i < 64 && f3.service.snapshot().status !== "available"; i++) await Promise.resolve();
+  assert.equal(f3.service.snapshot().checking, true);
+  const bgMidClaim = f3.service.dispatch({ action: "claim" });
+  const manualMid = f3.service.dispatch({ action: "check" });
+  const [, manualMidResult, bgMidClaimResult] = await Promise.all([autoMid, manualMid, bgMidClaim]);
+  assert.equal(bgMidClaimResult.claimed, false);
+  assert.equal(manualMidResult.notify, false);
+
+  // A manual check during cooldown still consumes an un-notified release discovered earlier.
+  const f2 = await fixture(t);
+  await f2.service.check();
+  assert.equal(f2.service.snapshot().notify, true);
+  const cooled = await f2.service.dispatch({ action: "check" });
+  assert.equal(f2.calls(), 1);
+  assert.equal(cooled.notify, false);
+  assert.equal((await f2.service.dispatch({ action: "claim" })).claimed, false);
+});
+
+async function loadUpdateClient({ fetchImpl }) {
+  const source = await readFile(new URL("../runtime/openquantum/web-updates/client.js", import.meta.url), "utf8");
+  let plugin;
+  const visibilityListeners = new Set();
+  const slots = new Map();
+  const cleanups = [];
+  const doc = {
+    hidden: false,
+    createElement: () => ({ dataset: {}, textContent: "", remove() {} }),
+    head: { appendChild() {} },
+    addEventListener(type, fn) { if (type === "visibilitychange") visibilityListeners.add(fn); },
+    removeEventListener(type, fn) { if (type === "visibilitychange") visibilityListeners.delete(fn); },
+  };
+  runInNewContext(source, {
+    AbortController,
+    document: doc,
+    fetch: fetchImpl,
+    setInterval: () => 1,
+    clearInterval: () => {},
+    __ModuleLoader__: {
+      load({ factory }) {
+        plugin = factory((name) => {
+          assert.equal(name, "react");
+          return {
+            Fragment: "fragment",
+            createElement: (type, props, ...children) => ({ type, props, children }),
+            useSyncExternalStore: (_subscribe, getSnapshot) => getSnapshot(),
+          };
+        });
+      },
+    },
+  });
+  plugin.apply({
+    locale: { bind: () => (key) => key, subscribe: () => () => {}, getSnapshot: () => ({ active: "en" }) },
+    slots: {
+      inject: (_name, register) => register(),
+      register: (entry, component) => { slots.set(entry.name, component); return () => slots.delete(entry.name); },
+    },
+    effect: (fn) => { cleanups.push(fn()); },
+  });
+  const findNodes = (node, pred, out = []) => {
+    if (!node || typeof node !== "object") return out;
+    if (pred(node)) out.push(node);
+    for (const child of node.children ?? []) findNodes(child, pred, out);
+    return out;
+  };
+  const renderDetails = () => slots.get("settings.section")({});
+  const renderFooter = () => slots.get("sidebar.footer.action")();
+  const statusText = () => findNodes(renderDetails(), (n) => n.props?.role === "status")[0].children.join("");
+  const versionText = () => findNodes(renderDetails(), (n) => n.props?.className === "oq-update-version")[0].children.join("");
+  const checkButton = () => findNodes(renderDetails(), (n) => n.type === "button")[0];
+  const isNoticeOpen = () => findNodes(renderFooter(), (n) => n.type === "aside").length > 0;
+  const triggerPoll = () => Promise.all([...visibilityListeners].map((fn) => fn()));
+  const dispose = () => cleanups.forEach((fn) => fn());
+  return { statusText, versionText, checkButton, isNoticeOpen, triggerPoll, dispose };
+}
+
+test("web updates client rejects delayed poll responses from a retired Host instance", async (t) => {
+  const snap = (overrides) => ({
+    currentVersion: "0.4.0", channel: "stable", status: "available", checking: false,
+    automatic: true, automaticAllowed: true, lastCheckedAt: 0, release: release("0.5.0"),
+    skippedVersion: null, instanceId: "inst-1", revision: 0, desktopCheck: 0, notify: false,
+    ...overrides,
+  });
+  const pending = [];
+  const commands = [];
+  const client = await loadUpdateClient({
+    fetchImpl: (_url, init) => {
+      const cmd = JSON.parse(init.body);
+      commands.push(cmd);
+      return new Promise((resolve) => pending.push({ cmd, resolve: (value) => resolve({ ok: true, json: async () => value }) }));
+    },
+  });
+  t.after(() => client.dispose());
+
+  // 1. Initial poll establishes inst-1 @ rev 0.
+  assert.equal(pending.length, 1);
+  pending.shift().resolve(snap({ instanceId: "inst-1", revision: 0 }));
+  await new Promise(setImmediate);
+  assert.equal(client.versionText(), "OpenQuantum 0.4.0");
+  assert.equal(client.statusText(), "available");
+
+  // 2. Start a second poll() whose response from inst-1 is delayed across a Host restart.
+  const delayedPoll = client.triggerPoll();
+  assert.equal(pending.length, 1);
+  const stalePollReq = pending.shift();
+  assert.deepEqual(stalePollReq.cmd, { action: "snapshot" });
+
+  // 3. Host restarts as inst-2 (upgraded to 0.5.0) and manual check completes first.
+  client.checkButton().props.onClick();
+  assert.equal(pending.length, 1);
+  const inst2Action = pending.shift();
+  assert.deepEqual(inst2Action.cmd, { action: "check" });
+  inst2Action.resolve(snap({ instanceId: "inst-2", revision: 0, currentVersion: "0.5.0", status: "current", desktopCheck: 0 }));
+  await new Promise(setImmediate);
+  assert.equal(client.versionText(), "OpenQuantum 0.5.0");
+  assert.equal(client.statusText(), "current");
+
+  // 4. Delayed poll() from retired inst-1 finally arrives with stale status, desktopCheck, and notify=true.
+  stalePollReq.resolve(snap({ instanceId: "inst-1", revision: 1, currentVersion: "0.4.0", status: "available", desktopCheck: 3, notify: true }));
+  await delayedPoll;
+  await new Promise(setImmediate);
+
+  assert.equal(client.versionText(), "OpenQuantum 0.5.0", "retired inst-1 must not overwrite newer inst-2 version");
+  assert.equal(client.statusText(), "current", "retired inst-1 must not overwrite newer inst-2 status");
+  assert.equal(client.isNoticeOpen(), false, "rejected retired poll must not open update notice");
+  assert.deepEqual(commands.filter((c) => c.action === "claim"), [], "rejected retired poll must not send claim");
+
+  // 5. Next poll on inst-2 with unchanged desktopCheck=0 confirms desktopCheck was not corrupted by inst-1.
+  const freshPoll = client.triggerPoll();
+  pending.shift().resolve(snap({ instanceId: "inst-2", revision: 1, currentVersion: "0.5.0", status: "current", desktopCheck: 0 }));
+  await freshPoll;
+  assert.equal(client.isNoticeOpen(), false);
+
+  // 6. Fresh client: delayed initial poll from never-seen inst-1 arriving after inst-2 action is also rejected.
+  const pending2 = [];
+  const commands2 = [];
+  const freshClient = await loadUpdateClient({
+    fetchImpl: (_url, init) => {
+      const cmd = JSON.parse(init.body);
+      commands2.push(cmd);
+      return new Promise((resolve) => pending2.push({ cmd, resolve: (value) => resolve({ ok: true, json: async () => value }) }));
+    },
+  });
+  t.after(() => freshClient.dispose());
+  const firstPoll = pending2.shift(); // seq=1 to inst-1 (delayed)
+  freshClient.checkButton().props.onClick();
+  const secondAction = pending2.shift(); // seq=2 to inst-2 (arrives first)
+  secondAction.resolve(snap({ instanceId: "inst-2", revision: 0, currentVersion: "0.5.0", status: "current" }));
+  await new Promise(setImmediate);
+  assert.equal(freshClient.versionText(), "OpenQuantum 0.5.0");
+  firstPoll.resolve(snap({ instanceId: "inst-1", revision: 0, currentVersion: "0.4.0", status: "available", notify: true }));
+  await new Promise(setImmediate);
+  assert.equal(freshClient.versionText(), "OpenQuantum 0.5.0");
+  assert.equal(freshClient.statusText(), "current");
+  assert.deepEqual(commands2.filter((c) => c.action === "claim"), []);
+
+  // 7. Same instance: an earlier-started check() resolving with a higher revision still updates after a faster poll().
+  freshClient.checkButton().props.onClick();
+  const slowAction = pending2.shift(); // seq=3
+  const quickPoll = freshClient.triggerPoll();
+  const fastPollReq = pending2.shift(); // seq=4
+  fastPollReq.resolve(snap({ instanceId: "inst-2", revision: 1, currentVersion: "0.5.0", status: "current", checking: true }));
+  await quickPoll;
+  assert.equal(freshClient.statusText(), "checking");
+  slowAction.resolve(snap({ instanceId: "inst-2", revision: 2, currentVersion: "0.5.0", status: "available", checking: false, release: release("0.6.0") }));
+  await new Promise(setImmediate);
+  assert.equal(freshClient.statusText(), "available");
 });
 
 test("read-only state still permits discovery and a single in-memory reminder", async (t) => {

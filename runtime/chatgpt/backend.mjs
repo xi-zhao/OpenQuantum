@@ -10,10 +10,11 @@ export { connectProvider } from "./provider-connection.mjs";
 export const boundedSchema = schema => projectSchema(schema, DEFAULT_BACKEND_LIMITS);
 
 export async function createBackend({ root = PROJECT_ROOT, discover = false, nodeExecutable = process.execPath,
-  connect = (provider, root, values, signal) => connectProvider(provider, root, values, signal, nodeExecutable),
+  host = "codex", exclusions, presentations, nativeToolDescriptions,
+  connect = (provider, root, values, signal) => connectProvider(provider, root, values, signal, nodeExecutable, { host, nativeToolDescriptions }),
   connectExternal = (root, entry, values, options) => connectExternalProvider(root, entry, values, { ...options, nodeExecutable }) } = {}) {
   const limits = DEFAULT_BACKEND_LIMITS;
-  const catalog = await loadBackendCatalog({ root, discover, connect, limits });
+  const catalog = await loadBackendCatalog({ root, discover, connect, limits, host, exclusions, presentations, nativeToolDescriptions });
   return createToolBackend({ catalog, limits, connect,
     createExternal: () => createExternalSessionAdapter({ root, connect: connectExternal }) });
 }

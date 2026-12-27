@@ -28,11 +28,11 @@ FlagQuantum 构建复用已审阅的固定版本 `upstream-tools.json`，无需�
 Desktop 的旧 preset 关闭状态则保守迁移为禁止，详见[Desktop 原生准备](DESKTOP_PREPARATION.md)。
 实际发布状态、源码提交和附件摘要以 Release 的 `release-validation.json` 为准。
 其中没有执行 Tool 的 Skill 明确提供方法解释与选型参考，不把知识目录数量等同于可执行计算数量。
-SDK workbench 和领域 Skill 支持通过宿主代码工具编写原生程序，随包携带 112 个 SDK/源码环境的导航、
+SDK workbench 和领域 Skill 支持通过宿主代码工具编写原生程序，随包携带 122 个 SDK/源码环境的导航、
 固定依赖、显式 setup 和源码资源；便捷 Tool 的预设案例不再限制原生 API 的使用。
 平台诊断使用本机只读检查；学习通仍属于 Desktop。平台、驱动或许可条件按具体 SDK 检查，不能以目录可见代替环境就绪。
 云端请求与硬件操作仍遵守任务授权、Tool 副作用声明和宿主权限。
-完整范围与逐库工程证据见[原生 SDK 接入](FULL_SDK_ACCESS.md)；SDK 环境并非 112 个不同上游库；本轮新增入口见[生态扩展](SDK_ECOSYSTEM_2026-10-14.md)。
+完整范围与逐库工程证据见[原生 SDK 接入](FULL_SDK_ACCESS.md)；SDK 环境并非 122 个不同上游库；早期新增入口见[生态扩展](SDK_ECOSYSTEM_2026-10-14.md)。
 
 `plugin.json` 使用 Agent Plugins 1.0，并保留 `.codex-plugin/plugin.json` 兼容入口。插件身份仍为
 `openquantum@personal`。左侧“…”菜单的全局入口由 `open_openquantum_settings` 提供，名称为
@@ -177,8 +177,8 @@ Codex 面向模型的内置入口固定为 `find_openquantum_skills`、`prepare_
 
 ## 构建、检查与安装
 
-正式包见 [codex-v0.8.11 Release](https://github.com/xi-zhao/OpenQuantum/releases/tag/codex-v0.8.11)。
-首次安装下载 `openquantum-0.8.11-codex-install.zip`，其中已包含安装器、锁文件与插件 ZIP；
+正式包见 [codex-v0.9.0 Release](https://github.com/xi-zhao/OpenQuantum/releases/tag/codex-v0.9.0)。
+首次安装下载 `openquantum-0.9.0-codex-install.zip`，其中已包含安装器、锁文件与插件 ZIP；
 解压后执行 `npm ci --ignore-scripts` 和 `npm run plugin:install`。
 
 让 Codex Agent 代为安装时，使用[面向 Agent 的安装指南](CODEX_AGENT_INSTALL.md)。指南包含现成插件包与
@@ -200,7 +200,7 @@ Skill 关闭、其他 Skill 保留、缓存路径升级后的状态与重新开�
 可通过 `OPENQUANTUM_CODEX_CLI` 指定 CLI 路径。Keychain 集成测试另用
 `OPENQUANTUM_TEST_KEYCHAIN=1 npm run plugin:test`，只创建并清理随机测试服务条目。
 
-产物为 `dist/codex-plugin/openquantum-0.8.11-codex-plugin.zip`。构建不会安装到当前用户。明确安装时执行：
+产物为 `dist/codex-plugin/openquantum-0.9.0-codex-plugin.zip`。构建不会安装到当前用户。明确安装时执行：
 
 ```sh
 npm run plugin:install
@@ -212,7 +212,7 @@ npm run plugin:install
 安装器只接管自己管理的原 OpenQuantum 本地来源；其他来源冲突会明确报错。安装后按宿主提示重载。
 
 维护者运行 `npm run plugin:release` 生成独立插件 ZIP、完整安装包与 `SHA256SUMS`；要求干净的提交。
-完整安装包回归使用 `node scripts/verify-codex-release.mjs dist/codex-release/openquantum-0.8.11-codex-install.zip`。
+完整安装包回归使用 `node scripts/verify-codex-release.mjs dist/codex-release/openquantum-0.9.0-codex-install.zip`。
 使用 `npm run release:version -- X.Y.Z` 统一更新产品版本，`npm run release:check` 检查所有副本；
 构建会拒绝不一致的版本。同步发行时，`vX.Y.Z` 和 `codex-vX.Y.Z` 指向同一提交。
 0.8.4 同时提供原版 DSH Desktop 的 OpenQuantum 能力包；两个渠道固定到同一提交。GitHub `latest` 与 Desktop 更新清单属于 `v0.8.4`，Codex 插件使用 `codex-v0.8.4`，不附带 Desktop 更新清单。完整规则见[发布流程](../UPDATES.md#publishing-a-stable-update)。

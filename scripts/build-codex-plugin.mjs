@@ -9,6 +9,17 @@ import { readCapabilities, PROJECT_ROOT } from "../runtime/chatgpt/catalog.mjs";
 import { readSdkLibraries } from "../src/lib/sdk-access.mjs";
 import { checkReleaseVersions } from "./lib/release-version.mjs";
 
+export function isCredentialLikeSource(file) {
+  const normalized = String(file).replaceAll("\\", "/");
+  return /\.env(?:\.|$)|\.(?:key|pem|p12|pfx|keystore)$|(?:^|\/)\.claude\/launch\.json$/i.test(normalized);
+}
+
+export function assertPackageableSource(file) {
+  if (isCredentialLikeSource(file)) {
+    throw new Error(`Credential-like source cannot be packaged: ${file}`);
+  }
+}
+
 export async function buildPlugin({ root = PROJECT_ROOT, output = path.join(root, "dist/codex-plugin") } = {}) {
   const version = await checkReleaseVersions(root);
   const release = { version, coreVersion: version,
@@ -50,7 +61,7 @@ async function packagePlugin({ root, output, release, built }) {
       // colocated with artifacts. Generated results and eval fixtures stay out.
       const artifactSchema = /^\.agents\/skills\/[^/]+\/artifacts\/[^/]+\.schema\.json$/.test(file);
       if (/(?:^|\/)(?:test|tests|evals|__pycache__|artifacts)\//.test(file) && !file.startsWith(".agents/skills/quantum-ground-state/") && !artifactSchema) continue;
-      if (/\.env(?:\.|$)|\.(?:key|pem)$/.test(file)) throw new Error("Credential-like source cannot be packaged");
+      assertPackageableSource(file);
       await copy(file);
     }
   }

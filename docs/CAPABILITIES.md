@@ -165,7 +165,7 @@ OpenQuantum 为本地模拟、IBM Quantum、IonQ 和多家国内量子云保留�
 
 下表按**研究方法与用途**介绍能力。各 Tool 提供的模型、参数和输入格式见[计算参数与运行方式](EXAMPLES.md#计算参数与运行方式)。
 
-### 0.8.4 原生 SDK 扩展
+### 原生 SDK 扩展（0.8.4–0.8.11）
 
 | Skill | 研究方法与用途 | 执行入口 |
 | --- | --- | --- |
@@ -635,7 +635,7 @@ OpenQuantum 的量子能力建立在开放科学与开源软件之上。我们�
 | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | 科研工作台的 Agent 运行时与原生 Web UI，负责会话、模型调用、工具调度和执行记录 |
 | [DSH Desktop](https://github.com/anywhere-labs/dsh-desktop) | 桌面客户端基础；OpenQuantum 适配品牌和启动配置，复用科研工作台 |
 | [CC Connect](integrations/CC_CONNECT.md) | 消息渠道桥接，将微信、飞书等渠道的请求送入科研工作台 |
-| [OpenMAIC](https://github.com/THU-MAIC/OpenMAIC) | 量子学习通的教学应用基础；保留完整界面、服务端与教学流程，适配 OpenQuantum 名称、主题和模型连接；[教学范围与进度](../README.md#量子学习通) |
+| [OpenMAIC](https://github.com/THU-MAIC/OpenMAIC) | 历史教学应用基础（已从当前桌面默认界面退役，保留历史源码与[说明](integrations/OPENMAIC.md)） |
 
 <details>
 <summary><strong>计算工具、设备与资料：上游项目及适配关系</strong></summary>

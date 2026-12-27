@@ -31,8 +31,9 @@ COPY --chown=node:node . .
 ENV NODE_ENV=production
 ENV DSH_TELEMETRY_MODE=DISABLED
 
-RUN mkdir -p /workspace/.openquantum /research \
-  && chown -R node:node /workspace/.openquantum /research
+RUN node scripts/build-skill-suite.mjs \
+  && mkdir -p /workspace/.openquantum /research \
+  && chown -R node:node /workspace/dist /workspace/.openquantum /research
 
 USER node
 

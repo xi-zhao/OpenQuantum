@@ -11,6 +11,8 @@ import { createMcpServer, SETTINGS_TOOL } from "../runtime/chatgpt/server.mjs";
 import { EXECUTE_TOOL, executeTool } from "../runtime/chatgpt/agent-tools.mjs";
 import { createCredentialWindow } from "../src/settings/codex/credential-window.mjs";
 import { sealCredentialField } from "../src/settings/credential-seal.mjs";
+import { parse } from "yaml";
+import { projectSkill } from "../scripts/build-chatgpt.mjs";
 import { skillIssue, skillPreparation } from "../runtime/chatgpt/ui/settings-model.mjs";
 
 async function setup(t) {
@@ -287,4 +289,43 @@ test("Tool-only execution still requires its selected environment and never inst
   assert.equal(result.isError, true);
   assert.equal(JSON.parse(result.content[0].text).state, "environment_required");
   assert.equal(f.calls(), 0); assert.equal(f.installs(), 0);
+});
+
+test("manual-only Skills preserve disable-model-invocation in Codex projection and discovery", async t => {
+  const f = await setup(t);
+  f.backend.sourceCapabilities.push({
+    id: "quantum-guide-fixture",
+    title: "Manual Guide",
+    summary: "Manual algorithm index",
+    description: "Manual algorithm index",
+    status: "available",
+    skill: "---\nname: quantum-guide-fixture\ndescription: Manual algorithm index\ndisable-model-invocation: true\nuser-invocable: true\n---\n",
+    modelInvocable: false,
+    userInvocable: true,
+    tools: [],
+    sdkIds: [],
+  });
+  const search = (await f.call(DISCOVER_TOOL, { query: "Manual" })).structuredContent;
+  assert.equal(search.matches.some(item => item.skillId === "quantum-guide-fixture"), false);
+  const inspected = (await f.call(DISCOVER_TOOL, { skillId: "quantum-guide-fixture" })).structuredContent;
+  assert.equal(inspected.state, "ready");
+  assert.equal(inspected.policy, "manual");
+
+  await f.command({ action: "skill.set", id: "quantum-guide-fixture", enabled: false });
+  assert.equal((await f.call(DISCOVER_TOOL, { skillId: "quantum-guide-fixture" })).structuredContent.state, "blocked");
+
+  const projectedManual = projectSkill({
+    id: "quantum-guide-fixture", title: "Manual Guide", summary: "Manual algorithm index",
+    modelInvocable: false, userInvocable: true, tools: [],
+  }, { version: "0.8.11" });
+  const manualMeta = parse(projectedManual.match(/^---\r?\n([\s\S]*?)\r?\n---/)[1]);
+  assert.equal(manualMeta["disable-model-invocation"], true);
+  assert.equal(manualMeta["user-invocable"], true);
+
+  const projectedAuto = projectSkill({
+    id: "auto-fixture", title: "Auto Skill", summary: "Auto skill",
+    modelInvocable: true, userInvocable: true, tools: [],
+  }, { version: "0.8.11" });
+  const autoMeta = parse(projectedAuto.match(/^---\r?\n([\s\S]*?)\r?\n---/)[1]);
+  assert.equal("disable-model-invocation" in autoMeta, false);
 });

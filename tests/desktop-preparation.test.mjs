@@ -506,6 +506,46 @@ test("custom filesystem Skills survive while duplicate bundled names cannot over
   assert.equal(await ctx.skills.get("qiskit-circuit-workbench"), undefined);
 });
 
+test("Desktop preserves manual-only Skills as user-invocable only and avoids Codex copy leakage", async t => {
+  const { app } = await fixture(t); const { ctx } = await native(t, app);
+  const skillDirs = (await fs.readdir(path.join(root, ".agents/skills"), { withFileTypes: true }))
+    .filter(entry => entry.isDirectory())
+    .map(entry => entry.name);
+  let expectedManual = 0;
+  let expectedAuto = 0;
+  for (const name of skillDirs) {
+    const raw = await fs.readFile(path.join(root, ".agents/skills", name, "SKILL.md"), "utf8").catch(() => null);
+    if (!raw) continue;
+    const front = parse(raw.match(/^---\r?\n([\s\S]*?)\r?\n---/)[1]);
+    if (front["disable-model-invocation"] === true) expectedManual++;
+    else expectedAuto++;
+  }
+  const listed = await ctx.skills.list();
+  const autoSkills = listed.filter(item => item.invocation.modelInvocable && item.invocation.userInvocable);
+  const manualSkills = listed.filter(item => !item.invocation.modelInvocable && item.invocation.userInvocable);
+  assert.equal(listed.length, expectedAuto + expectedManual);
+  assert.equal(autoSkills.length, expectedAuto);
+  assert.equal(manualSkills.length, expectedManual);
+  assert.equal(expectedManual, 13);
+  assert.ok(manualSkills.some(item => item.name === "quantum-guide-algorithms"));
+  const manualDef = await ctx.skills.get("quantum-guide-algorithms");
+  assert.ok(manualDef, "enabled manual Skill must remain loadable for explicit user invocation");
+  assert.equal(manualDef.invocation.modelInvocable, false);
+  assert.equal(manualDef.invocation.userInvocable, true);
+
+  const diag = listed.find(item => item.name === "platform-diagnostics");
+  assert.ok(diag);
+  assert.doesNotMatch(diag.description, /Codex\s*插件|ChatGPT/i);
+  const qgsSchema = ctx.tools.schemas().find(item => item.name === "solve_and_validate_ground_state");
+  assert.ok(qgsSchema);
+  assert.doesNotMatch(qgsSchema.description, /ChatGPT/i);
+
+  await app.request({ action: "skill.set", id: "quantum-guide-algorithms", enabled: false, revision: (await app.settings.read()).revision });
+  const disabled = (await ctx.skills.list()).find(item => item.name === "quantum-guide-algorithms");
+  assert.deepEqual(disabled.invocation, { modelInvocable: false, userInvocable: false });
+  assert.equal(await ctx.skills.get("quantum-guide-algorithms"), undefined);
+});
+
 test("real local preparation executes twice in one native chat, then policy and disposal reject further calls", {
   skip: process.env.OPENQUANTUM_DESKTOP_LIVE !== "1", timeout: 240000,
 }, async t => {
@@ -539,4 +579,79 @@ test("real local preparation executes twice in one native chat, then policy and 
   const reopened = await createDesktopApplication({ root, directory, credentials: fixtureCredentials(), nodeExecutable: actualNode });
   assert.equal((await reopened.discover(selection)).state, "ready");
   await reopened.close();
+});
+
+test("DesktopApplication isolates failed chat init from settings reconciliation and app.close(), and rejects acquire() after close()", async t => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "oq-desktop-app-concurrency-"));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+
+  let factoryCalls = 0;
+  let a2ReconcileDone = false;
+  let releaseA2Reconcile;
+  const a2Gate = new Promise(resolve => { releaseA2Reconcile = resolve; });
+  let a2EnteredReconcile;
+  const atA2Reconcile = new Promise(resolve => { a2EnteredReconcile = resolve; });
+
+  const makeBackend = (isA2 = false) => ({
+    root,
+    providers: [],
+    capabilities: [],
+    sourceCapabilities: [],
+    tools: [],
+    providerFor: () => undefined,
+    async reconcileExternal() {
+      if (isA2) {
+        a2EnteredReconcile();
+        await a2Gate;
+        a2ReconcileDone = true;
+      }
+    },
+    async close() {},
+  });
+
+  let rejectA1;
+  const a1Deferred = new Promise((_, reject) => { rejectA1 = reject; });
+  const app = await createDesktopApplication({
+    root,
+    directory,
+    credentials: fixtureCredentials(),
+    backendFactory: async () => {
+      factoryCalls += 1;
+      if (factoryCalls === 1) return makeBackend(false);
+      if (factoryCalls === 2) return a1Deferred;
+      return makeBackend(true);
+    },
+  });
+
+  const a1 = { id: "chat-a1" };
+  const a2 = { id: "chat-a2" };
+  const a1Exec = app.execute("missing", {}, { agent: a1, signal: new AbortController().signal }).catch(error => error);
+  await app.execute("missing", {}, { agent: a2, signal: new AbortController().signal }).catch(() => {});
+
+  // Start settings reconciliation while a1 is still pending, then fail a1:
+  // settings.changed() must still wait for healthy chat a2 to finish reconciling.
+  const reconcilePromise = app.settings.changed();
+  await atA2Reconcile;
+  rejectA1(new Error("Simulated backendFactory failure on chat a1"));
+  const a1Error = await a1Exec;
+  assert.match(a1Error.message, /Simulated backendFactory failure/);
+
+  let changedResolvedEarly = false;
+  void reconcilePromise.then(() => { changedResolvedEarly = true; });
+  await new Promise(resolve => setTimeout(resolve, 40));
+  assert.equal(changedResolvedEarly, false, "Settings.changed() must not return before healthy chat a2 finishes reconcileExternal()");
+  releaseA2Reconcile();
+  await reconcilePromise;
+  assert.equal(a2ReconcileDone, true);
+
+  // Environments.acquire() must refuse to write leases once Environments.close() has run.
+  const env = app.settings.environments;
+  const sampleId = (await env.entries())[0].id;
+  env.status = async () => ({ ready: true, optionalSimulation: true });
+  await env.close();
+  await assert.rejects(() => env.acquire(sampleId, "test_tool"), /已关闭/);
+  assert.equal((await env.read(sampleId)).leases.length, 0);
+
+  // app.close() must resolve cleanly even after a chat's backendFactory previously rejected.
+  await app.close();
 });

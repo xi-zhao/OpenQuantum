@@ -33,7 +33,7 @@ export async function writeManagedHomeFiles(home, files, legacyFiles = {}) {
       next.files[relative] = hash;
       continue;
     }
-    if ((current && ![previous.files[relative], legacyFiles[relative]].includes(sha256(current))) || (!current && previous.files[relative])) {
+    if ((current && ![previous.files[relative], previous.defaults?.[relative], legacyFiles[relative]].includes(sha256(current))) || (!current && previous.files[relative])) {
       preserved.push(relative);
       const review = path.join(home, ".openquantum-defaults", hash, relative);
       await assertNoLinks(review);
@@ -53,10 +53,18 @@ export async function writeManagedHomeFiles(home, files, legacyFiles = {}) {
       await rename(temporary, target);
     } finally { await rm(temporary, { force: true }); }
   }
+  const serialized = JSON.stringify(next, null, 2);
+  if (changes.length === 0) {
+    const existingState = await readFile(stateFile, "utf8").catch(error => {
+      if (error.code === "ENOENT") return null;
+      throw error;
+    });
+    if (existingState === serialized) return preserved;
+  }
   await mkdir(home, { recursive: true });
   const temporary = `${stateFile}.${randomUUID()}.tmp`;
   try {
-    await writeFile(temporary, JSON.stringify(next, null, 2), { mode: 0o600, flag: "wx" });
+    await writeFile(temporary, serialized, { mode: 0o600, flag: "wx" });
     await rename(temporary, stateFile);
   } finally { await rm(temporary, { force: true }); }
   return preserved;

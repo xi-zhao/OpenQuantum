@@ -49,21 +49,21 @@ export async function recordSkill(settings, id, state, extra = {}) {
   });
 }
 const available = settings => settings.backend.sourceCapabilities.filter(item => item.status === "available" && (item.skill || item.tools?.length));
-const brief = (item, enabled) => ({ skillId: item.id, kind: item.skill ? "skill" : "tool", title: item.title, description: (item.summary ?? item.description ?? "").slice(0, 240), policy: enabled ? "auto" : "blocked", tools: item.tools ?? [], sdkIds: item.sdkIds ?? [] });
+const brief = (item, enabled) => ({ skillId: item.id, kind: item.skill ? "skill" : "tool", title: item.title, description: (item.summary ?? item.description ?? "").slice(0, 240), policy: !enabled ? "blocked" : item.modelInvocable === false ? "manual" : "auto", tools: item.tools ?? [], sdkIds: item.sdkIds ?? [] });
 
 export async function discoverSkills(settings, input = {}) {
   validate(input, [...Object.keys(preparationProperties), "query"]);
   if (input.skillId) return inspectPreparation(settings, input);
   if (["toolName", "sdkId", "dependencyGroups", "serviceId", "credentialField", "operationName", "operationArguments"].some(key => input[key])) throw new Error("请先指定 Skill");
   const { config, codex } = await settings.read();
-  const enabled = new Map(settings.skills(codex).map(item => [item.id, item.enabled]));
+  const modelInvocable = new Map(settings.skills(codex).map(item => [item.id, item.modelInvocable]));
   const query = (input.query ?? "").normalize("NFKC").toLowerCase();
   const terms = query.match(/[a-z0-9_-]+|[\p{Script=Han}]/gu) ?? [];
   const matches = available(settings).map(item => {
     const text = `${item.id} ${item.title} ${item.summary} ${item.description} ${item.tools.join(" ")}`.normalize("NFKC").toLowerCase();
     const score = (query && text.includes(query) ? 20 : 0) + terms.reduce((sum, term) => sum + (text.includes(term) ? 1 : 0), 0);
     return { item, score };
-  }).filter(({ item, score }) => (!terms.length || score > 0) && (item.skill ? enabled.get(item.id) : item.tools.some(name => settings.builtinAllowed(config, codex, name))))
+  }).filter(({ item, score }) => (!terms.length || score > 0) && (item.skill ? modelInvocable.get(item.id) : item.tools.some(name => settings.builtinAllowed(config, codex, name))))
     .sort((a, b) => b.score - a.score || a.item.id.localeCompare(b.item.id));
   return { selection: "Agent chooses a relevant Skill; users can explicitly forbid it. Discovery has no setup side effects.",
     matches: matches.slice(0, 8).map(({ item }) => brief(item, true)), totalMatches: matches.length,

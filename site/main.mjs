@@ -1,3 +1,7 @@
+const isEnglish = document.documentElement.lang?.toLowerCase().startsWith("en");
+const copyDoneLabel = isEnglish ? "Copied" : "已复制";
+const copySelectLabel = isEnglish ? "Selected, copy manually" : "已选中，请手动复制";
+
 const switches = [...document.querySelectorAll("[data-case]")];
 const panels = [...document.querySelectorAll(".case-panel")];
 const caseGroup = document.querySelector(".case-switch");
@@ -12,7 +16,8 @@ function selectCase(id, announce = true) {
     button.setAttribute("aria-pressed", String(button.dataset.case === id));
   }
   if (announce) {
-    status.textContent = `已显示 ${panel.querySelector("h3").textContent} 实测。`;
+    const title = panel.querySelector("h3").textContent;
+    status.textContent = isEnglish ? `Showing ${title} benchmark.` : `已显示 ${title} 实测。`;
     if (!reduceMotion.matches && panel.animate) {
       move(panel, [
         { opacity: .3, transform: "translateY(12px)" },
@@ -31,6 +36,7 @@ if (caseGroup && switches.length === panels.length && panels.length > 1) {
 }
 
 // Copy buttons are progressive: without script or clipboard access the text stays selectable.
+const copyTimers = new WeakMap();
 for (const button of document.querySelectorAll("[data-copy]")) {
   const source = document.getElementById(button.dataset.copy);
   if (!source) continue;
@@ -48,9 +54,16 @@ for (const button of document.querySelectorAll("[data-copy]")) {
       getSelection().addRange(range);
     }
     button.dataset.state = copied ? "done" : "selected";
-    button.textContent = copied ? "已复制" : "已选中，请手动复制";
-    status.textContent = button.textContent;
-    setTimeout(() => { button.textContent = label; delete button.dataset.state; }, 2400);
+    button.textContent = copied ? copyDoneLabel : copySelectLabel;
+    if (status) status.textContent = button.textContent;
+    const previous = copyTimers.get(button);
+    if (previous !== undefined) clearTimeout(previous);
+    const timer = setTimeout(() => {
+      if (copyTimers.get(button) === timer) copyTimers.delete(button);
+      button.textContent = label;
+      delete button.dataset.state;
+    }, 2400);
+    copyTimers.set(button, timer);
   });
 }
 
@@ -74,15 +87,17 @@ function move(element, frames, options) {
   animation.finished.then(() => moving.delete(animation)).catch(() => moving.delete(animation));
 }
 
+let observer = null;
 if (!reduceMotion.matches && "IntersectionObserver" in window) {
   const entranceTargets = document.querySelectorAll(
-    ".hero h1, .hero-description, .hero .button, .hero-note, .hero-next, " +
+    ".hero h1, .hero-description, .hero-actions, .hero-note, .hero-next, " +
+    ".suite-gif-card, .switch-card, " +
     ".intro-statement > *, .index-intro, .project-column, .index-note, " +
     ".section-opening > *, .case-switch, .benchmark-numbers, .case-result, .result-figure, " +
     ".workspace-heading > *, .workspace-story > div, .workspace-panel figure, " +
-    ".community > h2, .community-copy > *, .start-field > h2, .start-options > *, .footer-top, .footer-wordmark"
+    ".community > h2, .community-copy > *, .start-field > h2, .install-card, .footer-top, .footer-wordmark"
   );
-  const observer = new IntersectionObserver((entries) => {
+  observer = new IntersectionObserver((entries) => {
     let order = 0;
     for (const entry of entries) {
       if (!entry.isIntersecting) continue;
@@ -90,7 +105,7 @@ if (!reduceMotion.matches && "IntersectionObserver" in window) {
         { opacity: .15, transform: "translateY(24px)" },
         { opacity: 1, transform: "translateY(0)" },
       ], { duration: 760, delay: Math.min(order++, 2) * 70, easing: "cubic-bezier(.22, 1, .36, 1)" });
-      observer.unobserve(entry.target);
+      observer?.unobserve(entry.target);
     }
   }, { threshold: .08 });
   entranceTargets.forEach((element) => observer.observe(element));
@@ -108,16 +123,17 @@ if (!reduceMotion.matches && "IntersectionObserver" in window) {
       const bounds = hero.getBoundingClientRect();
       const x = Math.max(-1, Math.min(1, (event.clientX - bounds.left) / bounds.width * 2 - 1));
       const y = Math.max(-1, Math.min(1, (event.clientY - bounds.top) / bounds.height * 2 - 1));
-      field.style.transform = `translate3d(${x * 4}px, ${y * 3}px, 0)`;
+      field.style.transform = `translate3d(${(-x * 16).toFixed(1)}px, ${(-y * 10).toFixed(1)}px, 0)`;
     });
     hero.addEventListener("pointerleave", () => { field.style.transform = ""; });
   }
-
-  reduceMotion.addEventListener("change", () => {
-    if (!reduceMotion.matches) return;
-    observer.disconnect();
-    for (const animation of moving) animation.cancel();
-    moving.clear();
-    if (field) field.style.transform = "";
-  });
 }
+
+reduceMotion.addEventListener("change", (event) => {
+  if (!event.matches) return;
+  observer?.disconnect();
+  observer = null;
+  for (const animation of moving) animation.cancel();
+  const field = document.querySelector(".hero-field");
+  if (field) field.style.transform = "";
+});

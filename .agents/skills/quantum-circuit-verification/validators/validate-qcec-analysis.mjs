@@ -110,24 +110,40 @@ export async function validateMaterializedQcec({ request, analysis, resultPackag
   const computational = auditQcecAnalysis({ request, analysis, reference });
   const value = resultPackage?.value;
   const input = value?.inputs?.[0], artifact = value?.artifacts?.[0];
-  const provenanceComplete = resultPackage?.kind === "openquantum-result-package-v1.1"
-    && value.capability?.id === "quantum-circuit-verification"
-    && value.inputs?.length === 1 && input?.type === "circuit-equivalence-request"
-    && value.artifacts?.length === 1 && artifact?.type === "qcec-analysis"
-    && typeof value.executionRef?.sessionId === "string" && value.executionRef.sessionId.length > 0
-    && Number.isSafeInteger(value.executionRef.eventRange?.from) && Number.isSafeInteger(value.executionRef.eventRange?.to)
-    && value.executionRef.eventRange.from < value.executionRef.eventRange.to;
+  const provenanceChecks = {
+    loadedResultPackage: resultPackage?.kind === "openquantum-result-package-v1.1",
+    capabilityMatches: value?.capability?.id === "quantum-circuit-verification"
+      && value?.capability?.version === "0.2.0",
+    oneInput: value?.inputs?.length === 1 && input?.type === "circuit-equivalence-request",
+    requiredArtifact: value?.artifacts?.length === 1 && artifact?.type === "qcec-analysis",
+    executionBound: typeof value?.executionRef?.sessionId === "string" && value.executionRef.sessionId.length > 0
+      && Number.isSafeInteger(value?.executionRef?.eventRange?.from)
+      && Number.isSafeInteger(value?.executionRef?.eventRange?.to)
+      && value.executionRef.eventRange.from >= 0
+      && value.executionRef.eventRange.from < value.executionRef.eventRange.to,
+  };
+  const provenanceComplete = Object.values(provenanceChecks).every(Boolean);
   const inputRefs = input ? [{ kind: "input", id: input.id }] : [];
   const artifactRefs = artifact ? [{ kind: "artifact", id: artifact.id }] : [];
   return {
     scopeMatch: { ...computational.scopeMatch, evidenceRefs: inputRefs,
       statement: "The scientific audit covers at most 16 qubits, 65536 bytes and 512 statements per circuit; computation has no such size cap. Dense independent matrices cover at most 8 qubits, and exact input identity covers the audit scope." },
-    observations: computational.observations.map(item => ({
-      ...item,
-      ...(item.id === "provenance.complete" ? { status: provenanceComplete ? "pass" : "fail", observed: { materialized: provenanceComplete } } : {}),
-      evidenceRefs: item.id === "request.scope" ? inputRefs : [...inputRefs, ...artifactRefs],
-      ...(item.status !== "pass" && item.id !== "provenance.complete" ? { nextAction: "Inspect the persisted circuit pair and QCEC classification; obtain a conclusive independent reference before claiming passed Acceptance." } : {}),
-    })),
+    observations: computational.observations.map(item => {
+      const isProvenance = item.id === "provenance.complete";
+      const status = isProvenance ? (provenanceComplete ? "pass" : "fail") : item.status;
+      return {
+        ...item,
+        ...(isProvenance ? { status, observed: { materialized: provenanceComplete, ...provenanceChecks } } : {}),
+        evidenceRefs: item.id === "request.scope" ? inputRefs : [...inputRefs, ...artifactRefs],
+        ...(status !== "pass"
+          ? {
+              nextAction: isProvenance
+                ? "Regenerate the Harness Result Package with one circuit-equivalence-request input, one qcec-analysis artifact, and a strictly increasing Session call/result event range."
+                : "Inspect the persisted circuit pair and QCEC classification; obtain a conclusive independent reference before claiming passed Acceptance.",
+            }
+          : {}),
+      };
+    }),
     limitations: [
       "Passed Acceptance audits the reported classification; not_equivalent remains a negative circuit verdict.",
       "Global-phase equivalence is preserved and is never presented as strict equality; generic phase and probabilistic results remain conditional.",

@@ -5,10 +5,18 @@ OpenQuantum 的重要变更记录在此。格式遵循 [Keep a Changelog](https:
 
 ## [Unreleased]
 
+### Fixed
+
+- 升级 [PyZX 0.10.9](docs/releases/2026-12-14-pyzx-0-10-9.md)，修复两量子位电路显式执行 `to_graph_like` 时丢失输入/输出边界 Hadamard 边的问题，并同步冻结锁、能力元数据与回归证据。
+
+## [0.9.0] - 2026-12-27
+
+- [新增独立 Skill 套件和本地 CLI](docs/releases/v0.9.0.md)。九个入口按需加载，支持科研查新、参照范文改稿与重绘，以及多轮审稿。桌面工作台可直接选择科研模式。
+
 ### Added
 
-- 新增 [MWPF 超图译码](.agents/skills/mwpf-decoding/SKILL.md)、[PPVM 丢失/泄漏模拟](docs/integrations/PPVM.md)、[tropidist 纠错距离界](.agents/skills/tropidist-distance/SKILL.md)与 [ST-GRAPE 多误差源鲁棒脉冲控制](.agents/skills/stgrape-control/SKILL.md)的固定原生 SDK 环境、示例与独立数值检查；源码能力目录现为 193 个内置 Skill、91 个 MCP 连接与 121 个 SDK 环境（均保持 `scientificValidation=not_evaluated`）。
-- 升级 [PyZX 0.10.9](docs/releases/2026-12-14-pyzx-0-10-9.md)、[IBM Runtime RZZ 兼容补丁](docs/releases/2026-11-01-qiskit-runtime.md)、Braket 受控门本地噪声核验与 `ws 8.23.0` 传输依赖。
+- 新增 [MWPF 超图译码](.agents/skills/mwpf-decoding/SKILL.md)、[PPVM 丢失/泄漏模拟](docs/integrations/PPVM.md)、[tropidist 纠错距离界](.agents/skills/tropidist-distance/SKILL.md)、[擦除恢复编译](.agents/skills/erasure-recovery/SKILL.md)与 [ST-GRAPE 多误差源鲁棒脉冲控制](.agents/skills/stgrape-control/SKILL.md)的固定原生 SDK 环境、示例与独立数值检查；源码能力目录现为 194 个内置 Skill、91 个 MCP 连接与 122 个 SDK 环境（均保持 `scientificValidation=not_evaluated`）。
+- 升级 [PyZX 0.10.8](docs/releases/2026-11-10-pyzx-production-upgrade.md)、[IBM Runtime RZZ 兼容补丁](docs/releases/2026-11-01-qiskit-runtime.md)、Braket 受控门本地噪声核验与 `ws 8.23.0` 传输依赖。
 - PR #85 新增 `tests/workflow-gates.test.mjs` 守卫数值 CI 退出码传播；本轮治理扩展该测试，收敛 SDK 验证工作流并保留发布时的 tropidist、ST-GRAPE 与 Braket 本地检查。
 
 ### Changed
@@ -17,6 +25,7 @@ OpenQuantum 的重要变更记录在此。格式遵循 [Keep a Changelog](https:
 
 ### Fixed
 
+- 修复工具后端关闭时的资源回收竞态和关闭后仍可写入凭据的问题，完善 Desktop 扩展复用与失败恢复。
 - 修复设置页 SDK 版本展示与项目实际固定版本不一致的问题，按各环境选定的发行包报告版本。
 
 ## [0.8.11] - 2026-11-09

@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import path from "node:path";
 import test from "node:test";
 import { Readable } from "node:stream";
 import { request as httpRequest } from "node:http";
 import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import { fixture } from "./fixtures/codex-settings.mjs";
 import { createCredentialWindow } from "../src/settings/codex/credential-window.mjs";
 import { createCredentialBridge } from "../src/settings/codex/credential-bridge.mjs";
@@ -139,6 +142,63 @@ test("expired requests cannot write after waiting for another settings writer", 
   release(); await held; await pending;
   assert.equal(response.status, 403);
   assert.equal(f.secrets.size, 0);
+});
+
+test("closed requests cannot write after waiting for the settings lock, body stream, or store read", async t => {
+  const f = await setup(t), requests = createCredentialRequests();
+  const bridge = createCredentialBridge({ ...f, requests, getOrigin: () => f.window.origin });
+  const permission = bridge.issue({ id, field, origin, operation: "set" });
+  let entered, release;
+  const ready = new Promise(resolve => { entered = resolve; });
+  const held = withLock(f.settings.file, async () => { entered(); await new Promise(resolve => { release = resolve; }); });
+  await ready;
+  const request = Readable.from([JSON.stringify({ value: "synthetic-test-only" })]);
+  request.method = "POST"; request.headers = { origin, "content-type": "application/json", "x-openquantum-capability": permission.nonce };
+  let response;
+  const pending = bridge.handle(request, (status, body) => { response = { status, body }; });
+  const lockStagePrefix = `${path.basename(f.settings.file)}.openquantum.lock.stage.`;
+  const deadline = Date.now() + 2000;
+  while (!(await fs.readdir(path.dirname(f.settings.file))).some(name => name.startsWith(lockStagePrefix))) {
+    assert.ok(Date.now() < deadline, "bridge handler should enter withLock before closing");
+    await delay(5);
+  }
+  requests.close();
+  release(); await held; await pending;
+  assert.equal(response.status, 403);
+  assert.equal(f.secrets.size, 0);
+
+  const second = await setup(t), secondRequests = createCredentialRequests();
+  const secondBridge = createCredentialBridge({ ...second, requests: secondRequests, getOrigin: () => second.window.origin });
+  const secondPerm = secondBridge.issue({ id, field, origin, operation: "set" });
+  let resumeBody;
+  const bodyPaused = new Promise(resolve => { resumeBody = resolve; });
+  const streamed = Readable.from((async function* () {
+    yield JSON.stringify({ value: "synthetic-test-only" });
+    await bodyPaused;
+  })());
+  streamed.method = "POST"; streamed.headers = { origin, "content-type": "application/json", "x-openquantum-capability": secondPerm.nonce };
+  let secondResponse;
+  const secondPending = secondBridge.handle(streamed, (status, body) => { secondResponse = { status, body }; });
+  secondRequests.close();
+  resumeBody();
+  await secondPending;
+  assert.equal(secondResponse.status, 403);
+  assert.equal(second.secrets.size, 0);
+
+  const third = await setup(t), thirdRequests = createCredentialRequests();
+  const thirdBridge = createCredentialBridge({ ...third, requests: thirdRequests, getOrigin: () => third.window.origin });
+  const thirdPerm = thirdBridge.issue({ id, field, origin, operation: "set" });
+  const originalResolve = third.credentials.resolve.bind(third.credentials);
+  third.credentials.resolve = async ref => {
+    thirdRequests.close();
+    return originalResolve(ref);
+  };
+  const thirdReq = Readable.from([JSON.stringify({ value: "synthetic-test-only" })]);
+  thirdReq.method = "POST"; thirdReq.headers = { origin, "content-type": "application/json", "x-openquantum-capability": thirdPerm.nonce };
+  let thirdResponse;
+  await thirdBridge.handle(thirdReq, (status, body) => { thirdResponse = { status, body }; });
+  assert.equal(thirdResponse.status, 403);
+  assert.equal(third.secrets.size, 0);
 });
 
 test("inline writes survive a store adapter restart in an isolated native Keyring namespace", { skip: process.env.OPENQUANTUM_TEST_KEYCHAIN !== "1" }, async t => {

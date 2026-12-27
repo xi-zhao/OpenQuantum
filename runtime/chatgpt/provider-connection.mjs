@@ -13,7 +13,7 @@ function environment(root) {
   return { ...Object.fromEntries(allowed.filter((key) => process.env[key]).map((key) => [key, process.env[key]])), OPENQUANTUM_PROJECT_ROOT: root };
 }
 
-export async function connectProvider(provider, root, values = {}, signal, nodeExecutable = process.execPath, { confine } = {}) {
+export async function connectProvider(provider, root, values = {}, signal, nodeExecutable = process.execPath, { confine, host = "codex", nativeToolDescriptions } = {}) {
   const args = provider.kind === "native"
     ? [path.join(root, "runtime/chatgpt/native-server.mjs"), provider.key]
     : [containedPath(root, provider.entrypoint)];
@@ -21,7 +21,14 @@ export async function connectProvider(provider, root, values = {}, signal, nodeE
   // independent of DSH and applies it before attaching any credential values.
   const launch = confine ? await confine({ command: nodeExecutable, args, cwd: root }) : { command: nodeExecutable, args };
   const fields = serviceById(provider.key)?.fields ?? [];
-  const env = { ...environment(root), ...Object.fromEntries(RUNTIME_ENV_NAMES.filter(key => values[key]).map(key => [key, values[key]])), ...Object.fromEntries(fields.filter(field => values[field.name]).map(field => [field.name, values[field.name]])), ...launch.env };
+  const nativeEnv = provider.kind === "native" ? {
+    OPENQUANTUM_NATIVE_PROJECTION: JSON.stringify({
+      host,
+      tools: provider.tools.map(tool => tool.name),
+      ...(nativeToolDescriptions ? { nativeToolDescriptions } : {}),
+    }),
+  } : { OPENQUANTUM_COMPUTE_THREADS: "1" };
+  const env = { ...environment(root), ...nativeEnv, ...Object.fromEntries(RUNTIME_ENV_NAMES.filter(key => values[key]).map(key => [key, values[key]])), ...Object.fromEntries(fields.filter(field => values[field.name]).map(field => [field.name, values[field.name]])), ...launch.env };
   env.PATH = `${path.dirname(nodeExecutable)}${path.delimiter}${env.PATH ?? ""}`;
   const transport = new StdioClientTransport({ command: launch.command, args: launch.args, cwd: root, env, stderr: "pipe", maxBufferSize: 4 * 1024 * 1024 });
   transport.stderr?.resume();

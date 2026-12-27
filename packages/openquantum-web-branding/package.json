@@ -11,9 +11,11 @@
     "assets",
     "client.js",
     "desktop.mjs",
+    "dsh-0.1.0.mjs",
     "cordis.patch.yml",
     "identity.mjs",
     "index.mjs",
+    "theme.mjs",
     "README.md"
   ],
   "exports": {

@@ -77,7 +77,7 @@ const countPatterns = {
 const languages = JSON.parse(await readFile(new URL("../runtime/openquantum/web-locales/languages.json", import.meta.url), "utf8"));
 const { version } = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
 for (const { id } of languages) {
-  test(`${id} README counts and Codex installation links match the current distribution`, async () => {
+  test(`${id} README counts and Desktop / OQ Plugin installation links match the current distribution`, async () => {
     const filename = id === "zh" ? "README.md" : `docs/readme/README.${id}.md`;
     const markdown = await readFile(new URL(`../${filename}`, import.meta.url), "utf8");
     const prose = markdown.replace(/<[^>]+>/g, "");
@@ -89,14 +89,10 @@ for (const { id } of languages) {
       for (const match of matches) assert.equal(Number(match[1]), expected[index], `${filename}: stale count in ${match[0]}`);
     }
     const release = "https://github.com/xi-zhao/OpenQuantum";
-    assert.ok(markdown.includes(`${release}/blob/codex-v${version}/docs/integrations/CODEX_AGENT_INSTALL.md`));
-    assert.ok(markdown.includes(`${release}/releases/tag/codex-v${version}`));
-    const links = [...markdown.matchAll(/https:\/\/github\.com\/xi-zhao\/OpenQuantum\/[^\s)]+\/codex-v(\d+\.\d+\.\d+)/g)];
-    assert.ok(links.length);
-    for (const link of links) assert.equal(link[1], version, `${filename}: stale Codex URL`);
-    if (id !== "zh") {
-      assert.ok(markdown.includes(`${release}/releases/download/codex-v${version}/openquantum-${version}-codex-install.zip`));
-    }
+    assert.ok(markdown.includes("npm run skill-suite:install -- --host all"), `${filename}: missing OQ Plugin install command`);
+    assert.ok(markdown.includes(`${release}/releases/tag/v${version}`), `${filename}: missing Desktop release tag`);
+    assert.ok(markdown.includes(`${release}/releases/download/v${version}/OpenQuantum-${version}-macOS-arm64.dmg`), `${filename}: missing Desktop DMG URL`);
+    assert.doesNotMatch(markdown, /CODEX_AGENT_INSTALL\.md|codex-install\.zip|\/releases\/tag\/codex-v/i, `${filename}: retired Codex settings plugin install must not appear`);
   });
 }
 

@@ -110,6 +110,9 @@ function LearningEntry({ wide, themeContext }) {
 
 export const inject = ["slots", "theme", "locale"];
 export function apply(ctx) {
+  if (globalThis.document?.querySelector?.('meta[name="openquantum-learning-entry"][content="hidden"]')) {
+    return;
+  }
   t = ctx.locale.bind(NS);
   ctx.slots.inject("sidebar.footer.action", () => ctx.slots.register({ name: "sidebar.footer.action", id: "openquantum-learning", order: 5, locale: NS }, (props) => <LearningEntry {...props} themeContext={ctx} />));
 }

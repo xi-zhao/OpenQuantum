@@ -21,7 +21,7 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const run = promisify(execFile);
 
 test("SDK access survives archive, split installation and cached Skill relocation without enabling optional MCP", { timeout: 180000 }, async t => {
-  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "oq sdk package "));
+  const directory = await fs.mkdtemp(path.join(await fs.realpath(os.tmpdir()), "oq sdk package "));
   t.after(() => fs.rm(directory, { recursive: true, force: true }));
   const { pluginRoot } = await buildPlugin({ root, output: path.join(directory, "build") });
   const server = path.join(pluginRoot, "server");

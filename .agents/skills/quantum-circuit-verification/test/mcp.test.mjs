@@ -10,6 +10,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
 import { readDeclaredMcpToolContract } from "../../../../scripts/lib/capability-tool-contract.mjs";
+import { runEvals } from "../evals/run-evals.mjs";
 
 const skillRoot = fileURLToPath(new URL("..", import.meta.url));
 const projectRoot = path.resolve(skillRoot, "../../..");
@@ -46,7 +47,13 @@ for await (const chunk of process.stdin) chunks.push(chunk);
 const envelope=JSON.parse(Buffer.concat(chunks).toString("utf8"));
 if (envelope.action !== "verify") throw new Error("Unexpected bridge action");
   const sha=(value)=>createHash("sha256").update(value).digest("hex");
-  const equivalence=envelope.circuitA===envelope.circuitB?"equivalent":"not_equivalent";
+  const equivalence=envelope.circuitA.includes("rz(0.5)") && envelope.circuitB.includes("rz(0.5)") && envelope.circuitA !== envelope.circuitB
+    ? "equivalent_up_to_phase"
+    : envelope.circuitA.includes("z q[0];") && envelope.circuitB.includes("rz(pi) q[0];")
+      ? "equivalent_up_to_global_phase"
+      : envelope.circuitA.includes("t q[0];") && envelope.circuitB.includes("tdg q[0];")
+        ? "probably_equivalent"
+        : envelope.circuitA===envelope.circuitB?"equivalent":"not_equivalent";
   process.stdout.write(JSON.stringify({schemaVersion:"1.0",packageVersion:"3.10.0",inputDigests:{circuitA:sha(envelope.circuitA),circuitB:sha(envelope.circuitB)},equivalence,statistics:{preprocessingSeconds:0.001,checkSeconds:0.002,performedSimulations:equivalence==="equivalent"?0:1,performedInstantiations:0,checkers:[{checker:"fake-boundary",equivalence,runtimeSeconds:0.002}]},timeoutSeconds:10}));
 `,
   );
@@ -108,18 +115,15 @@ test("equivalent unitary circuits produce observations without final acceptance"
   assert.equal(result.structuredContent.result.equivalence, "equivalent");
   assert.equal(result.structuredContent.packageVersion, "3.10.0");
   assert.equal(result.structuredContent.result.timeoutSeconds, 10);
-  assert.equal(
-    result.structuredContent.validation.observations.find(
-      (item) => item.id === "circuits.equivalent",
-    ).status,
-    "pass",
+  const statuses = Object.fromEntries(
+    result.structuredContent.validation.observations.map((item) => [item.id, item.status]),
   );
-  assert.equal(
-    result.structuredContent.validation.observations.find(
-      (item) => item.id === "provenance.complete",
-    ).status,
-    "not_checked",
-  );
+  assert.deepEqual(statuses, {
+    "inputs.digest": "pass",
+    "qcec.conclusive": "pass",
+    "circuits.equivalent": "pass",
+    "provenance.complete": "not_checked",
+  });
   assert.equal(result.structuredContent.scientificValidation, "observations_available");
 });
 
@@ -130,12 +134,75 @@ test("non-equivalence remains a scientific observation rather than a tool error"
   });
   assert.equal(result.isError, undefined);
   assert.equal(result.structuredContent.result.equivalence, "not_equivalent");
-  assert.equal(
-    result.structuredContent.validation.observations.find(
-      (item) => item.id === "circuits.equivalent",
-    ).status,
-    "fail",
+  const statuses = Object.fromEntries(
+    result.structuredContent.validation.observations.map((item) => [item.id, item.status]),
   );
+  assert.deepEqual(statuses, {
+    "inputs.digest": "pass",
+    "qcec.conclusive": "pass",
+    "circuits.equivalent": "fail",
+    "provenance.complete": "not_checked",
+  });
+});
+
+test("global-phase, relative-phase and probabilistic classifications emit profile-aligned observations", async () => {
+  const cases = [
+    {
+      name: "equivalent_up_to_global_phase",
+      circuitA: qasmH.replace("h q[0];", "z q[0];"),
+      circuitB: qasmH.replace("h q[0];", "rz(pi) q[0];"),
+      expected: {
+        "inputs.digest": "pass",
+        "qcec.conclusive": "pass",
+        "circuits.equivalent": "pass",
+        "provenance.complete": "not_checked",
+      },
+    },
+    {
+      name: "equivalent_up_to_phase",
+      circuitA: qasmH.replace("h q[0];", "rz(0.5) q[0];"),
+      circuitB: qasmH.replace("h q[0];", "rz(0.5) q[0];\n"),
+      expected: {
+        "inputs.digest": "pass",
+        "qcec.conclusive": "warn",
+        "circuits.equivalent": "warn",
+        "provenance.complete": "not_checked",
+      },
+    },
+    {
+      name: "probably_equivalent",
+      circuitA: qasmH.replace("h q[0];", "t q[0];"),
+      circuitB: qasmH.replace("h q[0];", "tdg q[0];"),
+      expected: {
+        "inputs.digest": "pass",
+        "qcec.conclusive": "warn",
+        "circuits.equivalent": "not_checked",
+        "provenance.complete": "not_checked",
+      },
+    },
+  ];
+  for (const scenario of cases) {
+    const result = await client.callTool({
+      name: "verify_circuit_equivalence",
+      arguments: {
+        circuitAOpenQasm2: scenario.circuitA,
+        circuitBOpenQasm2: scenario.circuitB,
+      },
+    });
+    assert.equal(result.isError, undefined, scenario.name);
+    assert.equal(result.structuredContent.result.equivalence, scenario.name);
+    const statuses = Object.fromEntries(
+      result.structuredContent.validation.observations.map((item) => [item.id, item.status]),
+    );
+    assert.deepEqual(statuses, scenario.expected, scenario.name);
+  }
+});
+
+test("controlled validator boundary eval suite passes", () => {
+  const report = runEvals();
+  assert.equal(report.status, "passed");
+  assert.equal(report.cases, 10);
+  assert.equal(report.scientificAcceptance, "not_evaluated");
 });
 
 test("dynamic circuits, arbitrary includes and mismatched qubit counts fail before Python", async () => {

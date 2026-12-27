@@ -229,7 +229,8 @@ export function validateMaterializedStateAnalysis({
     loadedResultPackage:
       resultPackage?.kind === "openquantum-result-package-v1.1",
     capabilityMatches:
-      resultPackage?.value?.capability?.id === "quantum-information-audit",
+      resultPackage?.value?.capability?.id === "quantum-information-audit" &&
+      resultPackage?.value?.capability?.version === "0.2.0",
     oneInput:
       resultPackage?.value?.inputs?.length === 1 && Boolean(evidence.input),
     requiredArtifacts:
@@ -243,7 +244,12 @@ export function validateMaterializedStateAnalysis({
     ),
     executionBound:
       typeof resultPackage?.value?.executionRef?.sessionId === "string" &&
-      resultPackage.value.executionRef.sessionId.length > 0,
+      resultPackage.value.executionRef.sessionId.length > 0 &&
+      Number.isSafeInteger(resultPackage?.value?.executionRef?.eventRange?.from) &&
+      Number.isSafeInteger(resultPackage?.value?.executionRef?.eventRange?.to) &&
+      resultPackage.value.executionRef.eventRange.from >= 0 &&
+      resultPackage.value.executionRef.eventRange.from <
+        resultPackage.value.executionRef.eventRange.to,
   };
   const provenanceComplete = Object.values(provenanceChecks).every(Boolean);
 

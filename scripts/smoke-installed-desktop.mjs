@@ -74,6 +74,10 @@ assert.ok(profile.dependencies["@openquantum/harness-web-security"], "The local 
 assert.equal(profile.dsh.profile.bundles.filter(name => name === "@openquantum/harness-desktop-profile").length, 1);
 const preset = await readFile(path.join(home, ".agent-presets/openquantum/agent.cordis.yml"), "utf8");
 assert.doesNotMatch(preset, /process\.cwd\(\)|process\.execPath/);
+const suiteSkill = await readFile(path.join(projectRoot, "dist/skills-suite/skills/oq-mode/SKILL.md"), "utf8");
+assert.match(suiteSkill, /name:\s*oq-mode/);
+const suiteCatalog = JSON.parse(await readFile(path.join(projectRoot, "dist/skills-suite/skills/oq-mode/assets/catalog.json"), "utf8"));
+assert.ok(Array.isArray(suiteCatalog.entries) && suiteCatalog.entries.length > 0, "Installed Desktop must ship the Skill Suite catalog");
 const runtime = JSON.parse(await readFile(path.join(projectRoot, ".openquantum/runtime.json")));
 assert.ok(runtime.nodeExecutable.startsWith(path.join(dataRoot, "versions")));
 const uv = path.join(path.dirname(runtime.nodeExecutable), process.platform === "win32" ? "uv.exe" : "uv");

@@ -60,9 +60,23 @@ Artifact、日志或截图；云任务可能消耗配额或产生费用，启用
 分支更新。
 
 该 MCP 作为本地 stdio 进程运行，拥有当前 Harness 进程可见的主机权限，并可访问外部云服务、提交或取消
-真实任务、消耗配额或产生费用。Harness 会安全注入必需的 IBM 凭据及可选 IonQ 凭据，但当前没有对
-第三方 MCP 的每个 Tool 提供通用参数级权限隔离。启用前必须审查固定源码、Python 依赖、Tool schema、
-账户配额和云端权限；生产环境应使用最小权限、预算受限且可撤销的凭据。
+真实任务、消耗配额或产生费用。Harness 会安全注入必需的 IBM 凭据及可选 IonQ 凭据，并通过共享护栏
+`src/lib/mcp-hardware-guard.mjs` 实施工具级与参数级限制：
+
+- **禁止账户管理工具**：屏蔽 `setup_ibm_quantum_account_tool`、`setup_origin_quantum_account_tool`、
+  `delete_saved_account_tool`、`list_saved_accounts_tool` 与 `active_account_info_tool`；凭据只能通过设置页配置。
+- **参数与费用护栏**：限制单次 `shots`（≤ 20000）、`max_circuits`（≤ 60）、批量电路数（≤ 32）及嵌套秘密字段夹带；
+  限制 `qiskit_gym` 模型/实验标识与端口范围，限制 `qiskit_docs` 仅访问受信任官方 HTTPS 文档域名。
+- **只读保护与二次确认（Issue #57）**：DSH `credentialed-mcp-client.mjs` 对所有 `external-write` 硬件/云端操作
+  在 `tools/pre-execute` 强制升级为显式确认（`ask`），并支持服务级 `readOnly: true`、全局只读开关
+  `OPENQUANTUM_HARDWARE_WRITE_MODE=read-only` 以及 `quantum_hardware` 的 `readonly` 工具子集；Codex 插件默认阻止
+  远程 `external-write` 硬件调用，仅在按服务显式授权（`provider.externalWrite.set`）后放行。
+- **Codex/ChatGPT 插件沙箱与会话边界**：`openquantum_settings` 的所有写操作与凭据动作均须校验随设置页
+  UI 资源下发的单进程 256-bit `uiSession` 令牌（并支持 `OPENQUANTUM_SETTINGS_READONLY=1` 只读开关）；
+  `pasqal-cloud.mjs` 访问默认系统凭据库时锁定真实用户主目录并剥离代理/CA 覆盖；所有外部 MCP 在 Desktop
+  上经进程沙箱隔离，且启动器（`process.mjs`、`launch.py`）与 `tokenEnv`/`credentialRef` 实施严格白名单和危险环境变量拦截。
+
+启用前仍须审查固定源码、Python 依赖、Tool schema、账户配额和云端权限；生产环境应使用最小权限、预算受限且可撤销的凭据。
 
 设置中心允许项目所有者新增自定义 MCP，但不会自动下载或信任远程配置：新服务默认关闭，HTTP URL 禁止
 内嵌用户名/密码，凭据只接受 Harness reference。启用自定义 `stdio` MCP 等同于授权其程序以 Harness

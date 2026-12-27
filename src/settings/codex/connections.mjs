@@ -5,6 +5,7 @@ import Ajv from "ajv";
 import { credentialRef, externalToolName, sameToolContract } from "./application.mjs";
 import { redactToolResult } from "./redaction.mjs";
 import { withLock } from "./storage.mjs";
+import { isSafeCredentialEnvName } from "../../lib/mcp-hardware-guard.mjs";
 
 const ajv = new Ajv({ strict: false, allErrors: true });
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -43,7 +44,10 @@ export class Connections {
     } else {
       const allowed = ["PATH", "HOME", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR"];
       const env = Object.fromEntries(allowed.filter(key => process.env[key]).map(key => [key, process.env[key]]));
-      if (token) env[connection.tokenEnv] = token;
+      if (token) {
+        if (!isSafeCredentialEnvName(connection.tokenEnv)) throw new Error("连接配置的 Token 环境变量名不安全");
+        env[connection.tokenEnv] = token;
+      }
       transport = new StdioClientTransport({ command: connection.command, args: connection.args, env, stderr: "pipe" });
       transport.stderr?.resume();
     }

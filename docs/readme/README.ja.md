@@ -12,11 +12,11 @@
 
 <p align="center">
   <a href="https://github.com/xi-zhao/OpenQuantum/stargazers"><img src="https://img.shields.io/github/stars/xi-zhao/OpenQuantum?style=flat-square&logo=github&color=187a91" alt="GitHub Stars" /></a>
-  <a href="https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11"><img src="https://img.shields.io/badge/release-v0.8.11-187a91?style=flat-square" alt="Release v0.8.11" /></a>
+  <a href="https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.9.0"><img src="https://img.shields.io/badge/release-v0.9.0-187a91?style=flat-square" alt="Release v0.9.0" /></a>
   <a href="https://github.com/xi-zhao/OpenQuantum/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/xi-zhao/OpenQuantum/ci.yml?style=flat-square&label=CI" alt="CI ステータス" /></a>
   <a href="../../THIRD_PARTY_NOTICES.md"><img src="https://img.shields.io/badge/license-MIT%20%2B%20component%20licenses-18232e?style=flat-square" alt="MIT およびコンポーネントライセンス" /></a>
   <img src="https://img.shields.io/badge/Node.js-24%2B-3c873a?style=flat-square&logo=node.js&logoColor=white" alt="Node.js 24 以降" />
-  <a href="https://xi-zhao.github.io/OpenQuantum/"><img src="https://img.shields.io/badge/website-OpenQuantum-0b416d?style=flat-square" alt="OpenQuantum 公式サイト" /></a>
+  <a href="https://xi-zhao.github.io/OpenQuantum/en/"><img src="https://img.shields.io/badge/website-OpenQuantum-0b416d?style=flat-square" alt="OpenQuantum 公式サイト" /></a>
   <a href="../../CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-11bdd4?style=flat-square" alt="PRs Welcome" /></a>
 </p>
 
@@ -34,17 +34,17 @@
 </p>
 
 <p align="center">
+  <a href="#quick-start"><strong>クイックスタート ↗</strong></a> ·
   <a href="#why-openquantum">選ばれる理由</a> ·
   <a href="#what-you-can-do">研究機能</a> ·
   <a href="#optimization-cases">実測最適化</a> ·
-  <a href="#quick-start"><strong>クイックスタート ↗</strong></a> ·
   <a href="#use-and-inspect-results">アーキテクチャと信頼性</a> ·
   <a href="#roadmap-and-rsi">ロードマップ</a> ·
   <a href="#extend-the-platform">参加・貢献</a>
 </p>
 
 <p align="center">
-  <a href="https://xi-zhao.github.io/OpenQuantum/">
+  <a href="https://xi-zhao.github.io/OpenQuantum/en/">
     <img src="../images/readme/banner-en.svg" width="100%" alt="OpenQuantum — 信頼できる量子研究 AI を、ともに育てる。Qiskit・PennyLane・QuTiP・Stim・PyMatching・Lean 4 など 122 の固定環境に対応。" />
   </a>
 </p>
@@ -62,20 +62,58 @@
   <sub><code>main</code> ソースツリーの静的宣言に基づく規模です。環境はタスクごとに明示的に準備し、ツール実行完了と科学的受入れは別個に記録します。</sub>
 </p>
 
+
 ---
 
-## 最新アップデート
+<a id="quick-start"></a>
 
-- **2026-11-26** · 再実行可能な **L3 科学的受入れ** を **11 機能**（基底状態 VQE・量子情報監査・QCEC 等価性・QEC メモリ・ハミルトニアン発展・QPanda QUBO・LDPC 復号・PyZX・Symmer・PauLie・Graphix）へ拡大し、ホスト側の独立参照サブプロセスをすべて完全サンドボックス下に統合しました。
-- **2026-11** · **MWPF**（ハイパーグラフ復号と主双対限界）、**PPVM**（近 Clifford 消失・リーク）、**tropidist**（故障距離の証人）、**ST-GRAPE**（多誤差源ロバストパルス制御）の固定ネイティブ SDK 環境と **PyZX 0.10.9** 回帰検証を追加しました。
-- **2026-11-09** · **[OpenQuantum v0.8.11](../releases/v0.8.11.md)**（[Desktop DMG](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11) / [Codex プラグイン](https://github.com/xi-zhao/OpenQuantum/releases/tag/codex-v0.8.11)）を統一リリース。両ホストで有界 Tool 実行バックエンドを共有し、**SlowQuant**・**TNQS**・**RcmpsCore** を追加しました。
-- **2026-10** · 呼び出し全体の実測最適化事例を 2 件公開：**QuTiP Wigner 関数 5.69× 高速化**（最大絶対差 `6.52 × 10⁻¹⁶`）、**PennyLane Pauli 交換子 5.09× 高速化**。生の計測値と再現スクリプトを公開しています。
+## クイックスタート
 
-<p align="center"><strong>▶ 78 秒でわかる OpenQuantum</strong></p>
+ひとつの OpenQuantum 核を **2 つのシンプルな導入形態** に集約しました。科学計算の依存関係はすべて必要時にオンデマンドで準備します。
 
-https://github.com/user-attachments/assets/5c00a30d-eef0-493a-975f-3faeb200cc9e
+<a id="standalone-skill-suite-and-cli"></a>
 
-<p align="center"><sub>2026-11-02 公開デモ（中国語字幕・撮影時点の規模）。最新の機能一覧と検証境界は下記をご覧ください · <a href="../communications/video/README.md">出典と再現手順</a></sub></p>
+### 方法 1：OQ プラグイン版（Skill スイート + ローカル CLI）
+
+9 つの明示的スイッチ（`oq-mode`・`grill`・`madscientists`・`lean-verify`・`literature-check`・`scooped`・`oldschool`・`reviewer2`・`oq-setup`）とゼロ依存 CLI `oq.mjs` のみを公開し、Codex / Claude Code / OpenCode に常時コンテキスト 0 KB で組み込めます（[詳細ガイド](../integrations/SKILL_SUITE_AND_CLI.md)）：
+
+```bash
+git clone https://github.com/xi-zhao/OpenQuantum.git && cd OpenQuantum && npm ci
+npm run skill-suite:install -- --host all   # Codex / Claude Code / OpenCode へ導入（--dry-run で事前確認可）
+```
+
+<a id="desktop-installer"></a>
+
+### 方法 2：OpenQuantum Desktop（デスクトップクライアント）
+
+**[OpenQuantum 0.9.0 DMG](https://github.com/xi-zhao/OpenQuantum/releases/download/v0.9.0/OpenQuantum-0.9.0-macOS-arm64.dmg)**（macOS Apple Silicon・Node / uv 同梱）をダウンロードし、[SHA256SUMS](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.9.0) で検証後、`OpenQuantum.app` をアプリケーションへドラッグして **Settings → Models** で Tool Calling 対応モデルまたはローカル Ollama を設定します（[Desktop 導入ガイド](../DESKTOP_INSTALLERS.md)）。
+
+<a id="install-from-source"></a>
+
+<details>
+<summary><strong>開発者・他 OS 向け：ソースから最新デスクトップ / Web ワークベンチを起動</strong></summary>
+
+- **ローカル Web ワークベンチ（最新 `main`・11 種の L3 検証対応）**：`npm run dev`
+- **ネイティブ Desktop（ソースビルド）**：`npm run desktop:setup` → `npm run desktop:verify-install` → `npm run desktop -- --source`（[デプロイ手順](../DEPLOYMENT.md)）
+
+</details>
+
+### 30 秒で最初の検証済み計算を試す
+
+```bash
+npm run demo:quantum-ground-state
+```
+
+<table>
+  <tr>
+    <td align="center" width="25%"><strong>-1.85727503 Ha</strong><br /><sub>VQE エネルギー</sub></td>
+    <td align="center" width="25%"><strong>-1.85727503 Ha</strong><br /><sub>独立厳密参照値</sub></td>
+    <td align="center" width="25%"><strong>4.44 × 10⁻¹⁶ Ha</strong><br /><sub>絶対差</sub></td>
+    <td align="center" width="25%"><strong>15 件合格</strong><br /><sub>ローカル計算チェック</sub></td>
+  </tr>
+</table>
+
+<sub>モデルキー不要。[2026-09-12 ローカル再実行記録](../examples/quantum-ground-state-local-demo-2026-09-12.json)の数値です。セッション来歴検査は未実施のため、完全な科学的受入れには Harness 経由の実行と結果ファイルの保存・再読込が必要です。</sub>
 
 ---
 
@@ -110,6 +148,12 @@ OpenQuantum は、オープンソースの専門ソフトウェア・論文手�
   </tr>
 </table>
 
+
+<p align="center"><strong>▶ 78 秒でわかる OpenQuantum</strong></p>
+
+https://github.com/user-attachments/assets/5c00a30d-eef0-493a-975f-3faeb200cc9e
+
+<p align="center"><sub>2026-11-02 公開デモ（中国語字幕・撮影時点の規模）。最新の機能一覧と検証境界は下記をご覧ください · <a href="../communications/video/README.md">出典と再現手順</a></sub></p>
 ---
 
 <a id="what-you-can-do"></a>
@@ -135,7 +179,6 @@ OpenQuantum は、オープンソースの専門ソフトウェア・論文手�
 | <a id="photonics-and-quantum-networks"></a>**光量子計算と量子ネットワーク** | Perceval・Piquasso・Lightworks・MerLin・MrMustard・SimQN・NetQASM / SquidASM | モード順・Fock 打ち切り・損失モデル・外部ライセンス（NetSquid は別途許諾が必要） |
 | <a id="experiment-simulation-and-hardware"></a>**ハードウェア探索とクラウド API** | FieldQKit・IBM Quantum・IonQ・OriginQ・Quafu・Tianyan・Guodun・Tencent・LogicalQubit・QDMI C ドライバ | 認証情報・利用枠・任意有効化方針；探索は既定で読み取り専用、実機ジョブは明示的有効化が必要 |
 | <a id="reference-material-and-selection"></a>**形式証明と公開ベンチマーク** | [Lean 4 / mathlib / physlib](../../.agents/skills/lean-physics/SKILL.md)（定理再利用と公理確認）、[Quantum-Practices（66 ガイド）と Metriq（410 履歴記録）](../CAPABILITIES.md#参考资料与选型) | 形式証明は記述した定義と公理のみを保証；履歴ベンチマークは現行実機の性能証明ではない |
-| <a id="quantum-learning"></a>**教材とインタラクティブ授業** | [Quantum Learning / OpenMAIC](../integrations/OPENMAIC.md)：コースライブラリ・教材編集・PPTX 取込・小テスト・対話型教室 | 完全なカリキュラムは整備中。オンライン AI 授業フローの全体受入れは未完了 |
 
 <details>
 <summary><strong>展開：最新ネイティブ SDK 環境の明示的準備コマンドと境界</strong></summary>
@@ -180,83 +223,6 @@ OpenQuantum は、オープンソースの専門ソフトウェア・論文手�
 
 ---
 
-<a id="quick-start"></a>
-
-## クイックスタート
-
-| 導入方法 | 向いている用途 | 必要な前提 | 手順 |
-| --- | --- | --- | --- |
-| **Codex プラグイン** | Codex の標準会話内で量子 Skill と科学 Tool を使う | プラグイン対応 Codex・Node.js 24+・npm | [Codex プラグイン ↓](#codex) |
-| **Desktop アプリ** | すぐ使える個人向け量子研究ワークベンチ | macOS Apple Silicon（Node / uv 同梱） | [Desktop インストーラー ↓](#desktop-installer) |
-| **ソース / Docker** | 開発者、Linux / Windows 利用、最新 `main` の検証 | Git・Node.js 24+（任意で uv / Docker） | [ソースから実行 ↓](#install-from-source) |
-
-<a id="codex"></a>
-
-### 方法 1：Codex プラグイン
-
-**Codex にインストールを任せる：** 新しいチャットを開き、以下を貼り付けます。
-
-```text
-Please install the OpenQuantum Codex plugin 0.8.11. First read the installation guide:
-https://github.com/xi-zhao/OpenQuantum/blob/codex-v0.8.11/docs/integrations/CODEX_AGENT_INSTALL.md
-Download the complete installer and SHA256SUMS from https://github.com/xi-zhao/OpenQuantum/releases/tag/codex-v0.8.11,
-verify the checksum, check Codex, Node.js 24+ and npm, and install with the bundled installer.
-Keep existing plugins and user settings, and check the Skills, MCP tools and the global "OpenQuantum settings" entry.
-Tell me exactly what to do if the app needs reloading. Finally, report what was actually verified and which scientific dependencies still need preparation.
-```
-
-**[完全インストーラー ZIP をダウンロード](https://github.com/xi-zhao/OpenQuantum/releases/download/codex-v0.8.11/openquantum-0.8.11-codex-install.zip)** · [リリースノート＆SHA256SUMS](https://github.com/xi-zhao/OpenQuantum/releases/tag/codex-v0.8.11) · [手動手順](../integrations/CODEX_AGENT_INSTALL.md) · [プラグイン仕様](../integrations/CODEX_PLUGIN.md)
-
-<a id="desktop-installer"></a>
-
-### 方法 2：Desktop インストーラー
-
-1. **[OpenQuantum 0.8.11 DMG](https://github.com/xi-zhao/OpenQuantum/releases/download/v0.8.11/OpenQuantum-0.8.11-macOS-arm64.dmg)**（macOS Apple Silicon）をダウンロードし、[SHA256SUMS](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11) を照合します。
-2. `OpenQuantum.app` を Applications へドラッグします。
-3. **Settings → Models** で Tool Calling 対応モデルを設定します（ad-hoc 署名のため初回起動手順は[インストール案内](../DESKTOP_INSTALLERS.md)を参照。Intel Mac / Windows は [0.8.4 パッケージ](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.4)または下記ソース起動を利用）。
-
-<a id="install-from-source"></a>
-
-### 方法 3：ソースから実行
-
-```bash
-git clone https://github.com/xi-zhao/OpenQuantum.git
-cd OpenQuantum
-npm ci
-npm run dev
-```
-
-<details>
-<summary><strong>その他の起動手段：ソース版 Desktop・Docker（Linux）・Quantum Learning・メッセージ連携</strong></summary>
-
-| 起動手段 | コマンド | ガイド |
-| --- | --- | --- |
-| **ソース版 Desktop** | `npm run desktop:setup` → `npm run desktop:verify-install` → `npm run desktop -- --source` | [デプロイ案内](../DEPLOYMENT.md) |
-| **Docker Compose（Linux）** | `cp .env.example .env && docker compose up --build` | [デプロイ案内](../DEPLOYMENT.md) |
-| **Quantum Learning** | `npm run learning:ui:setup` | [OpenMAIC 連携](../integrations/OPENMAIC.md) |
-| **WeChat / Feishu 連携** | `npm run cc-connect:setup` | [メッセージ連携](../integrations/CC_CONNECT.md) |
-
-</details>
-
-### 30 秒で最初の検証済み計算を試す
-
-```bash
-npm run demo:quantum-ground-state
-```
-
-<table>
-  <tr>
-    <td align="center" width="25%"><strong>-1.85727503 Ha</strong><br /><sub>VQE エネルギー</sub></td>
-    <td align="center" width="25%"><strong>-1.85727503 Ha</strong><br /><sub>独立厳密参照値</sub></td>
-    <td align="center" width="25%"><strong>4.44 × 10⁻¹⁶ Ha</strong><br /><sub>絶対差</sub></td>
-    <td align="center" width="25%"><strong>15 件合格</strong><br /><sub>ローカル計算チェック</sub></td>
-  </tr>
-</table>
-
-<sub>モデルキー不要。[2026-09-12 ローカル再実行記録](../examples/quantum-ground-state-local-demo-2026-09-12.json)の数値です。セッション来歴検査は未実施のため、完全な科学的受入れには Harness 経由の実行と結果ファイルの保存・再読込が必要です。</sub>
-
----
-
 <a id="use-and-inspect-results"></a>
 <a id="execution-records-and-scientific-acceptance"></a>
 
@@ -270,16 +236,26 @@ flowchart TB
     SC["科学契約 · Validator · Acceptance Profile · Central Builder"]
   end
   Shared --> DSH["DSH Desktop / Web<br/>ネイティブ Registry · 完全サンドボックス · L3 再実行"]
-  Shared --> CDX["Codex プラグイン<br/>探索 → 準備 → 実行 · 実行時 observations"]
+  Shared --> SUITE["OQ プラグイン版（Skill スイート + CLI）<br/>9 スイッチ · oq.mjs · Codex / Claude Code / OpenCode"]
 ```
 
 <table>
   <tr>
-    <td width="50%" valign="top"><a href="../images/openquantum-desktop-20261013.jpg"><img src="../images/openquantum-desktop-20261013.jpg" alt="OpenQuantum Desktop ワークベンチ画面" /></a><br /><sub>Desktop ワークベンチ（2026-10-13 画面；0.8.11 でさらに簡素化）</sub></td>
-    <td width="50%" valign="top"><a href="../images/openquantum-settings-categories-20261013.jpg"><img src="../images/openquantum-settings-categories-20261013.jpg" alt="用途別に分類された OpenQuantum 設定画面" /></a><br /><sub>用途別カテゴリ設定と検索・状態フィルター（2026-10-13）</sub></td>
+    <td width="50%" valign="top"><a href="../images/openquantum-workbench-20261222.jpg"><img src="../images/openquantum-workbench-20261222.jpg" alt="OpenQuantum Desktop ワークベンチ画面" /></a><br /><sub>Desktop ワークベンチ（2026-12-22 画面；0.8.11 でさらに簡素化）</sub></td>
+    <td width="50%" valign="top"><a href="../images/openquantum-settings-20261222.jpg"><img src="../images/openquantum-settings-20261222.jpg" alt="用途別に分類された OpenQuantum 設定画面" /></a><br /><sub>用途別カテゴリ設定と検索・状態フィルター（2026-12-22）</sub></td>
   </tr>
 </table>
 
+
+---
+
+## 最新アップデート
+
+- **2026-12** · 独立した **6 スイッチ Skill スイート＆ゼロ依存ローカル CLI（`oq.mjs`）** を `main` で公開（202 機能バイリンガル目録・110 固定環境ロック・4 種の読取専用検証器・常時コンテキスト 0 KB、Codex / Claude Code / OpenCode / DSH に対応、10 件の有界 TLA+ モデルで検証）。詳細は[Skill スイート＆CLI ガイド](../integrations/SKILL_SUITE_AND_CLI.md)。
+- **2026-11-26** · 再実行可能な **L3 科学的受入れ** を **11 機能**（基底状態 VQE・量子情報監査・QCEC 等価性・QEC メモリ・ハミルトニアン発展・QPanda QUBO・LDPC 復号・PyZX・Symmer・PauLie・Graphix）へ拡大し、ホスト側の独立参照サブプロセスをすべて完全サンドボックス下に統合しました。
+- **2026-11** · **MWPF**（ハイパーグラフ復号と主双対限界）、**PPVM**（近 Clifford 消失・リーク）、**tropidist**（故障距離の証人）、**ST-GRAPE**（多誤差源ロバストパルス制御）の固定ネイティブ SDK 環境と **PyZX 0.10.9** 回帰検証を追加しました。
+- **2026-11-09** · **[OpenQuantum v0.8.11](../releases/v0.8.11.md)**（[Desktop DMG](https://github.com/xi-zhao/OpenQuantum/releases/tag/v0.8.11)）を統一リリース。両ホストで有界 Tool 実行バックエンドを共有し、**SlowQuant**・**TNQS**・**RcmpsCore** を追加しました。
+- **2026-10** · 呼び出し全体の実測最適化事例を 2 件公開：**QuTiP Wigner 関数 5.69× 高速化**（最大絶対差 `6.52 × 10⁻¹⁶`）、**PennyLane Pauli 交換子 5.09× 高速化**。生の計測値と再現スクリプトを公開しています。
 ---
 
 <a id="roadmap-and-rsi"></a>
@@ -287,8 +263,8 @@ flowchart TB
 
 ## ロードマップ
 
-- **提供済みベースライン**：194 Skill・91 MCP 接続・122 固定 SDK、Desktop＆Codex `v0.8.11`、DSH 側 11 機能の再実行可能 L3 科学的受入れ。
-- **継続開発**：L2/L3 検証の拡充、CPU / GPU / HPC / QPU 協調ワークフロー、実験機器インターフェース探索、[Quantum Learning](../integrations/OPENMAIC.md) 教材拡充。
+- **提供済みベースライン**：194 Skill・91 MCP 接続・122 固定 SDK、Desktop＆Codex `v0.9.0`、DSH 側 11 機能の再実行可能 L3 科学的受入れ。
+- **継続開発**：L2/L3 検証の拡充、CPU / GPU / HPC / QPU 協調ワークフロー、実験機器インターフェース探索。
 - **長期ビジョン（RSI）**：独立評価と権限境界に基づく研究能力の再帰的自己改善を探索中。**完全な RSI ループは未実装です**（[長期計画](../roadmap/VISION.md)）。
 
 <a id="extend-the-platform"></a>
@@ -303,7 +279,7 @@ flowchart TB
   author  = {Zhao, Xi and {OpenQuantum contributors}},
   title   = {OpenQuantum: Building Trustworthy AI for Quantum Research},
   year    = {2026},
-  version = {0.8.11},
+  version = {0.9.0},
   url     = {https://github.com/xi-zhao/OpenQuantum}
 }
 ```

@@ -20,7 +20,8 @@ async function context(t) {
   assert.equal(sdk.environmentState, "prepared", "Explicitly prepare SlowQuant first");
   const parent = process.env.OPENQUANTUM_SDK_CHECK_OUTPUT;
   if (parent) await fs.mkdir(parent, { recursive: true });
-  const output = await fs.mkdtemp(path.join(parent || os.tmpdir(), "slowquant-"));
+  const base = parent ? await fs.realpath(parent) : await fs.realpath(os.tmpdir());
+  const output = await fs.mkdtemp(path.join(base, "slowquant-"));
   if (!parent) t.after(() => fs.rm(output, { recursive: true, force: true }));
   await fs.mkdir(path.join(output, "home"));
   const env = { ...isolatedEnvironment(output, path), OPENQUANTUM_ROOT: root,
@@ -76,8 +77,7 @@ test("the saved SDK program accepts a different geometry and projected response"
 
 test("a copied SDK program uses the explicit plugin root and repository-relative source directory", { skip: !enabled, timeout: 240000 }, async t => {
   const { sdk, output, execute } = await context(t);
-  // This live fixture already requires macOS; /tmp exercises a shallow copy path.
-  const temporary = await fs.mkdtemp("/tmp/oq-slowquant-");
+  const temporary = await fs.mkdtemp(path.join(await fs.realpath(os.tmpdir()), "oq-slowquant-"));
   t.after(() => fs.rm(temporary, { recursive: true, force: true }));
   const program = path.join(temporary, "program.py");
   await fs.copyFile(path.join(sdk.project, "references/native-example.py"), program);

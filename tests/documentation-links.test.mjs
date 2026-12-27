@@ -4,6 +4,7 @@ import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { Parser as HtmlParser } from "htmlparser2";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { parse, postprocess, preprocess } from "micromark";
 
@@ -68,6 +69,75 @@ function relativeDestination(url) {
   return local ? decodeURIComponent(local) : null;
 }
 
+function localFragmentTarget(url) {
+  const value = url.trim();
+  if (!value || value.startsWith("/") || /^[a-z][a-z\d+.-]*:/i.test(value)) return null;
+  const hashIndex = value.indexOf("#");
+  if (hashIndex === -1) return null;
+  const rawFragment = value.slice(hashIndex + 1).trim();
+  if (!rawFragment) return null;
+  const decoded = decodeURIComponent(value);
+  if (/\$\{|\{\{|\}\}|<[^>]*>|(?:^|\/)\*+(?:\/|$)/.test(decoded)) return null;
+  const localPart = value.slice(0, hashIndex).split("?", 1)[0];
+  return {
+    local: localPart ? decodeURIComponent(localPart) : null,
+    fragment: decodeURIComponent(rawFragment),
+  };
+}
+
+function headingPlainText(node) {
+  if (node.type === "text" || node.type === "inlineCode") return node.value;
+  if (node.type === "html") return "";
+  return (node.children ?? []).map(headingPlainText).join("");
+}
+
+function githubSlug(text) {
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\p{M}\s_-]/gu, "")
+    .replace(/ /g, "-");
+}
+
+function nextUniqueSlug(base, used) {
+  let candidate = base;
+  let suffix = 0;
+  while (used.has(candidate)) {
+    suffix += 1;
+    candidate = `${base}-${suffix}`;
+  }
+  used.add(candidate);
+  return candidate;
+}
+
+function documentAnchors(source) {
+  const anchors = new Set();
+  const headingSlugs = new Set();
+  function visit(node) {
+    if (node.type === "heading") {
+      const slug = githubSlug(headingPlainText(node));
+      if (slug) anchors.add(nextUniqueSlug(slug, headingSlugs));
+    }
+    if (node.type === "html") {
+      const htmlParser = new HtmlParser({
+        onopentag(name, attrs) {
+          const id = attrs.id?.trim();
+          if (id) anchors.add(id);
+          if (name.toLowerCase() === "a") {
+            const anchorName = attrs.name?.trim();
+            if (anchorName) anchors.add(anchorName);
+          }
+        },
+      });
+      htmlParser.write(node.value);
+      htmlParser.end();
+    }
+    for (const child of node.children ?? []) visit(child);
+  }
+  visit(fromMarkdown(source));
+  return anchors;
+}
+
 const files = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" })
   .split("\0").filter(included);
 const documents = await Promise.all(files.map(async (file) => ({
@@ -100,6 +170,27 @@ test("documentation guard finds inline, image, reference and HTML links outside 
   assert.equal(relativeDestination("assets/img%20space.png?size=2#part"), "assets/img space.png");
 });
 
+test("documentation guard extracts GitHub heading slugs, duplicate headings and HTML anchors", () => {
+  const anchors = documentAnchors("# Overview\n\n## `Tool` API & 边界\n\n## Overview\n\n## A\n\n## A-1\n\n## A\n\n<a id=\"custom-id\"></a>\n<a name=\"legacy-name\"></a>\n<div data-id=\"ignored-data\" custom-name=\"ignored-name\" name=\"ignored-div-name\" title=\"See id=ghost here\">id=prose-ghost</div>\n\n```md\n## Ignored Heading\n```\n");
+  assert.equal(anchors.has("overview"), true);
+  assert.equal(anchors.has("overview-1"), true);
+  assert.equal(anchors.has("tool-api--边界"), true);
+  assert.equal(anchors.has("a"), true);
+  assert.equal(anchors.has("a-1"), true);
+  assert.equal(anchors.has("a-2"), true);
+  assert.equal(anchors.has("custom-id"), true);
+  assert.equal(anchors.has("legacy-name"), true);
+  assert.equal(anchors.has("ignored-data"), false);
+  assert.equal(anchors.has("ignored-name"), false);
+  assert.equal(anchors.has("ignored-div-name"), false);
+  assert.equal(anchors.has("ghost"), false);
+  assert.equal(anchors.has("prose-ghost"), false);
+  assert.equal(anchors.has("ignored-heading"), false);
+  assert.deepEqual(localFragmentTarget("#custom-id"), { local: null, fragment: "custom-id" });
+  assert.deepEqual(localFragmentTarget("docs/README.md#%E5%9B%9B%E6%9D%A1%E8%B4%A1%E7%8C%AE%E8%B7%AF%E5%BE%84"), { local: "docs/README.md", fragment: "四条贡献路径" });
+  assert.equal(localFragmentTarget("https://example.org#top"), null);
+});
+
 test("all tracked documentation fenced code blocks close", (t) => {
   const failures = documents.flatMap(({ file, source }) => unclosedFences(source)
     .map((line) => `${file}:${line}: unclosed fenced code block`));
@@ -127,5 +218,46 @@ test("all tracked documentation local links and images resolve inside the reposi
     }
   }
   t.diagnostic(`Checked ${checked} local links across ${documents.length} tracked Markdown files`);
+  assert.deepEqual(failures, []);
+});
+
+test("all tracked documentation Markdown fragment anchors resolve", async (t) => {
+  const anchorCache = new Map();
+  for (const { file, source } of documents) {
+    anchorCache.set(path.resolve(root, file), documentAnchors(source));
+  }
+  async function anchorsFor(targetPath) {
+    if (!anchorCache.has(targetPath)) {
+      const text = await readFile(targetPath, "utf8");
+      anchorCache.set(targetPath, documentAnchors(text));
+    }
+    return anchorCache.get(targetPath);
+  }
+
+  const failures = [];
+  let checked = 0;
+  for (const { file, source } of documents) {
+    for (const { url, line } of linkDestinations(source)) {
+      const parsed = localFragmentTarget(url);
+      if (!parsed) continue;
+      const target = parsed.local === null
+        ? path.resolve(root, file)
+        : path.resolve(root, path.dirname(file), parsed.local);
+      if (!target.toLowerCase().endsWith(".md")) continue;
+      const within = path.relative(root, target);
+      if (within === ".." || within.startsWith(`..${path.sep}`) || path.isAbsolute(within)) continue;
+      checked += 1;
+      try {
+        const anchors = await anchorsFor(target);
+        const lower = parsed.fragment.toLowerCase();
+        if (!anchors.has(parsed.fragment) && !anchors.has(lower)) {
+          failures.push(`${file}:${line}: ${url} (anchor #${parsed.fragment} not found in ${path.relative(root, target)})`);
+        }
+      } catch (error) {
+        failures.push(`${file}:${line}: ${url} (${error.code ?? error.message})`);
+      }
+    }
+  }
+  t.diagnostic(`Checked ${checked} Markdown fragment anchors across ${documents.length} tracked Markdown files`);
   assert.deepEqual(failures, []);
 });

@@ -245,3 +245,60 @@ test("rediscovery preserves unchanged Tool choices and disables changed contract
     await command({ action: "connection.tool.set", id: "evolving", tool: "query", enabled: true });
   }
 });
+
+test("withLock paused stale-lock recovery cannot unlink a newer live holder and violate mutual exclusion", async t => {
+  const f = await fixture(t);
+  const lockDir = `${f.settings.file}.openquantum.lock`;
+  await fs.mkdir(lockDir, { recursive: true });
+  await fs.writeFile(path.join(lockDir, "owner-abandoned.json"), JSON.stringify({ pid: 2147483647, nonce: "abandoned" }));
+
+  const origUnlink = fs.unlink;
+  let pausedOnce = false;
+  let atUnlinkResolve;
+  const atUnlink = new Promise(resolve => { atUnlinkResolve = resolve; });
+  let releaseUnlink;
+  const unlinkGate = new Promise(resolve => { releaseUnlink = resolve; });
+  let inCritical = 0;
+  let maxConcurrent = 0;
+  let p2EnteredResolve;
+  const p2Entered = new Promise(resolve => { p2EnteredResolve = resolve; });
+  let releaseP2;
+  const p2Gate = new Promise(resolve => { releaseP2 = resolve; });
+
+  fs.unlink = async target => {
+    if (!pausedOnce && path.basename(target) === "owner-abandoned.json") {
+      pausedOnce = true;
+      atUnlinkResolve();
+      await unlinkGate;
+    }
+    return origUnlink.call(fs, target);
+  };
+  try {
+    const w1 = withLock(f.settings.file, async () => {
+      inCritical += 1;
+      maxConcurrent = Math.max(maxConcurrent, inCritical);
+      await new Promise(resolve => setTimeout(resolve, 20));
+      inCritical -= 1;
+    });
+    await atUnlink;
+
+    const w2 = withLock(f.settings.file, async () => {
+      inCritical += 1;
+      maxConcurrent = Math.max(maxConcurrent, inCritical);
+      p2EnteredResolve();
+      await p2Gate;
+      inCritical -= 1;
+    });
+    await p2Entered;
+
+    releaseUnlink();
+    await new Promise(resolve => setTimeout(resolve, 80));
+    assert.equal(maxConcurrent, 1, "paused stale recoverer must not enter critical section while live holder holds lock");
+    releaseP2();
+    await Promise.all([w1, w2]);
+    assert.equal(maxConcurrent, 1);
+  } finally {
+    fs.unlink = origUnlink;
+  }
+  await assert.rejects(fs.stat(lockDir), { code: "ENOENT" });
+});

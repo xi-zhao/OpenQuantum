@@ -5,9 +5,13 @@ export default [
   {
     ignores: [
       ".openquantum/**",
+      "build/**",
       "coverage/**",
-      "node_modules/**",
       "dist/**",
+      "node_modules/**",
+      "outputs/**",
+      "results/**",
+      "temp/**",
     ],
   },
   js.configs.recommended,

@@ -5,7 +5,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { OPENER, settingsResourceUri } from "../runtime/chatgpt/settings-resource.mjs";
+import { OPENER, settingsResourceUri, extractUiSession } from "../runtime/chatgpt/settings-resource.mjs";
 import { sealCredentialField } from "../src/settings/credential-seal.mjs";
 
 function credentialOriginOf(resource) {
@@ -35,19 +35,22 @@ export async function probeTransport(transport, discoveredResource) {
         !["runtime", "skills", "mcp"].every(tab => html.includes(`data-tab="${tab}"`))) throw new Error("Global entrypoint does not resolve to the current settings document");
     const credentialOrigin = credentialOriginOf(resource.contents[0]);
     if (discoveredResource?.origin === credentialOrigin) throw new Error("Cross-process probe did not use independent credential listeners");
+    const uiSession = extractUiSession(html);
+    if (!uiSession) throw new Error("UI session token is missing from settings resource");
+    if (discoveredResource?.uiSession === uiSession) throw new Error("Cross-process probe did not use independent UI session tokens");
     const permission = await client.callTool({ name: "openquantum_settings", arguments: {
-      action: "credential.field.issue", id: "fieldqkit", field: "QUAFU_API_TOKEN", operation: "set", origin: "null",
+      action: "credential.field.issue", id: "fieldqkit", field: "QUAFU_API_TOKEN", operation: "set", origin: "null", uiSession,
     } });
     if (permission.isError || new URL(permission._meta.openquantumSettings.url).origin !== credentialOrigin) throw new Error("Credential authorization does not match the app resource process");
     const prepared = await client.callTool({ name: "openquantum_settings", arguments: {
-      action: "credential.field.prepare", id: "fieldqkit", field: "QUAFU_API_TOKEN", operation: "set",
+      action: "credential.field.prepare", id: "fieldqkit", field: "QUAFU_API_TOKEN", operation: "set", uiSession,
     } });
     if (prepared.isError) throw new Error("Encrypted credential channel is unavailable");
     const authorization = prepared._meta.openquantumSettings;
     // An intentionally invalid empty value verifies decryption and field
     // validation without creating a credential in the release probe.
     const encryptedRequest = { name: "openquantum_settings", arguments: { action: "credential.field.commit", nonce: authorization.nonce,
-      ciphertext: await sealCredentialField(authorization, { value: "" }) } };
+      ciphertext: await sealCredentialField(authorization, { value: "" }), uiSession } };
     if ((await client.callTool(encryptedRequest))._meta?.openquantumSettings?.status !== 400 ||
         (await client.callTool(encryptedRequest))._meta?.openquantumSettings?.status !== 403) throw new Error("Encrypted credential validation or replay protection failed");
     if (!Array.isArray(settings.services) || !Array.isArray(settings.tools)) throw new Error("Missing service configuration inventory");
@@ -64,7 +67,7 @@ export async function probeTransport(transport, discoveredResource) {
     const invocation = { ...selected.structuredContent.execution.arguments, arguments: { action: "list", limit: 1 } };
     const reference = await client.callTool({ name: "execute_openquantum_tool", arguments: invocation });
     if (reference.isError) throw new Error("Reference tool failed");
-    const disabled = await client.callTool({ name: "openquantum_settings", arguments: { action: "tool.set", id: "quantum_practices", enabled: false, revision: settings.revision } });
+    const disabled = await client.callTool({ name: "openquantum_settings", arguments: { action: "tool.set", id: "quantum_practices", enabled: false, revision: settings.revision, uiSession } });
     if (disabled.isError || (await client.callTool({ name: "find_openquantum_skills", arguments: { skillId: capability.skillId, toolName: "quantum_practices" } })).structuredContent?.state !== "blocked") throw new Error("Tool disable did not change selection policy");
     if (!(await client.callTool({ name: "execute_openquantum_tool", arguments: invocation })).isError) throw new Error("Disabled Tool accepted a dispatch call");
     if (!(await client.callTool({ name: "quantum_practices", arguments: { action: "list" } })).isError) throw new Error("Disabled Tool accepted a cached call");
@@ -101,8 +104,10 @@ export async function probePlugin(directory) {
     const entry = (await discovery.listTools()).tools.find(tool => tool.name === OPENER);
     if (!entry) throw new Error("Missing discovery entrypoint");
     const uri = entry._meta.ui.resourceUri;
-    const origin = credentialOriginOf((await discovery.readResource({ uri })).contents[0]);
-    const result = await probeTransport(transport(), { uri, origin });
+    const discoveryResource = (await discovery.readResource({ uri })).contents[0];
+    const origin = credentialOriginOf(discoveryResource);
+    const uiSession = extractUiSession(discoveryResource.text);
+    const result = await probeTransport(transport(), { uri, origin, uiSession });
     const release = JSON.parse(await fs.readFile(path.join(directory, "release.json"), "utf8"));
     if (result.version !== release.version || result.skills !== release.skills || result.tools !== release.tools) throw new Error("Release inventory does not match the packaged server");
     return { ...result, isolatedCredentials: true };

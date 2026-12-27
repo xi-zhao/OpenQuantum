@@ -237,10 +237,11 @@ const materializeQuantumCircuit = defineScientificResultMaterializer({
     { id: "qcec-mcp", path: `${QUANTUM_CIRCUIT_SKILL}/mcp/server.mjs`, version: capability => capability.manifest.version },
     { id: "qcec-python-bridge", path: `${QUANTUM_CIRCUIT_SKILL}/mcp/bridge.py`, version: "3.10.0" },
     { id: "qcec-request-boundary", path: `${QUANTUM_CIRCUIT_SKILL}/core/request-contract.mjs`, version: "1.0.0" },
-    { id: "qcec-validator", path: `${QUANTUM_CIRCUIT_SKILL}/validators/validate-qcec-analysis.mjs`, version: "1.0.0" },
+    { id: "qcec-validator", path: `${QUANTUM_CIRCUIT_SKILL}/validators/validate-qcec-analysis.mjs`, version: validatorVersion("qcec-classification-validator") },
     { id: "independent-reference-driver", path: `${QUANTUM_CIRCUIT_SKILL}/validators/independent-reference.mjs`, version: "1.0.0" },
     { id: "qiskit-unitary-reference", path: `${QUANTUM_CIRCUIT_SKILL}/validators/reference.py`, version: "2.5.2" },
     { id: "qcec-environment-lock", path: `${QUANTUM_CIRCUIT_SKILL}/uv.lock`, version: "3.10.0+qiskit.2.5.2" },
+    { id: "qcec-readable-report", path: `${QUANTUM_CIRCUIT_SKILL}/core/render-report.mjs`, version: "1.0.0" },
   ],
   async prepare({ request, structuredContent, processSandbox }) {
     const runtime = await quantumCircuitRuntime();

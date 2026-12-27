@@ -20,21 +20,46 @@ const { installDesktopBranding } = await import(new URL("./openquantum/scripts/l
 const identity = desktopPayloadIdentity(manifest);
 await assertDesktopUpgrade(projectRoot, manifest.version);
 await assertCompatibleHarnessHome(path.join(projectRoot, ".openquantum/dsh"));
+async function verifyExistingPayload(target, expectedManifest) {
+  const stat = await lstat(target).catch(error => { if (error.code === "ENOENT") return null; throw error; });
+  if (!stat || stat.isSymbolicLink() || !stat.isDirectory()) {
+    throw new Error("Existing capability package does not match its identity");
+  }
+  const openquantumDir = path.join(target, "openquantum");
+  const openquantumStat = await lstat(openquantumDir).catch(error => { if (error.code === "ENOENT") return null; throw error; });
+  if (!openquantumStat || openquantumStat.isSymbolicLink() || !openquantumStat.isDirectory()) {
+    throw new Error("Existing capability package does not match its identity");
+  }
+  const manifestPath = path.join(openquantumDir, "distribution.json");
+  const manifestStat = await lstat(manifestPath).catch(error => { if (error.code === "ENOENT") return null; throw error; });
+  if (!manifestStat || manifestStat.isSymbolicLink() || !manifestStat.isFile()) {
+    throw new Error("Existing capability package does not match its identity");
+  }
+  let stagedManifest;
+  try {
+    stagedManifest = JSON.parse(await readFile(manifestPath, "utf8"));
+  } catch {
+    throw new Error("Existing capability package does not match its identity");
+  }
+  if (JSON.stringify(stagedManifest) !== JSON.stringify(expectedManifest)) {
+    throw new Error("Existing capability package does not match its identity");
+  }
+}
+
 const payloadRoot = path.join(dataRoot, "versions", identity);
 const staging = `${payloadRoot}.${randomUUID()}.tmp`;
 // A persistent payload owns dependencies/runtimes. Removing the downloaded archive
 // after installation cannot break the project or links in the native Profile.
 const existing = await lstat(payloadRoot).catch(error => { if (error.code === "ENOENT") return null; throw error; });
 if (existing) {
-  if (!existing.isDirectory() || JSON.stringify(JSON.parse(await readFile(path.join(payloadRoot, "openquantum/distribution.json"), "utf8"))) !== JSON.stringify(manifest)) {
-    throw new Error("Existing capability package does not match its identity");
-  }
+  await verifyExistingPayload(payloadRoot, manifest);
 } else try {
   await cp(source, staging, { recursive: true, dereference: true });
   try { await rename(staging, payloadRoot); }
   catch (error) {
     if (!["EEXIST", "ENOTEMPTY"].includes(error.code)) throw error;
     await rm(staging, { recursive: true, force: true });
+    await verifyExistingPayload(payloadRoot, manifest);
   }
 } catch (error) { await rm(staging, { recursive: true, force: true }); throw error; }
 const node = path.join(payloadRoot, "runtimes/bin", process.platform === "win32" ? "node.exe" : "node");

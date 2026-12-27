@@ -49,8 +49,10 @@ export function createCredentialBridge({ settings, credentials, requests, getOri
       try {
         let body = "";
         for await (const chunk of request) { body += chunk; if (Buffer.byteLength(body) > 16384) return respond(413, { message: "输入过大" }); }
+        const isClosed = () => requests.isClosed();
+        if (isClosed()) return respond(403, { message: "保存请求已失效，请先检查刷新后的状态，再重新填写。" });
         const input = JSON.parse(body);
-        const result = await writeCredentialField({ settings, credentials }, session, input);
+        const result = await writeCredentialField({ settings, credentials }, session, input, { isClosed });
         const { status, ...data } = result;
         respond(status, data);
         if (status === 200) await settings.changed();

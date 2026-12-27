@@ -371,7 +371,8 @@ function provenanceState(resultPackage, request, facts, canonical, evidence) {
     value.executionRef.sessionId.length > 0 &&
     Number.isSafeInteger(value?.executionRef?.eventRange?.from) &&
     Number.isSafeInteger(value?.executionRef?.eventRange?.to) &&
-    value.executionRef.eventRange.from <= value.executionRef.eventRange.to;
+    value.executionRef.eventRange.from >= 0 &&
+    value.executionRef.eventRange.from < value.executionRef.eventRange.to;
   const profileMatches =
     value?.acceptanceProfile?.id === request?.acceptanceProfile?.id &&
     value?.acceptanceProfile?.version === request?.acceptanceProfile?.version &&

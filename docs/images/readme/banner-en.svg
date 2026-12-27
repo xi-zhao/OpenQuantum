@@ -95,8 +95,8 @@
     </text>
 
     <!-- Corner labels -->
-    <text x="44" y="562" fill="#88a5bb" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" letter-spacing="2.2">OPEN-SOURCE · MIT</text>
-    <text x="1156" y="562" text-anchor="end" fill="#88a5bb" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" letter-spacing="2.2">CODEX PLUGIN · DESKTOP</text>
+    <text x="44" y="562" fill="#88a5bb" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" letter-spacing="2.2">OPEN-SOURCE · LOCAL-FIRST</text>
+    <text x="1156" y="562" text-anchor="end" fill="#88a5bb" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" letter-spacing="2.2">SKILL SUITE &amp; CLI · CODEX · CLAUDE · DSH</text>
 
     <!-- Subtle inner border for dark mode separation -->
     <rect x="0.75" y="0.75" width="1198.5" height="598.5" rx="27.25" ry="27.25" fill="none" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1.5" />

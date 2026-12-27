@@ -4,12 +4,36 @@ import os
 from pathlib import Path
 import sys
 
+ALLOWED_SERVERS = {
+    "qiskit": "qiskit_mcp_server.server",
+    "qiskit_docs": "qiskit_docs_mcp_server.server",
+    "qiskit_ibm_runtime": "qiskit_ibm_runtime_mcp_server.server",
+    "qiskit_ibm_transpiler": "qiskit_ibm_transpiler_mcp_server.server",
+    "qiskit_gym": "qiskit_gym_mcp_server.server",
+    "quantum_hardware": "",
+    "qpanda_runtime": "qpanda3_runtime_mcp_server.server",
+}
+
+# Remove empty/relative/cwd entries from sys.path before any imports so files
+# inside persistent mutable working directories (e.g. state/) cannot shadow
+# stdlib or pinned upstream modules.
+_cwd_resolved = str(Path.cwd().resolve())
+sys.path[:] = [
+    entry for entry in sys.path
+    if entry not in ("", ".") and str(Path(entry).resolve()) != _cwd_resolved
+]
+
+if len(sys.argv) < 4:
+    raise ValueError("Missing external MCP launch arguments")
+server, module = sys.argv[1:3]
+if server not in ALLOWED_SERVERS or ALLOWED_SERVERS[server] != module:
+    raise ValueError(f"Unsupported external MCP server or module: {server}")
+
 # No implicit .env files, saved host accounts or telemetry. Credentials enter
 # only through the reviewed parent's environment for this specific operation.
 import dotenv
 dotenv.load_dotenv = lambda *args, **kwargs: False
 os.environ["DO_NOT_TRACK"] = "1"
-server, module = sys.argv[1:3]
 if server == "qpanda_runtime":
     from qpanda_tls import install_verified_transport
     install_verified_transport()
@@ -32,7 +56,12 @@ if server == "qiskit_ibm_transpiler":
         return QiskitRuntimeService(channel=channel, token=value)
     provider.QiskitRuntimeServiceProvider._initialize_service = staticmethod(initialize_service)
 if server == "quantum_hardware":
-    source = Path(sys.argv[3])
+    raw_source = Path(sys.argv[3])
+    if raw_source.is_symlink():
+        raise ValueError("Quantum Hardware source directory cannot be a symlink")
+    source = raw_source.resolve()
+    if not source.is_dir() or str(source) == _cwd_resolved:
+        raise ValueError("Quantum Hardware source directory must be an isolated directory")
     sys.path.insert(0, str(source))
     upstream = importlib.import_module("server")
     upstream._snapshot._init_db()

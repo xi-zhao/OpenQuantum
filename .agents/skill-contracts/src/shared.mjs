@@ -187,10 +187,23 @@ export function validateContractSchema(schemaName, value) {
   return valid ? [] : formatAjvErrors(compiled.validate.errors);
 }
 
-export function validateJsonWithSchema(value, schemaPath) {
-  const compiled = compileSchemaFile(schemaPath);
-  const valid = compiled.validate(value);
-  return valid ? [] : formatAjvErrors(compiled.validate.errors);
+const compiledSchemaObjects = new WeakMap();
+
+export function validateJsonWithSchema(value, schemaPathOrObject) {
+  let validate;
+  if (typeof schemaPathOrObject === "string") {
+    validate = compileSchemaFile(schemaPathOrObject).validate;
+  } else if (schemaPathOrObject && typeof schemaPathOrObject === "object") {
+    validate = compiledSchemaObjects.get(schemaPathOrObject);
+    if (!validate) {
+      validate = createAjv().compile(schemaPathOrObject);
+      compiledSchemaObjects.set(schemaPathOrObject, validate);
+    }
+  } else {
+    throw new TypeError("schemaPathOrObject must be a file path or JSON Schema object");
+  }
+  const valid = validate(value);
+  return valid ? [] : formatAjvErrors(validate.errors);
 }
 
 export function digestBuffer(buffer) {

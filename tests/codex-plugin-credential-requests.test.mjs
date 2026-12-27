@@ -51,8 +51,12 @@ test("the request limit is shared by scopes and expired entries release capacity
 test("owners are isolated and closing revokes existing and future permissions", () => {
   const first = createCredentialRequests(), second = createCredentialRequests();
   const firstNonce = first.issue(scope), secondNonce = second.issue(scope);
+  assert.equal(first.isClosed(), false);
+  assert.equal(second.isClosed(), false);
   assert.equal(second.consume(firstNonce), undefined);
   first.close(); first.close();
+  assert.equal(first.isClosed(), true);
+  assert.equal(second.isClosed(), false);
   assert.equal(first.peek(firstNonce), undefined);
   assert.equal(first.consume(firstNonce), undefined);
   assert.equal(first.has(scope), false);

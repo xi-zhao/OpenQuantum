@@ -21,7 +21,14 @@ export function projectSkill(capability, release) {
   const sdk = capability.sdkIds?.length;
   const sdkInspect = capability.sdkIds?.length === 1 ? `inspect ${capability.sdkIds[0]}${(capability.sdkGroups ?? []).map(group => ` --group ${group}`).join("")}` : "inspect <sdk-id>";
   const description = (capability.summary ?? capability.description).split(" 可经宿主代码工具")[0].slice(0, 180);
-  return `---\n${stringify({ name: capability.id, description }).trim()}\n---\n\n# ${capability.title}\n\n## 当前宿主：ChatGPT / Codex\n\n` +
+  const frontmatter = { name: capability.id, description };
+  if (capability.modelInvocable === false) {
+    frontmatter["disable-model-invocation"] = true;
+    frontmatter["user-invocable"] = capability.userInvocable !== false;
+  } else if (capability.userInvocable === false) {
+    frontmatter["user-invocable"] = false;
+  }
+  return `---\n${stringify(frontmatter).trim()}\n---\n\n# ${capability.title}\n\n## 当前宿主：ChatGPT / Codex\n\n` +
     `本 Skill 来自 OpenQuantum ${release.version}。领域边界、物理单位、算法适用条件和数值解释见 [领域参考](references/domain.md)。实际输入合同见 [工具合同](references/tools.json)。\n\n` +
     (capability.tools.length ? `- 当前科学 Tool：${capability.tools.map((name) => `\`${name}\``).join("、")}。先用 find_openquantum_skills 取得所选 Tool 的完整 inputSchema，再通过宿主列出的 execute_openquantum_tool 传入 skillId、toolName 和 arguments 执行；科学 Tool 名是 toolName 的取值，不必各自出现在宿主工具列表。${sdk ? "此外支持下述原生 SDK 路径，便捷工具的 schema 不是库功能上限。" : ""}\n` : `- 本 Skill 没有便捷科学 Tool，按其工作流${sdk ? "和下述原生 SDK 路径" : ""}处理任务。\n`) +
     `- 当前 Codex 对话负责理解、选择工具和解释；OpenQuantum 侧边入口只管理能力设置。计算在本机插件中运行，连接到远程 MCP 的 Tool 以该连接说明为准。缺少运行依赖时如实报告错误，不擅自改动用户环境。无需额外配置模型 API key 或启动 Harness。\n` +
@@ -49,14 +56,14 @@ function domainReference(source, capabilityId, commit) {
   });
 }
 
-export async function buildChatgpt({ root = PROJECT_ROOT, output = path.join(root, "dist/chatgpt"), backend, release } = {}) {
+export async function buildChatgpt({ root = PROJECT_ROOT, output = path.join(root, "dist/chatgpt"), backend, release, host = "codex", exclusions, presentations, nativeToolDescriptions } = {}) {
   const packageInfo = JSON.parse(await fs.readFile(path.join(root, "distributions/codex-plugin/package.json"), "utf8"));
   release ??= {
     version: packageInfo.version,
     commit: git(root, ["rev-parse", "HEAD"]),
     dirty: Boolean(git(root, ["status", "--porcelain"])),
   };
-  backend ??= await createBackend({ root, discover: true });
+  backend ??= await createBackend({ root, discover: true, host, exclusions, presentations, nativeToolDescriptions });
   await fs.mkdir(output, { recursive: true });
   const uiRoot = path.join(PROJECT_ROOT, "runtime/chatgpt/ui");
   try {

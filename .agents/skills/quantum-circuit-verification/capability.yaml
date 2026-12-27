@@ -78,6 +78,7 @@ permissions:
       - workspace/input
       - workspace/results
     write:
+      - temporary-compute-cache
       - workspace/results
   subprocess:
     allowed: true

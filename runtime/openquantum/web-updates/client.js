@@ -24,22 +24,40 @@ globalThis.__ModuleLoader__.load({
       let disposed = false;
       let polling = false;
       let desktopCheck;
+      let nextRequestSeq = 0;
+      let acceptedSeq = 0;
+      const retiredInstances = new Set();
       const controller = new AbortController();
       const emit = (patch) => { if (!disposed) { state = { ...state, ...patch }; for (const listener of listeners) listener(); } };
       const subscribe = (listener) => { listeners.add(listener); return () => listeners.delete(listener); };
-      const accept = (snapshot) => {
-        if (state.snapshot?.instanceId !== snapshot.instanceId) desktopCheck = snapshot.desktopCheck;
-        if (!state.snapshot || state.snapshot.instanceId !== snapshot.instanceId || snapshot.revision >= state.snapshot.revision) emit({ snapshot });
+      const accept = (snapshot, seq) => {
+        if (disposed || retiredInstances.has(snapshot.instanceId)) return false;
+        if (state.snapshot && state.snapshot.instanceId !== snapshot.instanceId) {
+          if (seq < acceptedSeq) {
+            retiredInstances.add(snapshot.instanceId);
+            return false;
+          }
+          retiredInstances.add(state.snapshot.instanceId);
+          desktopCheck = snapshot.desktopCheck;
+          acceptedSeq = seq;
+          emit({ snapshot });
+          return true;
+        }
+        if (state.snapshot && snapshot.revision < state.snapshot.revision) return false;
+        if (!state.snapshot) desktopCheck = snapshot.desktopCheck;
+        if (seq > acceptedSeq) acceptedSeq = seq;
+        emit({ snapshot });
+        return true;
       };
       async function request(command) {
+        const seq = ++nextRequestSeq;
         const response = await fetch("/openquantum/api/updates", {
           method: "POST", headers: { "content-type": "application/json" },
           body: JSON.stringify(command), signal: controller.signal,
         });
         if (!response.ok) throw new Error("Update request failed");
         const snapshot = await response.json();
-        accept(snapshot);
-        return snapshot;
+        return accept(snapshot, seq) ? snapshot : null;
       }
       async function action(command, { open = false, close = false } = {}) {
         emit({ busy: true, error: false, ...(open ? { open: true } : {}) });
@@ -52,11 +70,12 @@ globalThis.__ModuleLoader__.load({
         polling = true;
         try {
           const snapshot = await request({ action: "snapshot" });
+          if (!snapshot) return;
           if (desktopCheck !== undefined && snapshot.desktopCheck !== desktopCheck) emit({ open: true, error: false });
           desktopCheck = snapshot.desktopCheck;
           if (snapshot.notify) {
             const result = await request({ action: "claim" });
-            if (result.claimed) emit({ open: true });
+            if (result?.claimed) emit({ open: true });
           }
         } catch { /* Background connection failures must not interrupt work. */ }
         finally { polling = false; }

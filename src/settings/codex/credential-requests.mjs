@@ -38,6 +38,7 @@ export function createCredentialRequests() {
       prune();
       return !closed && [...requests.values()].some(request => matches(request, scope));
     },
+    isClosed() { return closed; },
     close() { closed = true; requests.clear(); },
   };
 }

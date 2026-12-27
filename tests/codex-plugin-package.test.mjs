@@ -7,7 +7,7 @@ import { unzipSync, zipSync } from "fflate";
 import { parse } from "acorn";
 import { unpackPlugin, updateMarketplace, installedMcpServer } from "../scripts/install-codex-plugin.mjs";
 import { projectSkill } from "../scripts/build-chatgpt.mjs";
-import { buildPlugin } from "../scripts/build-codex-plugin.mjs";
+import { assertPackageableSource, buildPlugin, isCredentialLikeSource } from "../scripts/build-codex-plugin.mjs";
 import { installerFiles } from "../scripts/build-codex-release.mjs";
 import { DESKTOP_SECURITY_VERSIONS } from "../scripts/lib/desktop-dependencies.mjs";
 
@@ -110,4 +110,37 @@ test("runtime distribution has no Agent runtime dependency or model credential f
   assert.ok(!Object.keys(manifest.dependencies).some(name => /deepseek|codex|openai/.test(name)));
   const source = await fs.readFile(path.join(root, "runtime/chatgpt/main.mjs"), "utf8");
   assert.doesNotMatch(source, /app-server|CHATGPT_API_KEY|OPENAI_API_KEY|run-harness/);
+});
+
+test("plugin packaging rejects credential and keystore files while allowing ordinary source", () => {
+  for (const blocked of [
+    ".env",
+    "runtime/chatgpt/.env.local",
+    "src/lib/foo.env",
+    "src/lib/foo.env.local",
+    "src/lib/FOO.ENV.PRODUCTION",
+    ".claude/launch.json",
+    "runtime/chatgpt/.claude/launch.json",
+    "src/lib/private.key",
+    "src/lib/cert.pem",
+    "src/lib/signing.p12",
+    "src/lib/signing.pfx",
+    "src/lib/release.keystore",
+    "src/lib/CERT.P12",
+    "src/lib/RELEASE.KEYSTORE",
+  ]) {
+    assert.equal(isCredentialLikeSource(blocked), true, blocked);
+    assert.throws(() => assertPackageableSource(blocked), /Credential-like source cannot be packaged/);
+  }
+  for (const allowed of [
+    "src/lib/tool-backend.mjs",
+    "runtime/chatgpt/catalog.mjs",
+    ".agents/skills/quantum-ground-state/SKILL.md",
+    "src/lib/keyboard.mjs",
+    "src/lib/environment.mjs",
+    "src/lib/env-config.mjs",
+  ]) {
+    assert.equal(isCredentialLikeSource(allowed), false, allowed);
+    assert.doesNotThrow(() => assertPackageableSource(allowed));
+  }
 });

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -31,7 +31,7 @@ async function waitFor(probe, description, timeoutMs = 45000) {
 
 test("Harness discovers four ecosystem Skills, runs five real Tools and persists success and failure results", { skip: !enabled, timeout: 600000 }, async (t) => {
   const root = process.cwd();
-  const sandbox = await mkdtemp(path.join(tmpdir(), "oq-unitary-harness-"));
+  const sandbox = await mkdtemp(path.join(await realpath(tmpdir()), "oq-unitary-harness-"));
   const harnessHome = path.join(sandbox, "dsh");
   let dispatched = false;
   let sawModelToolResult = false;

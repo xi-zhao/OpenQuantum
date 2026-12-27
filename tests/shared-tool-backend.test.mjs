@@ -5,9 +5,15 @@ import os from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { stringify } from "yaml";
+import { fileURLToPath } from "node:url";
 import { createToolBackend, boundedSchema, DEFAULT_BACKEND_LIMITS } from "../src/lib/tool-backend.mjs";
+import { ExternalSessions } from "../runtime/chatgpt/external/client.mjs";
+import { externalMcp, externalContract } from "../runtime/chatgpt/external/catalog.mjs";
+import { localComputeEnvironment } from "../src/lib/local-compute-policy.mjs";
 import { createBackend, boundedSchema as codexSchema } from "../runtime/chatgpt/backend.mjs";
 import { createDesktopBackend } from "../src/settings/desktop/backend.mjs";
+
+const projectRoot = fileURLToPath(new URL("..", import.meta.url));
 
 const limits = { ...DEFAULT_BACKEND_LIMITS, timeoutMs: 1234, concurrentCalls: 1 };
 const tool = { name: "calculate", description: "Fixture", inputSchema: { type: "object", properties: {
@@ -203,4 +209,240 @@ test("Codex and Desktop retain identical catalogs while Desktop native execution
   assert.deepEqual(desktop.capabilities, codex.capabilities);
   assert.equal((await desktop.call("calculate", {})).structuredContent.pid, process.pid);
   await assert.rejects(codex.call("calculate", {}), /ENOENT|closed/i);
+});
+
+test("shared execution makes execution optional, preserves scientific arguments, applies default worker threads, and uses host-neutral budget errors", async t => {
+  const seen = [];
+  const budgeted = {
+    name: "compute_threads",
+    description: "Fixture",
+    inputSchema: {
+      type: "object",
+      properties: {
+        value: { type: "integer" },
+        execution: { type: "object", additionalProperties: false, properties: {} },
+      },
+      required: ["value", "execution"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true },
+  };
+  const plain = {
+    name: "plain_lookup",
+    description: "Fixture",
+    inputSchema: { type: "object", properties: { key: { type: "string" } }, required: ["key"], additionalProperties: false },
+    annotations: { readOnlyHint: true },
+  };
+  const budgetLimits = { ...DEFAULT_BACKEND_LIMITS, maxOutputBytes: 128, threads: 2 };
+  const projectedBudgeted = boundedSchema(budgeted.inputSchema, budgetLimits);
+  assert.deepEqual(projectedBudgeted.required, ["value"]);
+  const inputCatalog = {
+    root: "/unused",
+    capabilities: [{ id: "fixture", skill: "source", tools: [budgeted.name, plain.name] }],
+    providers: [{ key: "fixture", kind: "native", tools: [{ name: budgeted.name }, { name: plain.name }] }],
+    tools: [
+      { ...budgeted, inputSchema: projectedBudgeted },
+      { ...plain, inputSchema: boundedSchema(plain.inputSchema, budgetLimits) },
+    ],
+    secretFields: {},
+  };
+  let oversized = false;
+  let connects = 0;
+  const backend = createToolBackend({
+    catalog: inputCatalog,
+    limits: budgetLimits,
+    createExternal: noExternal,
+    connect: async () => {
+      connects++;
+      return {
+        listTools: async () => ({ tools: [budgeted, plain] }),
+        callTool: async params => {
+          seen.push(params);
+          return { content: [{ type: "text", text: oversized ? "x".repeat(256) : "ok" }] };
+        },
+        close: async () => {},
+      };
+    },
+  });
+  t.after(() => backend.close());
+
+  await backend.validateCall(budgeted.name, { value: 1 });
+  await backend.call(budgeted.name, { value: 1 });
+  await backend.call(budgeted.name, { value: 2, execution: {} });
+  await backend.call(budgeted.name, { value: 3, execution: { threads: 2 } });
+  await backend.call(plain.name, { key: "alpha" });
+  assert.deepEqual(seen, [
+    { name: budgeted.name, arguments: { value: 1 } },
+    { name: budgeted.name, arguments: { value: 2, execution: {} } },
+    { name: budgeted.name, arguments: { value: 3, execution: { threads: 2 } } },
+    { name: plain.name, arguments: { key: "alpha" } },
+  ]);
+
+  const previousThreads = process.env.OPENQUANTUM_COMPUTE_THREADS;
+  process.env.OPENQUANTUM_COMPUTE_THREADS = "1";
+  try {
+    assert.equal(localComputeEnvironment({}).OMP_NUM_THREADS, "1");
+    assert.equal(localComputeEnvironment({}, {}).OPENBLAS_NUM_THREADS, "1");
+    assert.equal(localComputeEnvironment({}, { threads: 2 }).OMP_NUM_THREADS, "2");
+  } finally {
+    if (previousThreads === undefined) delete process.env.OPENQUANTUM_COMPUTE_THREADS;
+    else process.env.OPENQUANTUM_COMPUTE_THREADS = previousThreads;
+  }
+
+  const beforeReject = connects;
+  await assert.rejects(backend.call(budgeted.name, { value: 4, execution: { threads: 3 } }), /Invalid arguments/);
+  await assert.rejects(backend.call(budgeted.name, { value: 5, execution: { threads: 0 } }), /Invalid arguments/);
+  assert.equal(connects, beforeReject, "out-of-bounds thread counts must fail before connecting");
+
+  oversized = true;
+  await assert.rejects(
+    backend.call(budgeted.name, { value: 6 }),
+    error => /configured result budget/.test(error.message) && !/ChatGPT/.test(error.message),
+  );
+});
+
+test("all 8 upstream required-execution Tools accept omitted execution in both Desktop and Codex backends", async t => {
+  const [desktop, codex] = await Promise.all([
+    createDesktopBackend({ root: projectRoot }),
+    createBackend({ root: projectRoot }),
+  ]);
+  t.after(async () => {
+    await desktop.close();
+    await codex.close();
+  });
+  const cases = [
+    ["knit_qcut_circuit", { numQubits: 2, gates: [{ gate: "H", targets: [0] }, { gate: "CX", targets: [0, 1] }], observables: ["ZZ"], strategy: "explicit", gateCuts: [1], partitions: 2, shots: 32, maxBatchSize: 8, seed: 7, referenceMode: "skip" }],
+    ["optimize_compact_circuit", { numQubits: 2, gates: [{ gate: "H", targets: [0] }, { gate: "H", targets: [0] }], searchDepth: 1, objective: "gate_count", referenceMode: "skip" }],
+    ["solve_openqarp_vqd", { numQubits: 1, terms: [{ pauli: "Z", coefficient: 1 }], states: 1, layers: 1, maxIterations: 5, seed: 7, referenceMode: "skip" }],
+    ["fit_cqlib_angle_kernel", { trainX: [[0], [1]], trainY: [0, 1], testX: [[0]], testY: [0], regularization: 1 }],
+    ["sample_clifft_qec", { stimCircuit: "H 0\nM 0\n", shots: 8, seed: 7 }],
+    ["convert_qbraid_circuit", { numQubits: 1, gates: [{ gate: "H", targets: [0] }], direction: "qiskit-to-cirq", referenceMode: "skip" }],
+    ["inspect_qdmi_devices", { maxDevices: 1, maxPropertyBytes: 1024 }],
+    ["simulate_tjm_dynamics", { numQubits: 2, coupling: 0.5, field: 0.2, dampingRate: 0.1, duration: 0.5, steps: 2, trajectories: 2, maxBondDimension: 4, seed: 7, referenceMode: "skip" }],
+  ];
+  for (const [name, args] of cases) {
+    for (const [label, backend] of [["desktop", desktop], ["codex", codex]]) {
+      const schema = backend.tools.find(item => item.name === name)?.inputSchema;
+      assert.ok(schema, `${label}: missing tool ${name}`);
+      assert.equal(schema.required?.includes("execution") ?? false, false, `${label}: ${name} must not require execution`);
+      await backend.validateCall(name, args);
+      await backend.validateCall(name, { ...args, execution: {} });
+      await backend.validateCall(name, { ...args, execution: { threads: 2 } });
+      await assert.rejects(backend.validateCall(name, { ...args, execution: { threads: 3 } }), /合同/);
+    }
+  }
+});
+
+test("backend.close() prevents a queued credential read from acquiring a new external lease", async t => {
+  const entry = externalMcp("qiskit_gym");
+  const contract = await externalContract(projectRoot, entry.id);
+  const firstOp = contract.tools[0].name;
+  const readGate = Promise.withResolvers(), started = Promise.withResolvers();
+  let acquires = 0;
+  const sessions = new ExternalSessions({
+    root: projectRoot,
+    connect: async () => { throw new Error("should not connect after close"); },
+  });
+  const backend = createToolBackend({
+    catalog: {
+      root: projectRoot,
+      capabilities: [],
+      providers: [{ key: "qiskit_gym", kind: "external", tools: [{ name: "qiskit_gym_tool" }] }],
+      tools: [{ name: "qiskit_gym_tool", inputSchema: { type: "object", additionalProperties: true } }],
+      secretFields: {},
+    },
+    limits: DEFAULT_BACKEND_LIMITS,
+    connect: async () => { throw new Error("unused"); },
+    createExternal: () => ({
+      validateCall: async () => {},
+      call: (_provider, input, lifecycle) => sessions.call(entry, input, lifecycle),
+      reconcile: () => sessions.reconcile(),
+      close: () => sessions.close(),
+    }),
+  });
+  t.after(() => backend.close().catch(() => {}));
+
+  const call = backend.call(
+    "qiskit_gym_tool",
+    { operation: firstOp, arguments: {} },
+    undefined,
+    async () => true,
+    {},
+    {
+      values: () => { started.resolve(); return readGate.promise; },
+      acquire: async () => { acquires++; return { release: async () => {} }; },
+    },
+  );
+  await started.promise;
+  // Resolve readGate on the same tick right before backend.close() so its
+  // continuation queues ahead of any microtask-deferred external.close().
+  readGate.resolve({});
+  const closing = backend.close();
+  await assert.rejects(call);
+  await closing;
+  assert.equal(acquires, 0, "backend.close() must prevent queued credential reads from invoking acquire()");
+  assert.equal(sessions.sessions.size, 0);
+});
+
+test("backend.close() synchronously snapshots failing external cleanup already in closing set", async t => {
+  const entry = externalMcp("qiskit_gym");
+  const contract = await externalContract(projectRoot, entry.id);
+  const firstOp = contract.tools[0].name;
+  const inTool = Promise.withResolvers(), releaseGate = Promise.withResolvers(), releasing = Promise.withResolvers();
+  const sessions = new ExternalSessions({
+    root: projectRoot,
+    connect: async () => ({
+      client: {
+        listTools: async () => ({ tools: contract.tools }),
+        callTool: async (_req, _schema, { signal }) => new Promise((_resolve, reject) => {
+          inTool.resolve();
+          signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+        }),
+      },
+      close: async () => { throw new Error("subprocess kill EPERM"); },
+    }),
+  });
+  const backend = createToolBackend({
+    catalog: {
+      root: projectRoot,
+      capabilities: [],
+      providers: [{ key: "qiskit_gym", kind: "external", tools: [{ name: "qiskit_gym_tool" }] }],
+      tools: [{ name: "qiskit_gym_tool", inputSchema: { type: "object", additionalProperties: true } }],
+      secretFields: {},
+    },
+    limits: DEFAULT_BACKEND_LIMITS,
+    connect: async () => { throw new Error("unused"); },
+    createExternal: () => ({
+      validateCall: async () => {},
+      call: (_provider, input, lifecycle) => sessions.call(entry, input, lifecycle),
+      reconcile: () => sessions.reconcile(),
+      close: () => sessions.close(),
+    }),
+  });
+  t.after(() => backend.close().catch(() => {}));
+
+  const ac = new AbortController();
+  const call = backend.call(
+    "qiskit_gym_tool",
+    { operation: firstOp, arguments: {} },
+    ac.signal,
+    async () => true,
+    {},
+    {
+      values: async () => ({}),
+      acquire: async () => ({
+        release: () => { releasing.resolve(); return releaseGate.promise; },
+      }),
+    },
+  );
+  await inTool.promise;
+  ac.abort(new Error("caller cancel"));
+  await releasing.promise;
+  releaseGate.resolve();
+  // Advance one microtask: session.closing is still in sessions.closing, with
+  // its .finally deletion queued on the next microtask.
+  await Promise.resolve();
+  assert.equal(sessions.closing.size, 1);
+  await assert.rejects(backend.close(), /MCP 连接回收失败/);
+  await assert.rejects(call);
 });

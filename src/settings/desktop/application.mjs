@@ -42,7 +42,14 @@ export async function createDesktopApplication({ root, directory, credentials: p
   async function owned(agent) {
     if (closePromise || !agent || closingAgents.has(agent)) throw new Error("此 Tool 需要当前有效的 Desktop 聊天");
     if (!agents.has(agent)) {
-      agents.set(agent, backendFactory({ root, nodeExecutable, confine }).then(backend => ({ settings: createSettings(backend), controller: new AbortController() })));
+      const pendingOwner = backendFactory({ root, nodeExecutable, confine }).then(
+        backend => ({ settings: createSettings(backend), controller: new AbortController() }),
+        error => {
+          if (agents.get(agent) === pendingOwner) agents.delete(agent);
+          throw error;
+        },
+      );
+      agents.set(agent, pendingOwner);
       agent.ctx?.effect(() => () => closeAgent(agent), "openquantum: close this chat's resources");
     }
     return agents.get(agent);
@@ -61,7 +68,7 @@ export async function createDesktopApplication({ root, directory, credentials: p
     return { ...value, sdk };
   }
   settings.listeners.add(async () => {
-    await Promise.all([...agents.values()].map(async promise => (await promise).settings.backend.reconcileExternal()));
+    await Promise.allSettled([...agents.values()].map(async promise => (await promise).settings.backend.reconcileExternal()));
   });
   function closeAgent(agent) {
     if (closingAgents.has(agent)) return closingAgents.get(agent);
@@ -69,7 +76,13 @@ export async function createDesktopApplication({ root, directory, credentials: p
     const closing = (async () => {
       try {
         if (!promise) return;
-        const owner = await promise;
+        let owner;
+        try {
+          owner = await promise;
+        } catch {
+          // A failed backendFactory created no live settings/backend resources.
+          return;
+        }
         owner.controller.abort();
         throwCloseFailure(await closeSettings(owner.settings));
       } finally {
@@ -93,8 +106,8 @@ export async function createDesktopApplication({ root, directory, credentials: p
     }); },
     execute(name, args, exec, { authorize } = {}) { return track(async () => {
       const owner = await owned(exec.agent);
-      authorize?.();
-      return owner.settings.callBuiltin(name, args, AbortSignal.any([lifetime.signal, owner.controller.signal, exec.signal]), { cwd: exec.agent.session?.header?.cwd ?? root });
+      if (await authorize?.() === false) throw new Error("当前聊天权限已变化，请重新调用此 Tool 以确认执行。");
+      return owner.settings.callBuiltin(name, args, AbortSignal.any([lifetime.signal, owner.controller.signal, exec.signal]), { cwd: exec.agent.session?.header?.cwd ?? root, authorize });
     }); },
     request(input) { return track(async () => {
       if (input.action === "snapshot") return settings.snapshot();
@@ -105,7 +118,7 @@ export async function createDesktopApplication({ root, directory, credentials: p
         await prepareSkill(settings, selection, lifetime.signal); return settings.snapshot();
       }
       if (input.action?.startsWith("environment.")) return settings.environmentCommand(input);
-      if (!["skill.set", "tool.set", "tool.operation.set", "provider.set"].includes(input.action)) throw new Error("此操作由 Desktop 原生设置管理");
+      if (!["skill.set", "tool.set", "tool.operation.set", "provider.set", "provider.externalWrite.set"].includes(input.action)) throw new Error("此操作由 Desktop 原生设置管理");
       return settings.command(input);
     }); },
     closeAgent,

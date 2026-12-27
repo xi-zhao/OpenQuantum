@@ -1,20 +1,26 @@
-import fs from "node:fs";
-import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { fileURLToPath } from "node:url";
 
 import Ajv2020 from "ajv/dist/2020.js";
 
-const skillRoot = fileURLToPath(new URL("..", import.meta.url));
-const contractRoot = path.resolve(skillRoot, "../../skill-contracts");
+import requestSchemaJson from "../inputs/request.schema.json" with { type: "json" };
+import validationBundleSchemaJson from "../validators/result-validation-bundle.schema.json" with { type: "json" };
+import resultPackageSchemaJson from "../../../skill-contracts/schemas/v1.1/result-package.schema.json" with { type: "json" };
+import acceptanceProfileSchemaJson from "../../../skill-contracts/schemas/v1.1/acceptance-profile.schema.json" with { type: "json" };
+import problemSpecSchemaJson from "../artifacts/problem-spec.schema.json" with { type: "json" };
+import hamiltonianManifestSchemaJson from "../artifacts/hamiltonian-manifest.schema.json" with { type: "json" };
+import exactReferenceSchemaJson from "../artifacts/exact-reference.schema.json" with { type: "json" };
+import groundStateResultSchemaJson from "../artifacts/ground-state-result.schema.json" with { type: "json" };
+import convergenceTraceSchemaJson from "../artifacts/convergence-trace.schema.json" with { type: "json" };
+import resourceEstimateSchemaJson from "../artifacts/resource-estimate.schema.json" with { type: "json" };
+import trustedProfileJson from "../acceptance-profiles/supplied-pauli-statevector-v1.1.json" with { type: "json" };
 
 const FACT_SCHEMAS = Object.freeze({
-  problemSpec: "artifacts/problem-spec.schema.json",
-  hamiltonianManifest: "artifacts/hamiltonian-manifest.schema.json",
-  exactReference: "artifacts/exact-reference.schema.json",
-  groundStateResult: "artifacts/ground-state-result.schema.json",
-  convergenceTrace: "artifacts/convergence-trace.schema.json",
-  resourceEstimate: "artifacts/resource-estimate.schema.json",
+  problemSpec: problemSpecSchemaJson,
+  hamiltonianManifest: hamiltonianManifestSchemaJson,
+  exactReference: exactReferenceSchemaJson,
+  groundStateResult: groundStateResultSchemaJson,
+  convergenceTrace: convergenceTraceSchemaJson,
+  resourceEstimate: resourceEstimateSchemaJson,
 });
 
 function strictObject(properties, required = Object.keys(properties)) {
@@ -251,10 +257,6 @@ export const SOLVE_AND_VALIDATE_OUTPUT_SCHEMA = strictObject({
   validation: VALIDATE_OUTPUT_SCHEMA,
 });
 
-function readJson(absolutePath) {
-  return JSON.parse(fs.readFileSync(absolutePath, "utf8"));
-}
-
 function isDateTime(value) {
   return (
     typeof value === "string" &&
@@ -263,34 +265,34 @@ function isDateTime(value) {
   );
 }
 
-function compileSchema(absolutePath) {
+function compileSchema(schema) {
   const ajv = new Ajv2020({ allErrors: true, strict: true, validateFormats: true });
   ajv.addFormat("date-time", { type: "string", validate: isDateTime });
-  return ajv.compile(readJson(absolutePath));
+  return ajv.compile(schema);
 }
 
 const validators = Object.freeze({
-  request: compileSchema(path.join(skillRoot, "inputs/request.schema.json")),
-  bundle: compileSchema(
-    path.join(skillRoot, "validators/result-validation-bundle.schema.json"),
-  ),
-  resultPackage: compileSchema(
-    path.join(contractRoot, "schemas/v1.1/result-package.schema.json"),
-  ),
-  profile: compileSchema(
-    path.join(contractRoot, "schemas/v1.1/acceptance-profile.schema.json"),
-  ),
+  request: compileSchema(requestSchemaJson),
+  bundle: compileSchema(validationBundleSchemaJson),
+  resultPackage: compileSchema(resultPackageSchemaJson),
+  profile: compileSchema(acceptanceProfileSchemaJson),
   facts: Object.fromEntries(
-    Object.entries(FACT_SCHEMAS).map(([key, relativePath]) => [
+    Object.entries(FACT_SCHEMAS).map(([key, schema]) => [
       key,
-      compileSchema(path.join(skillRoot, relativePath)),
+      compileSchema(schema),
     ]),
   ),
 });
 
-const trustedProfile = readJson(
-  path.join(skillRoot, "acceptance-profiles/supplied-pauli-statevector-v1.1.json"),
-);
+function deepFreeze(value) {
+  if (value && typeof value === "object") {
+    Object.freeze(value);
+    for (const child of Object.values(value)) deepFreeze(child);
+  }
+  return value;
+}
+
+const trustedProfile = deepFreeze(structuredClone(trustedProfileJson));
 
 function validationMessage(label, validate) {
   const details = (validate.errors ?? [])

@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { desktopPayloadIdentity, installDesktopDistribution, sha256 } from "../scripts/lib/desktop-distribution.mjs";
+import { stageDesktopSkillSuite } from "../scripts/package-desktop.mjs";
 import { withDesktopInstall } from "../scripts/lib/desktop-install-transaction.mjs";
 
 test("same-version packages keep separate dependencies across native architectures and runtime locks", () => {
@@ -303,4 +304,25 @@ test("installer rejects a downgrade before staging a version or replacing the la
   assert.equal(await readFile(launcher, "utf8"), "current launcher");
   assert.equal(await readFile(stateFile, "utf8"), state);
   assert.equal(await readFile(path.join(f.projectRoot, "src/main.mjs"), "utf8"), "current");
+});
+
+test("stageDesktopSkillSuite stages generated Skill Suite assets into the verified Desktop manifest", async (t) => {
+  const f = await fixture(t);
+  const records = await stageDesktopSkillSuite({
+    root: f.root,
+    payload: f.payload,
+    build: async ({ outputRoot }) => {
+      await mkdir(path.join(outputRoot, "skills/oq-mode/assets"), { recursive: true });
+      await writeFile(path.join(outputRoot, "skills/oq-mode/SKILL.md"), "---\nname: oq-mode\n---\n");
+      await writeFile(path.join(outputRoot, "skills/oq-mode/assets/catalog.json"), JSON.stringify({ entries: [{ id: "qiskit" }] }));
+      await writeFile(path.join(outputRoot, "release.json"), JSON.stringify({ schemaVersion: 1, name: "openquantum-skill-suite" }));
+    },
+  });
+  assert.ok(records["dist/skills-suite/skills/oq-mode/SKILL.md"]);
+  assert.ok(records["dist/skills-suite/skills/oq-mode/assets/catalog.json"]);
+  assert.ok(records["dist/skills-suite/release.json"]);
+  await writeFile(path.join(f.payload, "distribution.json"), JSON.stringify({ schemaVersion: 1, version: "1.0.0", files: records }));
+  await f.install();
+  assert.match(await readFile(path.join(f.projectRoot, "dist/skills-suite/skills/oq-mode/SKILL.md"), "utf8"), /name: oq-mode/);
+  assert.equal(JSON.parse(await readFile(path.join(f.projectRoot, "dist/skills-suite/skills/oq-mode/assets/catalog.json"), "utf8")).entries.length, 1);
 });

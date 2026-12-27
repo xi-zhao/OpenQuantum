@@ -97,10 +97,11 @@ test("composes the Desktop shell around the OpenQuantum Harness home", { skip: !
   assert.equal(rows.get("openquantum-web-capabilities")?.config?.channels, false);
   assert.equal(rows.get("llm-deepseek")?.disabled, true);
   assert.equal(rows.get("llm-pi-ai")?.disabled, true);
-  for (const id of ["desktop-updates", "desktop-profiles", "desktop-terminal", "desktop-diagnostics", "ui-cordis", "ui-agent-preset", "ui-settings-general", "ui-settings-plugin-inventory", "ui-settings-plugins", "openquantum-web-learning"]) {
+  for (const id of ["desktop-updates", "desktop-profiles", "desktop-terminal", "desktop-diagnostics", "ui-cordis", "ui-agent-preset", "ui-settings-general", "ui-settings-models", "ui-settings-plugin-inventory", "ui-settings-plugins", "openquantum-web-learning"]) {
     assert.ok(!rows.has(id) || rows.get(id).disabled === true, `${id} is outside the minimal Desktop surface`);
   }
-  for (const id of ["ui-chat", "ui-approval", "ui-workspace", "ui-settings-models", "ui-sidebar-files", "ui-deliverables"]) {
+  assert.equal(rows.get("ui-settings-models")?.disabled, true, "upstream models settings row is replaced");
+  for (const id of ["ui-chat", "ui-approval", "ui-workspace", "ui-sidebar-files", "ui-deliverables"]) {
     assert.notEqual(rows.get(id)?.disabled, true, `${id} remains available`);
   }
   assert.equal(rows.get("openquantum-web-updates")?.name, "@openquantum/harness-web-updates");

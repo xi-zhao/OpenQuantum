@@ -6,6 +6,7 @@ import test from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { readDeclaredMcpToolContract } from "../scripts/lib/capability-tool-contract.mjs";
+import { createToolBackend, boundedSchema, DEFAULT_BACKEND_LIMITS } from "../src/lib/tool-backend.mjs";
 import { sha256 } from "../src/lib/bounded-science-mcp.mjs";
 import { definition } from "../.agents/skills/pairinteraction-rydberg/mcp/contracts.mjs";
 import { copyModuleGraph } from "./helpers/module-graph.mjs";
@@ -93,6 +94,12 @@ test("independent PairInteraction MCP: setup boundary, policy, provenance, failu
   assert.match(JSON.stringify(await call()), /missing or stale/);
   await writeFile(marker, sha256(await readFile(path.join(sandbox, relative, "uv.lock"))) + "\n");
   await writeFile(modeFile, "valid");
+  const rawBaseline = await call({ distancesUm: [8] });
+  assert.notEqual(rawBaseline.isError, true);
+  const rawInputSha256 = rawBaseline.structuredContent.inputSha256;
+  const rawEmptyExecBaseline = await call({ distancesUm: [8], execution: {} });
+  assert.notEqual(rawEmptyExecBaseline.isError, true);
+  const rawEmptyExecSha256 = rawEmptyExecBaseline.structuredContent.inputSha256;
   assert.notEqual((await call({ distancesUm: [8], execution: { threads: 2 } })).isError, true);
   const env = JSON.parse(await readFile(envFile, "utf8"));
   assert.equal(env.OPENAI_API_KEY, undefined);
@@ -100,6 +107,48 @@ test("independent PairInteraction MCP: setup boundary, policy, provenance, failu
   assert.equal(env.PYTHONNOUSERSITE, "1");
   assert.equal(env.OMP_NUM_THREADS, "2");
   assert.equal(env.PAIRINTERACTION_CONFIG_DIR, path.join(sandbox, ".openquantum/pairinteraction-config"));
+
+  const budgetedClient = new Client({ name: "pairinteraction-budgeted-test", version: "1" }, { capabilities: {} });
+  t.after(() => budgetedClient.close());
+  await budgetedClient.connect(new StdioClientTransport({
+    command: process.execPath,
+    args: [path.join(sandbox, relative, "mcp/server.mjs")],
+    env: { ...process.env, OPENQUANTUM_COMPUTE_THREADS: "1" },
+  }));
+  const backendLimits = { ...DEFAULT_BACKEND_LIMITS, threads: 2 };
+  const backendCatalog = {
+    root: sandbox,
+    capabilities: [{ id, tools: [name] }],
+    providers: [{ key: "pairinteraction_local", kind: "mcp", tools: [{ name }] }],
+    tools: [{ ...listed[0], inputSchema: boundedSchema(listed[0].inputSchema, backendLimits) }],
+    secretFields: {},
+  };
+  const sharedBackend = createToolBackend({
+    catalog: backendCatalog,
+    limits: backendLimits,
+    createExternal: () => ({ reconcile: async () => {}, close: async () => {} }),
+    connect: async () => ({
+      listTools: () => budgetedClient.listTools(),
+      callTool: (params, schema, options) => budgetedClient.callTool(params, schema, options),
+      close: async () => {},
+    }),
+  });
+  t.after(() => sharedBackend.close());
+  for (const [args, expectedThreads, expectedHash] of [
+    [{ distancesUm: [8] }, "1", rawInputSha256],
+    [{ distancesUm: [8], execution: {} }, "1", rawEmptyExecSha256],
+    [{ distancesUm: [8], execution: { threads: 2 } }, "2", null],
+  ]) {
+    const res = await sharedBackend.call(name, args);
+    assert.notEqual(res.isError, true, JSON.stringify(args));
+    const workerEnv = JSON.parse(await readFile(envFile, "utf8"));
+    assert.equal(workerEnv.OMP_NUM_THREADS, expectedThreads);
+    assert.equal(workerEnv.OPENBLAS_NUM_THREADS, expectedThreads);
+    if (expectedHash) {
+      assert.equal(res.structuredContent.inputSha256, expectedHash);
+    }
+  }
+  await assert.rejects(sharedBackend.call(name, { distancesUm: [8], execution: { threads: 3 } }), /Invalid arguments/);
   assert.equal((await call({ channel: "sp_exchange" })).isError, true);
   for (const mode of ["hash", "lock", "database", "input", "source", "schema", "shape", "json", "fail"]) {
     await writeFile(modeFile, mode); assert.equal((await call()).isError, true, mode);

@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import Ajv2020 from "ajv/dist/2020.js";
 
 import { solveGroundState } from "../scripts/solve.mjs";
+import { runEvaluationSuite } from "../evals/run-evals.mjs";
 import {
   validateGroundStateComputation,
   validateValidationBundle,
@@ -449,6 +450,16 @@ test("materialized validation bundle is strict and carries one of each fact type
     "fail",
   );
 
+  const sameEventRange = clone(bundle);
+  sameEventRange.resultPackage.value.executionRef.eventRange = { from: 10, to: 10 };
+  const sameRangeObservation = observation(
+    validateValidationBundle(sameEventRange),
+    "provenance.complete",
+  );
+  assert.equal(sameRangeObservation.status, "fail");
+  assert.equal(sameRangeObservation.observed.packageIdentityPresent, false);
+  assert.ok(sameRangeObservation.nextAction);
+
   const wrongContract = clone(bundle);
   wrongContract.resultPackage.kind = "openquantum-result-package-v1";
   wrongContract.resultPackage.value.schemaVersion = "1.0";
@@ -498,4 +509,12 @@ test("validator CLI consumes one materialized bundle and emits observations only
   } finally {
     fs.rmSync(temporaryRoot, { recursive: true, force: true });
   }
+});
+
+test("reference evaluation suite passes all hard gates", () => {
+  const report = runEvaluationSuite();
+  assert.equal(report.hardGatePassed, true);
+  assert.equal(report.scorePercent, 100);
+  assert.ok(report.cases.length > 0);
+  assert.ok(report.cases.every((item) => item.passed === true));
 });

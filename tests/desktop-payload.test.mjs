@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { stageDesktopPayload } from "../scripts/lib/desktop-payload.mjs";
 import { sha256 } from "../scripts/lib/desktop-distribution.mjs";
+import { DESKTOP_SHARED_ARTIFACTS, stageDesktopSharedArtifacts } from "../scripts/package-desktop.mjs";
 
 test("standalone payload keeps previous dependencies after the app bundle is replaced", {
   skip: !["darwin-arm64", "darwin-x64", "win32-x64"].includes(`${process.platform}-${process.arch}`),
@@ -36,4 +37,36 @@ test("standalone payload keeps previous dependencies after the app bundle is rep
   await release("3.0.0");
   await writeFile(path.join(payload, "program.mjs"), "corrupt");
   await assert.rejects(stageDesktopPayload(payload, path.join(root, "data"), runtimes), /Damaged installation payload/);
+});
+
+test("Desktop packaging stages shared artifacts in an isolated temp directory without mutating workspace dist/chatgpt", async t => {
+  const root = await mkdtemp(path.join(await realpath(tmpdir()), "oq-desktop-stage-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const payload = path.join(root, "payload");
+  await mkdir(payload, { recursive: true });
+  const workspaceDist = path.join(root, "dist/chatgpt");
+  await mkdir(workspaceDist, { recursive: true });
+  await writeFile(path.join(workspaceDist, "capabilities.json"), "sentinel-workspace-file");
+  let observedStaging;
+  let observedHost;
+  const records = await stageDesktopSharedArtifacts({
+    root,
+    payload,
+    build: async ({ output, host }) => {
+      observedStaging = output;
+      observedHost = host;
+      assert.notEqual(path.resolve(output), path.resolve(workspaceDist));
+      for (const name of DESKTOP_SHARED_ARTIFACTS) {
+        await writeFile(path.join(output, name), `staged:${name}`);
+      }
+    },
+  });
+  assert.equal(observedHost, "desktop");
+  assert.equal(await readFile(path.join(workspaceDist, "capabilities.json"), "utf8"), "sentinel-workspace-file");
+  await assert.rejects(readFile(path.join(observedStaging, "capabilities.json")), { code: "ENOENT" });
+  for (const name of DESKTOP_SHARED_ARTIFACTS) {
+    const rel = `dist/chatgpt/${name}`;
+    assert.equal(await readFile(path.join(payload, rel), "utf8"), `staged:${name}`);
+    assert.equal(records[rel].sha256, sha256(`staged:${name}`));
+  }
 });

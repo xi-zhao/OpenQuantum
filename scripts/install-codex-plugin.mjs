@@ -5,6 +5,7 @@ import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { unzipSync } from "fflate";
 import { probePlugin } from "./probe-chatgpt.mjs";
@@ -24,6 +25,112 @@ export function installedMcpServer(runtimeDirectory, executablePath) {
 async function readOptional(file) {
   try { return await fs.readFile(file, "utf8"); }
   catch (error) { if (error.code === "ENOENT") return null; throw error; }
+}
+
+const LOCK_CONFLICT_CODES = new Set(["EEXIST", "ENOTEMPTY", "EPERM", "EACCES", "EBUSY", "ENOTDIR"]);
+
+function lockPidDead(pid) {
+  if (!Number.isSafeInteger(pid) || pid <= 0) return false;
+  try { process.kill(pid, 0); return false; } catch (failure) { return failure.code === "ESRCH"; }
+}
+
+async function recoverStaleLock(lock) {
+  let entries;
+  try {
+    entries = await fs.readdir(lock);
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    if (error.code === "ENOTDIR") {
+      try {
+        const stat = await fs.lstat(lock);
+        if (stat.isSymbolicLink() || !stat.isFile()) return;
+        const raw = await readOptional(lock);
+        let pid;
+        try { pid = JSON.parse(raw ?? "").pid; } catch { /* incomplete legacy creation */ }
+        const stale = Number.isSafeInteger(pid) && pid > 0
+          ? lockPidDead(pid)
+          : Date.now() - stat.mtimeMs > 30000;
+        if (stale && await readOptional(lock) === raw && (await fs.lstat(lock)).ino === stat.ino) {
+          await fs.unlink(lock).catch(unlinkErr => {
+            if (!["ENOENT", "EISDIR", "EPERM"].includes(unlinkErr?.code)) throw unlinkErr;
+          });
+        }
+      } catch (failure) {
+        if (failure.code !== "ENOENT") throw failure;
+      }
+      return;
+    }
+    throw error;
+  }
+  if (entries.length === 0) {
+    await fs.rmdir(lock).catch(() => {});
+    return;
+  }
+  for (const name of entries) {
+    const entryPath = path.join(lock, name);
+    try {
+      const stat = await fs.lstat(entryPath);
+      if (stat.isSymbolicLink() || !stat.isFile()) continue;
+      const raw = await readOptional(entryPath);
+      let pid;
+      try { pid = JSON.parse(raw ?? "").pid; } catch { /* corrupt/incomplete entry */ }
+      const stale = Number.isSafeInteger(pid) && pid > 0
+        ? lockPidDead(pid)
+        : Date.now() - stat.mtimeMs > 30000;
+      if (stale) {
+        await fs.unlink(entryPath).catch(() => {});
+      }
+    } catch (failure) {
+      if (failure.code !== "ENOENT") throw failure;
+    }
+  }
+  await fs.rmdir(lock).catch(() => {});
+}
+
+// Self-contained directory mutex matching src/settings/codex/storage.mjs so
+// standalone codex-installer archives work without sibling repository modules.
+export async function withMarketplaceLock(file, action, { timeoutMs = 5000 } = {}) {
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  const lock = `${file}.openquantum.lock`;
+  const deadline = Date.now() + timeoutMs;
+  const nonce = randomUUID();
+  const ownerFileName = `owner-${nonce}.json`;
+  const stageDir = `${lock}.stage.${nonce}`;
+  const owner = JSON.stringify({ pid: process.pid, nonce });
+  await fs.mkdir(stageDir, { mode: 0o700 });
+  let acquired = false;
+  try {
+    await fs.writeFile(path.join(stageDir, ownerFileName), owner, { mode: 0o600 });
+    while (!acquired) {
+      try {
+        await fs.rename(stageDir, lock);
+        acquired = true;
+      } catch (error) {
+        if (!LOCK_CONFLICT_CODES.has(error?.code)) throw error;
+        await recoverStaleLock(lock);
+        if (Date.now() >= deadline) throw new Error("Marketplace is locked by another installation; retry");
+        await delay(30);
+      }
+    }
+  } finally {
+    if (!acquired) await fs.rm(stageDir, { recursive: true, force: true }).catch(() => {});
+  }
+  try { return await action(); }
+  finally {
+    await fs.unlink(path.join(lock, ownerFileName)).catch(() => {});
+    await fs.rmdir(lock).catch(() => {});
+  }
+}
+
+async function atomicWriteFile(file, content) {
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  const existing = await fs.lstat(file).catch(error => { if (error.code === "ENOENT") return null; throw error; });
+  if (existing && (!existing.isFile() || existing.isSymbolicLink())) throw new Error("Marketplace path must be a regular file");
+  const temporary = `${file}.${randomUUID()}.tmp`;
+  try {
+    await fs.writeFile(temporary, content, { flag: "wx" });
+    await fs.rename(temporary, file);
+  } finally { await fs.rm(temporary, { force: true }); }
 }
 
 export function unpackPlugin(bytes) {
@@ -123,25 +230,24 @@ export async function installPlugin(archivePath, { home = os.homedir(), offline 
   probe ??= await probePlugin(pluginDirectory);
   if (probe.version !== archive.version) throw new Error("Installed runtime version mismatch");
   const marketplacePath = path.join(home, ".agents/plugins/marketplace.json");
-  const previous = await readOptional(marketplacePath);
-  const marketplace = updateMarketplace(previous, pluginDirectory, home);
-  const updated = json(marketplace);
-  await fs.mkdir(path.dirname(marketplacePath), { recursive: true });
-  const temporary = `${marketplacePath}.${randomUUID()}.tmp`;
-  await fs.writeFile(temporary, updated);
-  try {
-    if (await readOptional(marketplacePath) !== previous) throw new Error("Marketplace changed during installation; retry");
-    await fs.rename(temporary, marketplacePath);
-  } finally { await fs.rm(temporary, { force: true }); }
+  let previous, marketplace, updated;
+  await withMarketplaceLock(marketplacePath, async () => {
+    previous = await readOptional(marketplacePath);
+    marketplace = updateMarketplace(previous, pluginDirectory, home);
+    updated = json(marketplace);
+    await atomicWriteFile(marketplacePath, updated);
+  });
   try {
     const host = await probeHostPlugin({ codex, marketplacePath, env });
     if (!host.mcpServers.includes("openquantum")) throw new Error("Desktop host did not register the OpenQuantum MCP server; installation stopped");
     run(codex, ["plugin", "add", `openquantum@${marketplace.name}`, "--json"], { env });
   } catch (error) {
-    if (await readOptional(marketplacePath) === updated) {
-      if (previous === null) await fs.rm(marketplacePath);
-      else await fs.writeFile(marketplacePath, previous);
-    }
+    await withMarketplaceLock(marketplacePath, async () => {
+      if (await readOptional(marketplacePath) === updated) {
+        if (previous === null) await fs.rm(marketplacePath, { force: true });
+        else await atomicWriteFile(marketplacePath, previous);
+      }
+    });
     throw error;
   }
   return { version: archive.version, pluginDirectory, runtimeDirectory, archiveSha256: archive.digest, probe };

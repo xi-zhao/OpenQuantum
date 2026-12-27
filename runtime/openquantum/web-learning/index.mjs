@@ -37,7 +37,15 @@ export function createLearningHandler({ dispatch, openUi, uiStatus, requestRejec
   };
 }
 
-export function apply(ctx) {
+export function apply(ctx, { showEntry = false } = {}) {
+  if (!showEntry && typeof ctx.webServer?.tapIndex === "function") {
+    ctx.effect(
+      () => ctx.webServer.tapIndex((html) => html.includes('name="openquantum-learning-entry"')
+        ? html
+        : html.replace("</head>", '<meta name="openquantum-learning-entry" content="hidden" />\n</head>')),
+      "openquantum: hide retired learning sidebar entry",
+    );
+  }
   const application = import(pathToFileURL(path.join(openQuantumProjectRoot, "src/learning/application.mjs")).href)
     .then((module) => module.learningApplication(openQuantumProjectRoot));
   const ui = import(pathToFileURL(path.join(openQuantumProjectRoot, "src/learning/ui-service.mjs")).href)

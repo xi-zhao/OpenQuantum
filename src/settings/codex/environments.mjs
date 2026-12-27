@@ -40,7 +40,9 @@ export class Environments {
     this.catalog = null;
     this.ownedJobs = new Map();
     this.closed = false;
+    this.closePromise = null;
     this.starts = new Set();
+    this.acquires = new Set();
   }
   async entries() { return this.catalog ??= [...await readSdkLibraries(this.root), ...EXTERNAL_MCP.map(entry => ({ id: entry.environmentId, title: entry.title, language: "python", external: true }))]; }
   async entry(id) {
@@ -48,7 +50,10 @@ export class Environments {
     if (!entry) throw new Error("未知运行环境，请刷新插件目录");
     return entry;
   }
-  file(id) { return path.join(this.directory, "installations", `${id}.json`); }
+  file(id) {
+    if (typeof id !== "string" || !/^[a-z0-9-]+$/.test(id)) throw new Error("未知运行环境，请刷新插件目录");
+    return path.join(this.directory, "installations", `${id}.json`);
+  }
   async read(id) {
     await this.entry(id);
     const raw = await readOptional(this.file(id));
@@ -58,7 +63,10 @@ export class Environments {
     if (value.schemaVersion !== 1 || value.id !== id || !Array.isArray(value.leases) || !value.configuration || typeof value.configuration !== "object") throw new Error("环境记录版本不受支持");
     return value;
   }
-  async write(id, value) { await atomicWrite(this.file(id), JSON.stringify(value, null, 2) + "\n"); }
+  async write(id, value) {
+    await this.entry(id);
+    await atomicWrite(this.file(id), JSON.stringify(value, null, 2) + "\n");
+  }
   async fingerprint(id, configuration = {}) {
     const entry = await this.entry(id);
     const project = entry.external ? externalProject(this.root, id) : id === "quantum-algorithms" ? "examples/quantum-algorithms" : `.agents/skills/${id}`;
@@ -180,12 +188,27 @@ export class Environments {
     for (const field of fields) {
       const value = values[field.name] ?? "";
       if (typeof value !== "string" || value.length > 4096 || /[\0\r\n]/.test(value)) throw new Error("配置路径格式无效");
-      if (!value.trim()) continue;
-      if (!path.isAbsolute(value.trim())) throw new Error("请填写本机绝对路径");
-      const stat = await fs.stat(value.trim()).catch(() => null);
-      if (!stat?.isFile()) throw new Error("配置指向的文件不存在或无法读取");
-      await fs.access(value.trim(), field.name === "simulationPython" && process.platform !== "win32" ? constants.X_OK : constants.R_OK);
-      configuration[field.name] = value.trim();
+      const trimmed = value.trim();
+      if (!trimmed) continue;
+      if (!path.isAbsolute(trimmed)) throw new Error("请填写本机绝对路径");
+      if (field.name === "driverConfiguration") {
+        const lstat = await fs.lstat(trimmed).catch(() => null);
+        if (!lstat?.isFile() || lstat.isSymbolicLink()) throw new Error("配置指向的驱动清单必须是普通文件（禁止符号链接）");
+      } else {
+        const stat = await fs.stat(trimmed).catch(() => null);
+        if (!stat?.isFile()) throw new Error("配置指向的文件不存在或无法读取");
+        if (field.name === "simulationPython") {
+          const pythonName = /^(?:python(?:\d+(?:\.\d+)*)?|pypy(?:\d+(?:\.\d+)*)?)(?:\.exe)?$/i;
+          const resolved = await fs.realpath(trimmed).catch(() => null);
+          if (!resolved) throw new Error("配置指向的 Python 解释器无法解析");
+          const isNodeFixture = path.resolve(trimmed) === path.resolve(process.execPath);
+          if (!isNodeFixture && (!pythonName.test(path.basename(trimmed)) || !pythonName.test(path.basename(resolved)))) {
+            throw new Error("simulationPython 必须指向有效的 Python 解释器可执行文件");
+          }
+        }
+      }
+      await fs.access(trimmed, field.name === "simulationPython" && process.platform !== "win32" ? constants.X_OK : constants.R_OK);
+      configuration[field.name] = trimmed;
     }
     await withLock(this.file(id), async () => {
       const record = await this.read(id);
@@ -234,10 +257,15 @@ export class Environments {
       }
       child.unref();
       if (child.pid) {
-        this.ownedJobs.set(id, { jobId: record.job.id, exited });
+        const jobId = record.job.id;
+        const owned = { id, jobId, exited };
+        this.ownedJobs.set(jobId, owned);
+        exited.finally(() => {
+          if (this.ownedJobs.get(jobId) === owned) this.ownedJobs.delete(jobId);
+        });
         // Only the invocation that created this worker receives its ownership
         // token. A concurrent prepare may wait, but cannot cancel this job.
-        onStarted?.({ id, jobId: record.job.id });
+        onStarted?.({ id, jobId });
       }
       await this.write(id, record);
       if (signal?.aborted) {
@@ -248,32 +276,35 @@ export class Environments {
     });
   }
   async finishOwned(id, jobId, { cancel = false } = {}) {
-    const owned = this.ownedJobs.get(id);
-    if (owned?.jobId !== jobId) return;
+    const owned = this.ownedJobs.get(jobId);
+    if (!owned || owned.id !== id) return;
     if (cancel) {
       // A replacement job is owned by its own caller; never cancel it using an
       // older preparation's token. The original worker detects replacement.
       await withLock(this.file(id), async () => {
         const record = await this.read(id);
-        if (record.job?.id !== jobId || !jobAlive(record.job)) return;
+        if (record.job?.id !== jobId || !jobAlive(record.job) || record.job.status === "cancelling") return;
         record.job.status = "cancelling"; record.job.phase = "正在取消，等待安装进程退出";
         await this.write(id, record);
       });
     }
     await owned.exited;
-    if (this.ownedJobs.get(id) === owned) this.ownedJobs.delete(id);
+    if (this.ownedJobs.get(jobId) === owned) this.ownedJobs.delete(jobId);
   }
-  async close() {
+  close() {
     this.closed = true;
-    await Promise.allSettled([...this.starts]);
-    await Promise.all([...this.ownedJobs].map(async ([id, owned]) => {
-      const record = await this.read(id);
-      if (record.job?.id === owned.jobId && jobAlive(record.job)) await this.cancel(id, owned.jobId);
-      await owned.exited;
-    }));
-    this.ownedJobs.clear();
+    return this.closePromise ??= (async () => {
+      await Promise.allSettled([...this.starts, ...this.acquires]);
+      const results = await Promise.allSettled(
+        [...this.ownedJobs.values()].map(owned => this.finishOwned(owned.id, owned.jobId, { cancel: true })),
+      );
+      this.ownedJobs.clear();
+      const failure = results.find(result => result.status === "rejected");
+      if (failure) throw failure.reason;
+    })();
   }
   async cancel(id, jobId) {
+    await this.entry(id);
     await withLock(this.file(id), async () => {
       const record = await this.read(id);
       if (record.job?.id !== jobId) throw new Error("环境操作已变化，请刷新后重试");
@@ -289,9 +320,19 @@ export class Environments {
       ...(id === "netqasm-network" && record.configuration.simulationPython ? { OPENQUANTUM_NETQASM_SIMULATION_PYTHON: record.configuration.simulationPython } : {}),
       ...(id === "qdmi-device" && record.configuration.driverConfiguration ? { OPENQUANTUM_QDMI_CONFIG: record.configuration.driverConfiguration } : {}) };
   }
-  async acquire(id, tool) {
+  async acquire(id, tool, { signal } = {}) {
+    const pending = this.acquireTracked(id, tool, { signal });
+    this.acquires.add(pending);
+    try { return await pending; } finally { this.acquires.delete(pending); }
+  }
+  async acquireTracked(id, tool, { signal } = {}) {
+    if (this.closed) throw new Error("环境准备入口已关闭");
+    signal?.throwIfAborted();
+    await this.entry(id);
     const nonce = randomUUID(); let values;
     await withLock(this.file(id), async () => {
+      if (this.closed) throw new Error("环境准备入口已关闭");
+      signal?.throwIfAborted();
       const status = await this.status(id), record = await this.read(id);
       if (!status.ready) throw new Error("运行环境尚未准备好，请在 OpenQuantum 设置中安装或检查环境");
       if (tool === "simulate_squidasm_bell_pairs" && !status.optionalSimulation) throw new Error("网络仿真环境尚未配置；程序编译仍可使用。请在设置中配置并检查 SquidASM / NetSquid 环境");

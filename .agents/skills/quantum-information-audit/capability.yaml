@@ -75,23 +75,20 @@ modelRequirements:
 
 permissions:
   network:
-    mode: allowlist
-    destinations:
-      - pypi.org
-      - files.pythonhosted.org
+    mode: none
+    destinations: []
   filesystem:
     read:
       - package
       - workspace/input
       - workspace/results
     write:
-      - .openquantum/python-envs/quantum-information-audit
+      - temporary-compute-cache
       - workspace/results
   subprocess:
     allowed: true
     commands:
       - node
-      - uv
       - python
   cloudCompute:
     allowed: false

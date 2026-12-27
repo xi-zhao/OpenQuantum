@@ -212,6 +212,33 @@ async function restoreLock(root, target, entry) {
   await noLinks(target);
   const before = await statOrNull(target);
   if (!before) return;
+  if (entry.kind === "settings-lock" && before.isDirectory()) {
+    const entries = await readdir(target);
+    if (entries.length === 0) {
+      await rmdir(target).catch(error => { if (!["ENOENT", "ENOTEMPTY"].includes(error.code)) throw error; });
+      await syncDirectory(path.dirname(target));
+      return;
+    }
+    const ownedFiles = [];
+    for (const name of entries) {
+      const member = path.join(target, name);
+      const info = await statOrNull(member);
+      if (!info || !info.isFile()) throw new Error("Desktop writer lock is not a regular file; recovery remains pending");
+      const raw = await readFile(member, "utf8");
+      let owner;
+      try { owner = JSON.parse(raw); } catch { /* An incomplete lock cannot prove ownership. */ }
+      const owned = owner?.pid === entry.pid && typeof owner.nonce === "string" && /^[a-f0-9-]{36}$/.test(owner.nonce) && name === `owner-${owner.nonce}.json`;
+      if (!owned) throw new Error("Desktop writer lock belongs to another writer; recovery remains pending");
+      ownedFiles.push(member);
+    }
+    if (entry.pid !== process.pid && alive(entry.pid)) throw new Error("Desktop writer lock owner is still running; recovery remains pending");
+    for (const member of ownedFiles) {
+      await rm(member, { force: true });
+    }
+    await rmdir(target).catch(error => { if (!["ENOENT", "ENOTEMPTY"].includes(error.code)) throw error; });
+    await syncDirectory(path.dirname(target));
+    return;
+  }
   if (!before.isFile()) throw new Error("Desktop writer lock is not a regular file; recovery remains pending");
   const expected = await readFile(target, "utf8");
   let owned = expected === `${entry.pid}\n`;

@@ -8,6 +8,8 @@ import { inspectExternalEnvironment } from "../../../runtime/chatgpt/external/ch
 import { algorithmGroupArgs, algorithmModules } from "../../lib/algorithm-environment.mjs";
 
 export async function validateDriverConfiguration(file) {
+  const fileStat = await fs.lstat(file);
+  if (!fileStat.isFile() || fileStat.isSymbolicLink()) throw new Error("QDMI 驱动清单必须是普通文件（禁止符号链接）");
   const bytes = await fs.readFile(file);
   if (bytes.length > 65536) throw new Error("QDMI 驱动清单过大");
   let config;
@@ -19,8 +21,8 @@ export async function validateDriverConfiguration(file) {
   const paths = [file], markers = [{ path: file, sha256: digest(bytes) }];
   for (const entry of [config.driver, ...(config.deviceLibraries ?? []), ...(config.configuration ? [config.configuration] : [])]) {
     if (!entry || typeof entry.path !== "string" || !path.isAbsolute(entry.path) || !/^[a-f0-9]{64}$/.test(entry.sha256) || Object.keys(entry).some(key => !["path", "sha256"].includes(key))) throw new Error("QDMI 清单需要绝对文件路径和 SHA-256 摘要");
-    const stat = await fs.stat(entry.path);
-    if (!stat.isFile() || stat.size > 256 * 1024 * 1024 || digest(await fs.readFile(entry.path)) !== entry.sha256) throw new Error("QDMI 文件不存在、过大或摘要不一致，请重新审阅驱动配置");
+    const stat = await fs.lstat(entry.path);
+    if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 256 * 1024 * 1024 || digest(await fs.readFile(entry.path)) !== entry.sha256) throw new Error("QDMI 文件不存在、为符号链接、过大或摘要不一致，请重新审阅驱动配置");
     paths.push(entry.path);
     markers.push({ path: entry.path, sha256: entry.sha256 });
   }

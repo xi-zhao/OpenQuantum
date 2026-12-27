@@ -1,4 +1,4 @@
-import { cp, lstat, mkdir, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, lstat, mkdir, readFile, readdir, readlink, rm, symlink, writeFile } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import path from "node:path";
@@ -11,7 +11,7 @@ import { productUiOverlay } from "./product-ui-policy.mjs";
 import { migrateDesktopCredentials } from "./desktop-credential-migration.mjs";
 import { assertCompatibleHarnessHome } from "./harness-home-compatibility.mjs";
 import { migrateDesktopPreparation, planDesktopPreparation } from "./desktop-preparation-migration.mjs";
-import { desktopPreset, migrateDesktopPresetSchema } from "./desktop-profile-config.mjs";
+import { applySkillSuiteDir, desktopPreset, migrateDesktopPresetSchema } from "./desktop-profile-config.mjs";
 import { writeManagedHomeFiles, readManagedHomeState } from "./managed-home-files.mjs";
 import { desktopEnvironmentDefaults, persistDesktopCredentials } from "./desktop-environment.mjs";
 import { assertNoLinks, sha256 } from "./desktop-distribution.mjs";
@@ -19,7 +19,48 @@ import { desktopModelRoutes, desktopModelDefault, clearRemovedDesktopModelSelect
 import { DESKTOP_PROFILE_BUNDLE, DESKTOP_PROFILE_DIRECTORY, DESKTOP_PROFILE_PATCH, desktopHomePatchMigration, desktopProfileManifest } from "./desktop-profile-bundle.mjs";
 import { DESKTOP_EXTENSIONS as extensions, DESKTOP_EXTENSION_RECEIPT, planDesktopExtensions } from "./desktop-extension-preparation.mjs";
 
-export async function preflightDesktopHome({ harnessHome, projectRoot, sourceRoot = projectRoot, legacyHomeFiles = {}, preservedFiles = [] }) {
+async function preflightTree(directory) {
+  await assertNoLinks(directory);
+  for (const entry of await readdir(directory, { withFileTypes: true }).catch(error => { if (error.code === "ENOENT") return []; throw error; })) {
+    const filename = path.join(directory, entry.name);
+    await assertNoLinks(filename);
+    if (entry.isDirectory()) await preflightTree(filename);
+  }
+}
+
+async function writeTextIfChanged(target, content, { atomic = false, mode, dirMode } = {}) {
+  const existing = await readFile(target, "utf8").catch(error => {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  });
+  if (existing === content) {
+    if (mode === undefined || process.platform === "win32") return false;
+    const info = await lstat(target);
+    if ((info.mode & 0o777) === mode) return false;
+  }
+  if (atomic) {
+    await writeFileAtomic(target, content, {
+      ...(mode !== undefined ? { mode } : {}),
+      ...(dirMode !== undefined ? { dirMode } : {}),
+    });
+  } else {
+    await writeFile(target, content);
+  }
+  return true;
+}
+
+async function copyFileIfChanged(source, target) {
+  const expected = await readFile(source);
+  const existing = await readFile(target).catch(error => {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  });
+  if (existing && Buffer.compare(existing, expected) === 0) return false;
+  await cp(source, target);
+  return true;
+}
+
+export async function preflightDesktopHome({ harnessHome, projectRoot, sourceRoot = projectRoot, legacyHomeFiles = {}, preservedFiles = [], skillSuiteDir }) {
   await assertCompatibleHarnessHome(harnessHome);
   const activePatch = await readFile(path.join(harnessHome, "cordis.patch.yml")).catch(error => { if (error.code === "ENOENT") return null; throw error; });
   const sourcePatch = activePatch && await readFile(path.join(projectRoot, "runtime/openquantum/cordis.patch.yml"), "utf8").catch(error => { if (error.code === "ENOENT") return null; throw error; });
@@ -32,7 +73,7 @@ export async function preflightDesktopHome({ harnessHome, projectRoot, sourceRoo
   const patchMigration = await desktopHomePatchMigration(harnessHome, legacyHomeFiles);
   const presetRelative = "runtime/openquantum/agent-presets/openquantum/agent.cordis.yml";
   const presetRoot = preservedFiles.includes(presetRelative) ? projectRoot : sourceRoot;
-  const migration = await planDesktopPreparation(projectRoot, harnessHome, { legacyHomeFiles, sourceRoot, presetRoot });
+  const migration = await planDesktopPreparation(projectRoot, harnessHome, { legacyHomeFiles, sourceRoot, presetRoot, skillSuiteDir });
   const state = await readManagedHomeState(harnessHome, legacyHomeFiles);
   async function checkPreset(directory, relative) {
     for (const entry of await readdir(directory, { withFileTypes: true })) {
@@ -45,7 +86,7 @@ export async function preflightDesktopHome({ harnessHome, projectRoot, sourceRoo
         const content = await readFile(preservedFiles.includes(sourceRelative) ? path.join(projectRoot, sourceRelative) : source);
         const current = await readFile(path.join(harnessHome, target)).catch(error => { if (error.code === "ENOENT") return null; throw error; });
         if (entry.name === "agent.cordis.yml") {
-          desktopPreset(migrateDesktopPresetSchema(content.toString()), sourceRoot, process.execPath, { projectRoot, onDemand: relative.endsWith("/openquantum") });
+          desktopPreset(migrateDesktopPresetSchema(content.toString()), sourceRoot, process.execPath, { projectRoot, onDemand: relative.endsWith("/openquantum"), skillSuiteDir });
           if (!current && state.files?.[target]) throw new Error(`Desktop preset was intentionally removed; restore it before launching: ${target}`);
         }
         if (entry.name.endsWith(".mjs") && current && sha256(current) !== sha256(content) && sha256(current) !== state.files?.[target] && sha256(current) !== legacyHomeFiles[target]) {
@@ -60,30 +101,37 @@ export async function preflightDesktopHome({ harnessHome, projectRoot, sourceRoo
 
 /** The upstream runtime owns its Profile; OpenQuantum contributes dependencies and patches. */
 export async function prepareOpenQuantumHarnessHome({ harnessHome, projectRoot, profileName = "web", legacyHomeFiles = {}, transaction,
-  extensionSourceDigest, rebuildExtensions = false }) {
+  extensionSourceDigest, rebuildExtensions = false, skillSuiteDir }) {
   if (!/^[A-Za-z0-9_-]+$/.test(profileName)) throw new Error("Invalid Harness profile name");
   const desktop = profileName === "desktop";
   const profile = path.join(harnessHome, "profiles", profileName);
   const extensionRoot = desktop ? path.join(harnessHome, ".openquantum-extensions") : path.join(profile, "node_modules/@openquantum");
+  const receiptPath = desktop ? path.join(harnessHome, DESKTOP_EXTENSION_RECEIPT) : path.join(profile, DESKTOP_EXTENSION_RECEIPT);
+  const acpExtensions = desktop ? null : path.join(harnessHome, "profiles/acp/node_modules/@openquantum");
+
+  // Phase 1 (must check on every boot): symlink preflight, Home compatibility,
+  // edited-preset protection, and deterministic extension readiness planning.
   if (desktop) {
     // Preflight every owned destination before any locator, extension or pnpm
     // write. Profile dependency links themselves remain owned by upstream.
     for (const filename of [path.join(projectRoot, ".openquantum/runtime.json"),
-      ...["settings.yaml", ".credentials.yaml", DESKTOP_EXTENSION_RECEIPT].map(name => path.join(harnessHome, name)),
+      ...["settings.yaml", ".credentials.yaml"].map(name => path.join(harnessHome, name)),
+      receiptPath,
       ...[harnessHome, extensionRoot].flatMap(directory => [path.join(directory, "project-root.mjs"), path.join(directory, "openquantum-project.json")]),
       ...["package.json", "cordis.yml", "cordis.patch.yml", "pnpm-workspace.yaml", "pnpm-lock.yaml", "node_modules"].map(name => path.join(profile, name)),
     ]) await assertNoLinks(filename);
-    async function preflightTree(directory) {
-      await assertNoLinks(directory);
-      for (const entry of await readdir(directory, { withFileTypes: true }).catch(error => { if (error.code === "ENOENT") return []; throw error; })) {
-        const filename = path.join(directory, entry.name);
-        await assertNoLinks(filename);
-        if (entry.isDirectory()) await preflightTree(filename);
-      }
-    }
     await preflightTree(extensionRoot);
   }
   await assertCompatibleHarnessHome(harnessHome);
+  if (!desktop) {
+    await assertNoLinks(receiptPath);
+    for (const directory of [harnessHome, extensionRoot, acpExtensions]) {
+      await assertNoLinks(path.join(directory, "project-root.mjs"));
+      await assertNoLinks(path.join(directory, "openquantum-project.json"));
+    }
+    await preflightTree(extensionRoot);
+    await preflightTree(acpExtensions);
+  }
   if (!desktop) {
     const relative = ".agent-presets/openquantum/agent.cordis.yml";
     const active = await readFile(path.join(harnessHome, relative), "utf8").catch(error => { if (error.code === "ENOENT") return null; throw error; });
@@ -100,12 +148,24 @@ export async function prepareOpenQuantumHarnessHome({ harnessHome, projectRoot, 
     healProfilesModuleFallback(path.join(projectRoot, "package.json"), harnessHome);
   }
   let migration = new Map();
-  let extensionPlan;
   if (desktop) {
-    const planned = await preflightDesktopHome({ harnessHome, projectRoot, legacyHomeFiles });
+    const planned = await preflightDesktopHome({ harnessHome, projectRoot, legacyHomeFiles, skillSuiteDir });
     legacyHomeFiles = planned.legacyHomeFiles;
     migration = planned.patchMigration;
-    extensionPlan = await planDesktopExtensions({ harnessHome, projectRoot, sourceDigest: extensionSourceDigest, force: rebuildExtensions });
+  }
+  const extraOutputs = desktop ? [] : [{ label: "acp", root: acpExtensions, names: [extensions.executionBoundary[1]] }];
+  const extensionPlan = await planDesktopExtensions({
+    harnessHome,
+    projectRoot,
+    profileName,
+    extensionRoot,
+    receiptPath,
+    extraOutputs,
+    sourceDigest: extensionSourceDigest,
+    force: rebuildExtensions,
+  });
+
+  if (desktop) {
     if (transaction) {
       for (const relative of ["settings.yaml", ".credentials.yaml", ".openquantum-credential-migration.json", ".openquantum-home.json", "cordis.patch.yml", "project-root.mjs", "openquantum-project.json", "profiles/model-routes.cordis.yml",
         ...["package.json", "cordis.yml", "cordis.patch.yml", "pnpm-workspace.yaml", "pnpm-lock.yaml"].map(name => `profiles/desktop/${name}`)]) await transaction.capture(path.join(harnessHome, relative));
@@ -129,38 +189,51 @@ export async function prepareOpenQuantumHarnessHome({ harnessHome, projectRoot, 
       for (const relative of migration.keys()) await transaction.capture(path.join(harnessHome, relative));
     }
     credentialMigration = await migrateDesktopCredentials(harnessHome);
-    await migrateDesktopPreparation(projectRoot, harnessHome, { legacyHomeFiles });
+    await migrateDesktopPreparation(projectRoot, harnessHome, { legacyHomeFiles, skillSuiteDir });
   }
-  const result = { preservedFiles: [], reusedExtensions: extensionPlan?.reused ?? false };
+
+  const result = { preservedFiles: [], reusedExtensions: extensionPlan.reused };
   const marker = JSON.stringify({ projectRoot: path.resolve(projectRoot), nodeExecutable: process.execPath });
   await mkdir(path.join(projectRoot, ".openquantum"), { recursive: true });
-  await writeFileAtomic(path.join(projectRoot, ".openquantum/runtime.json"), marker, { mode: 0o600, dirMode: 0o700 });
+  await writeTextIfChanged(path.join(projectRoot, ".openquantum/runtime.json"), marker, { atomic: true, mode: 0o600, dirMode: 0o700 });
   // This module is a deployment locator, not a runtime or lifecycle hook.
   for (const directory of [harnessHome, extensionRoot]) {
     await mkdir(directory, { recursive: true });
-    await cp(path.join(projectRoot, "runtime/openquantum/project-root.mjs"), path.join(directory, "project-root.mjs"));
-    await writeFile(path.join(directory, "openquantum-project.json"), marker);
+    await copyFileIfChanged(path.join(projectRoot, "runtime/openquantum/project-root.mjs"), path.join(directory, "project-root.mjs"));
+    await writeTextIfChanged(path.join(directory, "openquantum-project.json"), marker);
   }
   for (const [role, [, name]] of Object.entries(extensions)) result[`${role}Target`] = path.join(extensionRoot, name);
+
+  // Phase 2 (skippable materialization): copy extension packages and rebuild
+  // browser clients only when the deterministic readiness receipt did not match.
+  let builtSourceInputs = [];
   if (!result.reusedExtensions) {
-    await extensionPlan?.invalidate();
+    await extensionPlan.invalidate();
     for (const [source, name] of Object.values(extensions)) {
-      await cp(path.join(projectRoot, source), path.join(extensionRoot, name), { recursive: true, force: true });
+      const target = path.join(extensionRoot, name);
+      await rm(target, { recursive: true, force: true });
+      await cp(path.join(projectRoot, source), target, { recursive: true, force: true });
     }
-    await buildLearningClient(projectRoot, path.join(result.learningTarget, "client.js"));
-    await buildLocaleClient(projectRoot, path.join(result.localesTarget, "client.js"));
-    await buildCapabilityClient(projectRoot, path.join(result.capabilitiesTarget, "client.js"));
+    const builds = await Promise.all([
+      buildLearningClient(projectRoot, path.join(result.learningTarget, "client.js")),
+      buildLocaleClient(projectRoot, path.join(result.localesTarget, "client.js")),
+      buildCapabilityClient(projectRoot, path.join(result.capabilitiesTarget, "client.js")),
+    ]);
+    builtSourceInputs = builds.flatMap(build => build?.inputs ?? []);
   }
   if (!desktop) {
     // The deployment guard also belongs to ACP. Its profile cannot resolve
     // packages installed only in the sibling Web profile.
-    const acpExtensions = path.join(harnessHome, "profiles/acp/node_modules/@openquantum");
     await mkdir(acpExtensions, { recursive: true });
     for (const filename of ["project-root.mjs", "openquantum-project.json"]) {
-      await cp(path.join(extensionRoot, filename), path.join(acpExtensions, filename));
+      await copyFileIfChanged(path.join(extensionRoot, filename), path.join(acpExtensions, filename));
     }
-    const [source, name] = extensions.executionBoundary;
-    await cp(path.join(projectRoot, source), path.join(acpExtensions, name), { recursive: true, force: true });
+    if (!result.reusedExtensions) {
+      const [source, name] = extensions.executionBoundary;
+      const target = path.join(acpExtensions, name);
+      await rm(target, { recursive: true, force: true });
+      await cp(path.join(projectRoot, source), target, { recursive: true, force: true });
+    }
   }
 
   if (desktop) {
@@ -168,7 +241,7 @@ export async function prepareOpenQuantumHarnessHome({ harnessHome, projectRoot, 
     const bundleDirectory = path.join(harnessHome, DESKTOP_PROFILE_DIRECTORY);
     const { version } = JSON.parse(await readFile(path.join(projectRoot, "package.json"), "utf8"));
     await mkdir(bundleDirectory, { recursive: true });
-    await writeFile(path.join(bundleDirectory, "package.json"), JSON.stringify({
+    await writeTextIfChanged(path.join(bundleDirectory, "package.json"), JSON.stringify({
       name: DESKTOP_PROFILE_BUNDLE, version, private: true, type: "module", dsh: { bundle: { patch: "./cordis.patch.yml" } },
     }, null, 2));
     initProfile(profile, PROFILE_TEMPLATES.web);
@@ -189,7 +262,7 @@ export async function prepareOpenQuantumHarnessHome({ harnessHome, projectRoot, 
       });
     }
     const currentManifest = JSON.parse(await readFile(path.join(profile, "package.json"), "utf8"));
-    await writeFile(path.join(profile, "package.json"), JSON.stringify(desktopProfileManifest(currentManifest), null, 2) + "\n");
+    await writeTextIfChanged(path.join(profile, "package.json"), JSON.stringify(desktopProfileManifest(currentManifest), null, 2) + "\n");
   }
 
   const deploymentPatch = await readFile(path.join(projectRoot, "runtime/openquantum/cordis.patch.yml"), "utf8");
@@ -222,8 +295,12 @@ export async function prepareOpenQuantumHarnessHome({ harnessHome, projectRoot, 
       else if (entry.isFile()) {
         let content = await readFile(filename);
         if (desktop && entry.name === "agent.cordis.yml" && relative.endsWith("/openquantum")) {
-          content = Buffer.from(desktopPreset(migrateDesktopPresetSchema(content.toString()), projectRoot, process.execPath, { onDemand: true }));
-        } else if (desktop && entry.name === "agent.cordis.yml") content = Buffer.from(desktopPreset(migrateDesktopPresetSchema(content.toString()), projectRoot, process.execPath, { onDemand: false }));
+          content = Buffer.from(desktopPreset(migrateDesktopPresetSchema(content.toString()), projectRoot, process.execPath, { onDemand: true, skillSuiteDir }));
+        } else if (desktop && entry.name === "agent.cordis.yml") {
+          content = Buffer.from(desktopPreset(migrateDesktopPresetSchema(content.toString()), projectRoot, process.execPath, { onDemand: false, skillSuiteDir }));
+        } else if (!desktop && entry.name === "agent.cordis.yml" && relative.endsWith("/openquantum") && skillSuiteDir) {
+          content = Buffer.from(applySkillSuiteDir(content.toString(), projectRoot, skillSuiteDir));
+        }
         files.set(target, content);
       }
     }
@@ -247,12 +324,15 @@ export async function prepareOpenQuantumHarnessHome({ harnessHome, projectRoot, 
   }
   const presetTarget = path.join(harnessHome, ".agent-presets/openquantum");
   const presetNodeModulesTarget = path.join(presetTarget, "node_modules");
+  const expectedNodeModules = path.join(projectRoot, "node_modules");
   const existing = await lstat(presetNodeModulesTarget).catch(() => null);
   if (existing && !existing.isSymbolicLink()) throw new Error("Refusing to replace unmanaged preset node_modules");
-  if (existing) await rm(presetNodeModulesTarget);
-  await symlink(path.join(projectRoot, "node_modules"), presetNodeModulesTarget, process.platform === "win32" ? "junction" : "dir");
-  await extensionPlan?.complete();
-  return { ...result, credentialMigration, presetTarget, presetNodeModulesTarget,
+  if (!existing || await readlink(presetNodeModulesTarget) !== expectedNodeModules) {
+    if (existing) await rm(presetNodeModulesTarget);
+    await symlink(expectedNodeModules, presetNodeModulesTarget, process.platform === "win32" ? "junction" : "dir");
+  }
+  await extensionPlan.complete({ sourceInputs: builtSourceInputs });
+  return { ...result, extensionReceiptPath: extensionPlan.receiptPath, credentialMigration, presetTarget, presetNodeModulesTarget,
     modelRoutesTarget: path.join(harnessHome, "profiles/model-routes.cordis.yml"),
     patchTarget: path.join(harnessHome, patchRelative),
     learningPresetTarget: path.join(harnessHome, ".agent-presets/quantum-learning"),

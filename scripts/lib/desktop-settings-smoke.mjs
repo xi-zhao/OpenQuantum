@@ -1,14 +1,12 @@
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 
-/** Exercise the shipped settings iframe with Chromium input, not synthetic DOM wheel events. */
-export async function verifyDesktopSettingsScrolling(port) {
-  const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(3_000) })).json();
-  const target = targets.find(entry => entry.type === "page" && /^https?:/.test(entry.url));
-  assert.ok(target, "Desktop renderer must be available");
-  const socket = new WebSocket(target.webSocketDebuggerUrl);
+export function createCdpClient(socket, { timeoutMs = 15_000 } = {}) {
   const pending = new Map();
   let nextId = 0;
+  let closedError = null;
+  const openState = socket.OPEN ?? WebSocket.OPEN;
+  const connectingState = socket.CONNECTING ?? WebSocket.CONNECTING;
   socket.addEventListener("message", event => {
     const message = JSON.parse(event.data), request = pending.get(message.id);
     if (!request) return;
@@ -16,16 +14,44 @@ export async function verifyDesktopSettingsScrolling(port) {
     if (message.error || message.result?.exceptionDetails) request.reject(new Error(JSON.stringify(message.error || message.result.exceptionDetails)));
     else request.resolve(message.result);
   });
-  const fail = () => {
-    for (const request of pending.values()) { clearTimeout(request.timer); request.reject(new Error("Desktop renderer disconnected")); }
-    pending.clear();
+  const fail = (error = new Error("Desktop renderer disconnected")) => {
+    closedError ??= error instanceof Error ? error : new Error("Desktop renderer disconnected");
+    for (const [id, request] of pending) {
+      clearTimeout(request.timer);
+      pending.delete(id);
+      request.reject(closedError);
+    }
   };
-  socket.addEventListener("error", fail); socket.addEventListener("close", fail);
-  const command = (method, params = {}) => new Promise((resolve, reject) => {
-    const id = ++nextId;
-    const timer = setTimeout(() => { pending.delete(id); reject(new Error(`Desktop settings probe timed out: ${method}`)); }, 15_000);
-    pending.set(id, { resolve, reject, timer }); socket.send(JSON.stringify({ id, method, params }));
-  });
+  socket.addEventListener("error", () => fail());
+  socket.addEventListener("close", () => fail());
+  const command = (method, params = {}) => {
+    if (closedError) return Promise.reject(closedError);
+    if (socket.readyState !== openState) {
+      if (socket.readyState === connectingState) return Promise.reject(new Error("Desktop renderer is not connected"));
+      fail();
+      return Promise.reject(closedError);
+    }
+    return new Promise((resolve, reject) => {
+      const id = ++nextId;
+      const timer = setTimeout(() => { pending.delete(id); reject(new Error(`Desktop settings probe timed out: ${method}`)); }, timeoutMs);
+      pending.set(id, { resolve, reject, timer });
+      try {
+        socket.send(JSON.stringify({ id, method, params }));
+      } catch (error) {
+        fail(error);
+      }
+    });
+  };
+  return { command, fail, pending };
+}
+
+/** Exercise the shipped settings iframe with Chromium input, not synthetic DOM wheel events. */
+export async function verifyDesktopSettingsScrolling(port) {
+  const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(3_000) })).json();
+  const target = targets.find(entry => entry.type === "page" && /^https?:/.test(entry.url));
+  assert.ok(target, "Desktop renderer must be available");
+  const socket = new WebSocket(target.webSocketDebuggerUrl);
+  const { command, fail } = createCdpClient(socket);
   const evaluate = async expression => (await command("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })).result?.value;
   const inside = expression => evaluate(`(() => { const frame = document.querySelector("iframe.oq-plugin-settings"); const doc = frame.contentDocument; return (${expression}); })()`);
   async function waitFor(expression, message = "Desktop settings did not finish rendering") {
@@ -53,9 +79,12 @@ export async function verifyDesktopSettingsScrolling(port) {
     });
     await command("Page.bringToFront");
     await evaluate('document.querySelector(".oq-settings-trigger").click()');
-    await waitFor('Boolean(document.querySelector(".oq-settings-nav"))');
-    await evaluate('[...document.querySelectorAll(".oq-settings-nav button")].find(button => button.textContent === "OpenQuantum").click()');
+    await waitFor('Boolean(document.querySelector(\'.oq-settings-nav button[data-section="openquantum-capabilities"]\'))');
+    await evaluate('document.querySelector(\'.oq-settings-nav button[data-section="openquantum-capabilities"]\').click()');
     await waitFor('document.querySelector("iframe.oq-plugin-settings")?.contentDocument?.querySelector("#content")?.getAttribute("aria-busy") === "false"');
+    const doctor = await inside(`fetch("/openquantum/api/oq-doctor", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "snapshot" }) }).then(async r => ({ status: r.status, body: await r.json() }))`);
+    assert.equal(doctor.status, 200, "Installed Desktop /openquantum/api/oq-doctor must succeed");
+    assert.ok(doctor.body?.catalog?.capabilitiesCount > 0 && doctor.body?.catalog?.bundledEnvsCount > 0, `Installed Desktop doctor must resolve bundled Skill Suite catalog: ${JSON.stringify(doctor.body)}`);
     const results = [];
     for (const size of [{ width: 1280, height: 808 }, { width: 1000, height: 540 }, { width: 600, height: 700 }]) {
       await command("Emulation.setDeviceMetricsOverride", { ...size, deviceScaleFactor: 1, mobile: false });
