@@ -36,6 +36,7 @@ if (caseGroup && switches.length === panels.length && panels.length > 1) {
 }
 
 // Copy buttons are progressive: without script or clipboard access the text stays selectable.
+const copyTimers = new WeakMap();
 for (const button of document.querySelectorAll("[data-copy]")) {
   const source = document.getElementById(button.dataset.copy);
   if (!source) continue;
@@ -55,7 +56,14 @@ for (const button of document.querySelectorAll("[data-copy]")) {
     button.dataset.state = copied ? "done" : "selected";
     button.textContent = copied ? copyDoneLabel : copySelectLabel;
     if (status) status.textContent = button.textContent;
-    setTimeout(() => { button.textContent = label; delete button.dataset.state; }, 2400);
+    const previous = copyTimers.get(button);
+    if (previous !== undefined) clearTimeout(previous);
+    const timer = setTimeout(() => {
+      if (copyTimers.get(button) === timer) copyTimers.delete(button);
+      button.textContent = label;
+      delete button.dataset.state;
+    }, 2400);
+    copyTimers.set(button, timer);
   });
 }
 
@@ -79,6 +87,7 @@ function move(element, frames, options) {
   animation.finished.then(() => moving.delete(animation)).catch(() => moving.delete(animation));
 }
 
+let observer = null;
 if (!reduceMotion.matches && "IntersectionObserver" in window) {
   const entranceTargets = document.querySelectorAll(
     ".hero h1, .hero-description, .hero-actions, .hero-note, .hero-next, " +
@@ -88,7 +97,7 @@ if (!reduceMotion.matches && "IntersectionObserver" in window) {
     ".workspace-heading > *, .workspace-story > div, .workspace-panel figure, " +
     ".community > h2, .community-copy > *, .start-field > h2, .install-card, .footer-top, .footer-wordmark"
   );
-  const observer = new IntersectionObserver((entries) => {
+  observer = new IntersectionObserver((entries) => {
     let order = 0;
     for (const entry of entries) {
       if (!entry.isIntersecting) continue;
@@ -96,7 +105,7 @@ if (!reduceMotion.matches && "IntersectionObserver" in window) {
         { opacity: .15, transform: "translateY(24px)" },
         { opacity: 1, transform: "translateY(0)" },
       ], { duration: 760, delay: Math.min(order++, 2) * 70, easing: "cubic-bezier(.22, 1, .36, 1)" });
-      observer.unobserve(entry.target);
+      observer?.unobserve(entry.target);
     }
   }, { threshold: .08 });
   entranceTargets.forEach((element) => observer.observe(element));
@@ -122,6 +131,8 @@ if (!reduceMotion.matches && "IntersectionObserver" in window) {
 
 reduceMotion.addEventListener("change", (event) => {
   if (!event.matches) return;
+  observer?.disconnect();
+  observer = null;
   for (const animation of moving) animation.cancel();
   const field = document.querySelector(".hero-field");
   if (field) field.style.transform = "";

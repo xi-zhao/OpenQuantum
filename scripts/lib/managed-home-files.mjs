@@ -33,7 +33,7 @@ export async function writeManagedHomeFiles(home, files, legacyFiles = {}) {
       next.files[relative] = hash;
       continue;
     }
-    if ((current && ![previous.files[relative], legacyFiles[relative]].includes(sha256(current))) || (!current && previous.files[relative])) {
+    if ((current && ![previous.files[relative], previous.defaults?.[relative], legacyFiles[relative]].includes(sha256(current))) || (!current && previous.files[relative])) {
       preserved.push(relative);
       const review = path.join(home, ".openquantum-defaults", hash, relative);
       await assertNoLinks(review);

@@ -106,8 +106,8 @@ export async function createDesktopApplication({ root, directory, credentials: p
     }); },
     execute(name, args, exec, { authorize } = {}) { return track(async () => {
       const owner = await owned(exec.agent);
-      authorize?.();
-      return owner.settings.callBuiltin(name, args, AbortSignal.any([lifetime.signal, owner.controller.signal, exec.signal]), { cwd: exec.agent.session?.header?.cwd ?? root });
+      if (await authorize?.() === false) throw new Error("当前聊天权限已变化，请重新调用此 Tool 以确认执行。");
+      return owner.settings.callBuiltin(name, args, AbortSignal.any([lifetime.signal, owner.controller.signal, exec.signal]), { cwd: exec.agent.session?.header?.cwd ?? root, authorize });
     }); },
     request(input) { return track(async () => {
       if (input.action === "snapshot") return settings.snapshot();

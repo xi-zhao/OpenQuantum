@@ -62,17 +62,33 @@ async function migrateBrowserLibrary() {
   });
 }
 
+function readImportedIds(): Set<string> {
+  return new Set<string>(JSON.parse(localStorage.getItem(importedKey) || '[]'));
+}
+
+function recordImportedId(id: string) {
+  const imported = readImportedIds();
+  imported.add(id);
+  localStorage.setItem(importedKey, JSON.stringify([...imported]));
+}
+
+async function syncBrowserAndHarnessLibrary() {
+  await migrateBrowserLibrary();
+  const courses = await request<Course[]>('library');
+  for (const course of courses) {
+    if (readImportedIds().has(course.id)) continue; // Respect deletion from the original course library.
+    await importCourse(course);
+    recordImportedId(course.id);
+  }
+}
+
 export function syncQuantumLibrary() {
   if (!OPENQUANTUM_EMBED || window.parent === window) return Promise.resolve();
   return syncing ??= (async () => {
-    await navigator.locks.request('openquantum-library-migration', migrateBrowserLibrary);
-    const courses = await request<Course[]>('library');
-    const imported = new Set<string>(JSON.parse(localStorage.getItem(importedKey) || '[]'));
-    for (const course of courses) {
-      if (imported.has(course.id)) continue; // Respect deletion from the original course library.
-      await importCourse(course);
-      imported.add(course.id);
-      localStorage.setItem(importedKey, JSON.stringify([...imported]));
+    if (typeof navigator !== 'undefined' && navigator.locks?.request) {
+      await navigator.locks.request('openquantum-library-migration', syncBrowserAndHarnessLibrary);
+    } else {
+      await syncBrowserAndHarnessLibrary();
     }
   })().finally(() => { syncing = undefined; });
 }

@@ -19,7 +19,7 @@ function credentialPage(renderField) {
   history.replaceState(null, "", location.pathname);
   const status = document.querySelector("#status"), form = document.querySelector("form");
   const inputs = new Map(), removals = new Map();
-  let service = false, ready = false, submitting = false;
+  let service = false, canRemove = true, ready = false, submitting = false;
   async function post(route, input) {
     const response = await fetch(route, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nonce, ...input }) });
     const data = await response.json();
@@ -36,7 +36,7 @@ function credentialPage(renderField) {
       const remove = [...removals].filter(([, input]) => input.checked).map(([name]) => name);
       if (action === "set" && !Object.keys(values).length && !remove.length) {
         status.textContent = "没有修改配置。填写新值或勾选移除后再保存。";
-        form.querySelectorAll("button").forEach(button => button.disabled = false);
+        form.querySelectorAll("button").forEach(button => button.disabled = button.id === "remove" && !canRemove);
         return;
       }
       const data = await post("/credential", { action, ...(service ? { values, remove } : { value: values.token }) });
@@ -57,6 +57,7 @@ function credentialPage(renderField) {
   post("/credential-info", {}).then(data => {
     document.querySelector("#connection").textContent = data.connection;
     service = data.service === true;
+    canRemove = data.canRemove !== false;
     for (const field of data.fields ?? [{ name: "token", title: "Token", secret: true }]) {
       const card = renderField(h, { id: "credential-" + field.name, title: field.title, reference: field.name,
         configured: field.configured, secret: field.secret, description: field.description, documentationUrl: field.documentationUrl,
@@ -73,9 +74,8 @@ function credentialPage(renderField) {
       }
     }
     ready = true;
-    form.querySelectorAll("button").forEach(button => button.disabled = false);
-    document.querySelector("#remove").disabled = data.canRemove === false;
-    status.textContent = data.canRemove === false ? "服务已启用。可更新凭据；请先关闭服务，再移除凭据。" : "保存只更新配置，不验证账户、不提交任务。";
+    form.querySelectorAll("button").forEach(button => button.disabled = button.id === "remove" && !canRemove);
+    status.textContent = !canRemove ? "服务已启用。可更新凭据；请先关闭服务，再移除凭据。" : "保存只更新配置，不验证账户、不提交任务。";
   }).catch(error => status.textContent = error.message);
 }
 export const credentialJs = `(${credentialPage.toString()})(${credentialField.toString()});`;

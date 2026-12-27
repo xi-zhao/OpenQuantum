@@ -296,3 +296,56 @@ test("classroom retry and disposal wait for worker close after database disposal
   await shutdown;
   assert.equal(disposed, true);
 });
+
+test("dispose() racing with waitForLearningUi resolution never publishes or returns a live descriptor", { timeout: 5000 }, async (t) => {
+  const fixture = serviceFixture();
+  const { createLearningUiService } = await loadService(fixture);
+  const service = createLearningUiService("/virtual-classroom-fixture", { llm: {}, selection: {} });
+  t.after(async () => {
+    for (const worker of fixture.workers) closeWorker(worker);
+    await service.dispose();
+    delete globalThis[fixtureKey];
+  });
+
+  const opening = service.open("http://localhost:3000");
+  await until(() => fixture.pendingReadiness.length === 1);
+
+  // Resolve readiness and invoke dispose() synchronously in the same turn before
+  // open()'s continuation after `await waitForLearningUi(...)` executes.
+  fixture.pendingReadiness[0].resolve();
+  const disposing = service.dispose();
+  closeWorker(fixture.workers[0], 0);
+
+  await assert.rejects(opening, /课堂服务已停止/);
+  await disposing;
+  assert.equal(fixture.disposedDatabases, 1);
+  assert.deepEqual(await service.status("http://localhost:3000"), { state: "unavailable" });
+});
+
+test("dispose() during pre-database preparation aborts before creating a Postgres instance", { timeout: 5000 }, async (t) => {
+  const fixture = serviceFixture();
+  const prepGate = deferred();
+  const baseReadFile = fixture.readFile;
+  let reads = 0;
+  fixture.readFile = async (file) => {
+    const content = await baseReadFile(file);
+    if (++reads === 1) await prepGate.promise;
+    return content;
+  };
+  const { createLearningUiService } = await loadService(fixture);
+  const service = createLearningUiService("/virtual-classroom-fixture", { llm: {}, selection: {} });
+  t.after(async () => {
+    await service.dispose();
+    delete globalThis[fixtureKey];
+  });
+
+  const opening = service.open("http://localhost:3000");
+  await until(() => reads === 1);
+  const disposing = service.dispose();
+  prepGate.resolve();
+
+  await assert.rejects(opening, /课堂服务已停止/);
+  await disposing;
+  assert.equal(fixture.databases, 0, "stopped service must not launch Postgres after preparation");
+  assert.equal(fixture.workers.length, 0);
+});

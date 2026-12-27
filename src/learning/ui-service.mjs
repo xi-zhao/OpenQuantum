@@ -152,7 +152,8 @@ export function createLearningUiService(root, { port = Number(process.env.OPENQU
       starting = (async () => {
         if (descriptor && child?.exitCode === null) {
           const current = descriptor;
-          if ((await status(parentOrigin)).state === "ready" && descriptor === current) return current;
+          const currentStatus = await status(parentOrigin);
+          if (!stopped && currentStatus.state === "ready" && descriptor === current) return current;
           // Only this explicit open action replaces an unresponsive instance.
           descriptor = undefined;
           stopApp();
@@ -164,6 +165,7 @@ export function createLearningUiService(root, { port = Number(process.env.OPENQU
         instance = randomUUID();
         await mkdir(path.join(root, ".openquantum/learning"), { recursive: true });
         await prepareLearningData(root, directory);
+        if (stopped) throw new TypeError("课堂服务已停止。");
         if (!llm || !selection) throw new TypeError("课堂模型连接未装配，请重启 OpenQuantum。");
         const owned = { database: await createLearningDatabase(root) };
         services = owned;
@@ -228,6 +230,11 @@ export function createLearningUiService(root, { port = Number(process.env.OPENQU
         });
         try {
           await waitForLearningUi({ url: `http://127.0.0.1:${port}/api/openquantum/status`, instance, revision: OPENMAIC_REVISION, signal: readiness.signal, observe });
+          if (stopped || readiness.signal.aborted) {
+            stopApp(appProcess);
+            await closeServices(owned);
+            throw stopped ? new TypeError("课堂服务已停止。") : (readiness.signal.reason ?? new TypeError("课堂服务已停止。"));
+          }
           descriptor = { ...origins, url: `${origins.origin}/`, version: "1.0.1" };
           return descriptor;
         } finally { if (startup === readiness) startup = undefined; }

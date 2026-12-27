@@ -246,6 +246,12 @@ globalThis.__ModuleLoader__.load({
       });
     }
 
+    function useMutableRef(initial) {
+      if (typeof React.useRef === "function") return React.useRef(initial);
+      const [ref] = React.useState({ current: initial });
+      return ref;
+    }
+
     function CapabilitySettingsSection({ credentialOperations, loopback }) {
       const [snapshot, setSnapshot] = React.useState(null);
       const [readiness, setReadiness] = React.useState(null);
@@ -262,34 +268,54 @@ globalThis.__ModuleLoader__.load({
       const [enabledFilter, setEnabledFilter] = React.useState("all");
       const [expandedGroups, setExpandedGroups] = React.useState({});
 
+      const mountedRef = useMutableRef(true);
+      const credGenRef = useMutableRef(0);
+      const snapshotLoadedRef = useMutableRef(snapshot !== null);
+      if (snapshot !== null) snapshotLoadedRef.current = true;
+
+      React.useEffect(() => {
+        mountedRef.current = true;
+        return () => {
+          mountedRef.current = false;
+          credGenRef.current += 1;
+        };
+      }, []);
+
       const loadCredentials = React.useCallback(async (nextSnapshot) => {
+        const gen = ++credGenRef.current;
         const refs = nextSnapshot.mcpCredentials.map((item) => item.ref);
         if (refs.length === 0) {
-          setCredentials({});
+          if (mountedRef.current && credGenRef.current === gen) setCredentials({});
           return;
         }
-        setCredentials(await credentialOperations.describe(refs));
+        const nextCredentials = await credentialOperations.describe(refs);
+        if (mountedRef.current && credGenRef.current === gen) setCredentials(nextCredentials);
       }, [credentialOperations]);
 
       const reload = React.useCallback(async () => {
         const next = await projectRequest({ action: "snapshot" });
+        if (!mountedRef.current) return;
+        snapshotLoadedRef.current = true;
         setSnapshot(next);
         await loadCredentials(next);
       }, [loadCredentials]);
 
       React.useEffect(() => {
-        if (tab === "runtime" || snapshot !== null) return undefined;
+        if (tab === "runtime" || snapshotLoadedRef.current) return undefined;
         let current = true;
         setError(null);
-        projectRequest({ action: "snapshot" }).then(async (next) => {
+        projectRequest({ action: "snapshot" }).then((next) => {
           if (!current) return;
+          snapshotLoadedRef.current = true;
           setSnapshot(next);
-          await loadCredentials(next);
-        }).catch((caught) => {
+          return loadCredentials(next).catch((caught) => {
+            if (mountedRef.current) setError(caught instanceof Error ? caught.message : t("能力目录加载失败"));
+          });
+        }, (caught) => {
           if (current) setError(caught instanceof Error ? caught.message : t("能力目录加载失败"));
         });
         return () => { current = false; };
-      }, [loadCredentials, snapshot, tab]);
+      }, [loadCredentials, tab]);
 
       const refreshReadiness = React.useCallback(async () => {
         setReadinessBusy(true);
@@ -311,17 +337,19 @@ globalThis.__ModuleLoader__.load({
         setNotice(null);
         try {
           const next = await projectRequest(command);
+          if (!mountedRef.current) return;
+          snapshotLoadedRef.current = true;
           setSnapshot(next);
           await loadCredentials(next);
-          setNotice(success);
+          if (mountedRef.current) setNotice(success);
         } catch (caught) {
           if (caught?.projectSaved) {
             // Keep the reconciliation message even if refreshing also fails.
             try { await reload(); } catch { /* The next explicit refresh can retry. */ }
           }
-          setError(caught instanceof Error ? caught.message : t("能力设置保存失败"));
+          if (mountedRef.current) setError(caught instanceof Error ? caught.message : t("能力设置保存失败"));
         } finally {
-          setBusy(null);
+          if (mountedRef.current) setBusy(null);
         }
       };
 

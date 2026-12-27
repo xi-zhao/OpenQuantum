@@ -288,3 +288,43 @@ test("Desktop MCP projection reports concurrent Home edits and recovers after re
   await (await desktopPresetProjection(root, home))();
   assert.equal(await readFile(path.join(home, relative), "utf8"), rendered);
 });
+
+test("reconciling .openquantum-defaults allows subsequent Desktop projection edits without false conflict", async t => {
+  const { desktopPresetProjection, DesktopPresetConflictError } = await import("../src/settings/server/desktop-preset.mjs");
+  const root = await mkdtemp(path.join(await realpath(tmpdir()), "oq-preset-reconcile-next-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const home = path.join(root, "home");
+  const relative = ".agent-presets/openquantum/agent.cordis.yml";
+  const source = path.join(root, "runtime/openquantum/agent-presets/openquantum/agent.cordis.yml");
+  const v0 = "- id: example\n  disabled: false\n";
+  const v1 = "- id: example\n  disabled: true\n";
+  const v2 = "- id: example\n  disabled: true\n  config:\n    toolCallTimeoutMs: 120000\n";
+  await mkdir(path.dirname(source), { recursive: true });
+  await writeFile(source, v0);
+  await writeManagedHomeFiles(home, new Map([[relative, desktopPreset(v0, root, process.execPath)]]));
+  await writeFile(path.join(home, "openquantum-project.json"), JSON.stringify({ projectRoot: root, nodeExecutable: process.execPath }));
+
+  const syncV1 = await desktopPresetProjection(root, home);
+  await writeFile(path.join(home, relative), `${v0}# concurrent manual edit\n`);
+  await writeFile(source, v1);
+  await assert.rejects(syncV1(), error => error instanceof DesktopPresetConflictError && error.projectSaved === true);
+
+  const renderedV0 = desktopPreset(v0, root, process.execPath);
+  const renderedV1 = desktopPreset(v1, root, process.execPath);
+  const stateAfterConflict = JSON.parse(await readFile(path.join(home, ".openquantum-home.json"), "utf8"));
+  assert.equal(stateAfterConflict.files[relative], sha256(renderedV0));
+  assert.equal(stateAfterConflict.defaults[relative], sha256(renderedV1));
+
+  const reviewV1 = path.join(home, ".openquantum-defaults", sha256(renderedV1), relative);
+  await writeFile(path.join(home, relative), await readFile(reviewV1));
+
+  const syncV2 = await desktopPresetProjection(root, home);
+  await writeFile(source, v2);
+  await syncV2();
+
+  const renderedV2 = desktopPreset(v2, root, process.execPath);
+  assert.equal(await readFile(path.join(home, relative), "utf8"), renderedV2);
+  const stateAfterV2 = JSON.parse(await readFile(path.join(home, ".openquantum-home.json"), "utf8"));
+  assert.equal(stateAfterV2.files[relative], sha256(renderedV2));
+  assert.equal(stateAfterV2.defaults[relative], sha256(renderedV2));
+});

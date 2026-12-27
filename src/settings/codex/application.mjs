@@ -210,26 +210,29 @@ export class Settings {
       || Boolean(config.enabledExternalWriteProviders?.includes(providerKey));
   }
   async callBuiltin(name, args = {}, signal, context = {}) {
+    const { authorize: hostAuthorize, ...lifecycleContext } = context;
     const providerKey = this.backend.providerFor(name);
     const external = externalMcp(providerKey);
     const authorize = async () => {
       const { config, codex } = await this.read();
-      if (!this.builtinAllowed(config, codex, name, context.skillId)) return false;
+      if (!this.builtinAllowed(config, codex, name, lifecycleContext.skillId)) return false;
       if (external && typeof args?.operation === "string" && config.disabledTools.includes(args.operation)) return false;
       if (!this.externalWriteAllowed(config, providerKey, name, args)) return false;
+      if (hostAuthorize && await hostAuthorize() === false) return false;
       return true;
     };
     const initial = await this.read();
-    if (!this.builtinAllowed(initial.config, initial.codex, name, context.skillId)) throw new Error("用户已禁止此 Skill、Tool 或 MCP；不能自动恢复");
+    if (!this.builtinAllowed(initial.config, initial.codex, name, lifecycleContext.skillId)) throw new Error("用户已禁止此 Skill、Tool 或 MCP；不能自动恢复");
     if (external && typeof args?.operation === "string" && initial.config.disabledTools.includes(args.operation)) {
       return { isError: true, content: [{ type: "text", text: JSON.stringify({ code: "operation_blocked", state: "blocked", message: "用户已禁止此操作；不能通过关联 Tool 绕过。" }) }] };
     }
     if (!this.externalWriteAllowed(initial.config, providerKey, name, args)) {
       throw new Error("此硬件/云端操作属于 external-write 外部写入风险（可能提交或取消真实量子任务、消耗配额）；默认保持只读保护，请先在设置中显式启用该服务的外部写入授权");
     }
+    if (hostAuthorize && await hostAuthorize() === false) throw new Error("用户已禁止此 Skill、Tool 或 MCP；不能自动恢复");
     await this.backend.validateCall?.(name, args);
     signal?.throwIfAborted();
-    const preparation = args.operation === "close_session" && externalMcp(this.backend.providerFor(name))?.persistent ? null : await executionPreparation(this, name, args, { skillId: context.skillId });
+    const preparation = args.operation === "close_session" && externalMcp(this.backend.providerFor(name))?.persistent ? null : await executionPreparation(this, name, args, { skillId: lifecycleContext.skillId });
     if (preparation) {
       await recordSkill(this, preparation.skillId, preparation.state, { selection: preparation.selection, ...(preparation.serviceId ? { serviceId: preparation.serviceId } : {}) });
       // Scientific output schemas describe successful results. Keep setup errors
@@ -241,7 +244,7 @@ export class Settings {
     try {
       const getValues = async () => ({ ...(external && id ? this.environments.values(id, await this.environments.read(id)) : lease?.values), ...await this.providerEnvironment(name, args) });
       const values = await getValues();
-      const result = await this.backend.call(name, args, signal, authorize, values, { ...context, ...(external ? { values: getValues, acquire: () => this.environments.acquire(id, name, { signal }) } : {}) });
+      const result = await this.backend.call(name, args, signal, authorize, values, { ...lifecycleContext, ...(external ? { values: getValues, acquire: () => this.environments.acquire(id, name, { signal }) } : {}) });
       const capability = this.capabilityFor(name);
       if (capability && !result.isError) await recordSkill(this, capability.id, "used", { selection: { skillId: capability.id, toolName: name }, lastUsedAt: new Date().toISOString() }).catch(() => {});
       return result;
